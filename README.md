@@ -12,7 +12,17 @@
 > A front-end UI framework that runs the same code on PC and mobile.
 > Same source, one desktop, no separate admin for mobile users.
 
-**Status: pre-alpha.** Design is locked in `docs\`, source (`src\`) is not started yet. This repository currently contains the specification baseline.
+**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: kernel (`core` / `util` / `skin`) and the window manager (`shell`), with `dev\` self-test pages, a minify+gzip size gate and a packer. The remaining controls are in flight.
+
+## Preview
+
+Desktop shell — three windows tiled, minted from the real code in `src\`, screenshot taken by headless Edge:
+
+![YRUI shell, light theme](docs/img/shell-light.png)
+
+Same page, dark theme (one token switch, no extra CSS):
+
+![YRUI shell, dark theme](docs/img/shell-dark.png)
 
 ---
 
@@ -74,7 +84,8 @@ JSON only. No XML support. Tests and demos run against static JSON files — no 
 
 ```
 docs\            specification (Chinese) — read this first
-src\             framework source (empty until M1)
+src\             framework source: core\, skin\, shell\ (one folder per control)
+dev\             zero-request self-test pages, opened in any browser
 packs\           pack manifests
 tools\           build / check scripts, and the packer page
 vendor\          third-party reference files (NOT shipped), see vendor\SOURCES.md

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>窗口内容示例 — YRUI shell</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<script>
+  // 被 iframe 载入的示例页：跟随壳的主题（同源可读父文档），读不到就按系统偏好
+  (function () {
+    var t = 'auto';
+    try {
+      t = window.parent.document.documentElement.getAttribute('data-yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<style>
+  /* 这是被 iframe 载入的示例页，不是框架产物，写死一点没关系 */
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    padding: 16px;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-surface);
+  }
+  h2 {
+    margin: 0 0 8px;
+    font-size: var(--yr-font-size-lg);
+  }
+  p {
+    margin: 0 0 12px;
+    color: var(--yr-color-fg-weak);
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+  li {
+    margin-block: 4px;
+  }
+  code {
+    font-family: var(--yr-font-mono);
+    background: var(--yr-color-surface-2);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    padding: 0 4px;
+  }
+</style>
+</head>
+<body>
+<h2 id="title">窗口内容</h2>
+<p id="meta">—</p>
+<p>这是被 <code>&lt;iframe&gt;</code> 载入的独立页面，用来验证窗口隔离与加载态。</p>
+<ul>
+  <li>窗口尺寸改变时，这里的内容跟着重排，不需要父页通知。</li>
+  <li>滚动条出现在这一层，不会污染桌面容器。</li>
+  <li id="tick">计时：—</li>
+</ul>
+<script>
+  (function () {
+    'use strict';
+    var q = new URLSearchParams(location.search);
+    var name = q.get('name') || '示例';
+    document.getElementById('title').textContent = name;
+    document.getElementById('meta').textContent = 'src=' + location.search.replace(/^\?/, '');
+    var n = 0;
+    setInterval(function () {
+      n++;
+      document.getElementById('tick').textContent = '计时：' + n + ' 秒';
+    }, 1000);
+  })();
+</script>
+</body>
+</html>

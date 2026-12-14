@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI shell 自检 — 多窗口桌面</title>
+<script>
+  (function () {
+    try {
+      var q0 = new URLSearchParams(location.search);
+      var t = q0.get('theme') || localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<style>
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+  /* 工具条：自检页自己的壳，不属于框架 */
+  .bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--yr-color-surface);
+    border-block-end: 1px solid var(--yr-color-line);
+  }
+  .bar button {
+    height: var(--yr-size-ctl-h);
+    padding-inline: 12px;
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    color: var(--yr-color-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .bar button:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+  .bar .sum {
+    margin-inline-start: auto;
+    font-weight: 600;
+  }
+  .ok {
+    color: var(--yr-color-ok);
+  }
+  .bad {
+    color: var(--yr-color-danger);
+  }
+  /* 桌面：shell 的宿主，必须有尺寸 */
+  #desktop {
+    position: relative;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    background: var(--yr-color-bg);
+  }
+  #desktop[data-empty]::after {
+    content: "桌面为空：点上面的按钮开窗";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  /* 事件日志固定在右下，方便一眼看到事件顺序 */
+  #log {
+    position: fixed;
+    inset-block-end: 8px;
+    inset-inline-end: 8px;
+    max-inline-size: 320px;
+    max-block-size: 160px;
+    overflow: auto;
+    margin: 0;
+    padding: 8px 12px;
+    list-style: none;
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    box-shadow: var(--yr-shadow-2);
+    font-family: var(--yr-font-mono);
+    font-size: var(--yr-font-size-sm);
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <button id="btnOpenOne" type="button">开一扇窗</button>
+  <button id="btnOpenAll" type="button">开全部（JSON）</button>
+  <button id="btnTile" type="button">平铺</button>
+  <button id="btnCascade" type="button">层叠</button>
+  <button id="btnMin" type="button">最小化首个</button>
+  <button id="btnRestore" type="button">恢复首个</button>
+  <button id="btnMax" type="button">最大化首个</button>
+  <button id="btnUnmax" type="button">还原首个</button>
+  <button id="btnClose" type="button">关首个</button>
+  <button id="btnCloseAll" type="button">全部关闭</button>
+  <button id="btnGuard" type="button">拦截关闭（脏标记）</button>
+  <button id="btnSelfTest" type="button">跑自检</span></button>
+  <span class="sum" id="summary">—</span>
+</div>
+
+<div id="desktop"></div>
+<ul id="log"></ul>
+
+<!-- 静态 JSON：窗口清单与自检预期。零请求 -->
+<script type="application/json" id="shell-data">
+{
+  "windows": [
+    { "id": "orders", "title": "订单管理", "w": 720, "h": 460, "x": 40, "y": 40 },
+    { "id": "stock", "title": "库存查询", "w": 560, "h": 380, "x": 300, "y": 140 },
+    { "id": "report", "title": "报表中心", "w": 640, "h": 420, "x": 520, "y": 80 }
+  ],
+  "url": "win-demo.html?name={id}",
+  "events": [
+    "beforeopen", "open", "activate", "move", "resize",
+    "minimize", "restore", "beforemaximize", "maximize", "unmaximize",
+    "beforeclose", "close", "load", "error"
+  ]
+}
+</script>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var data = JSON.parse(document.getElementById('shell-data').textContent);
+    var host = document.getElementById('desktop');
+    var logEl = document.getElementById('log');
+    var sumEl = document.getElementById('summary');
+    var guardClose = false;
+
+    var shell = new UI.shell(host, { w: 640, h: 420 });
+    window.__shell = shell;
+
+    function log(text, cls) {
+      var li = document.createElement('li');
+      li.textContent = text;
+      if (cls) {
+        li.className = cls;
+      }
+      logEl.appendChild(li);
+      while (logEl.children.length > 40) {
+        logEl.removeChild(logEl.firstChild);
+      }
+    }
+
+    // 全部事件都挂上，验证事件三件套真的发得出来
+    data.events.forEach(function (name) {
+      shell.on(name, function (ev) {
+        var d = ev.detail.data || {};
+        var extra = d.id ? ' ' + d.id : '';
+        log(name + extra);
+        if (name === 'beforeclose' && guardClose) {
+          log('  ↳ beforeclose 被拦下', 'bad');
+          ev.preventDefault();
+        }
+      });
+    });
+
+    function firstId() {
+      var win = shell.get(shell.active());
+      return win ? win.id : null;
+    }
+
+    function refresh() {
+      var ids = [];
+      data.windows.forEach(function (w) {
+        if (shell.get(w.id)) {
+          ids.push(w.id + (shell.get(w.id).state === 'max' ? '(max)' : ''));
+        }
+      });
+      var n = host.querySelectorAll('.yr-win').length;
+      sumEl.textContent = '窗口 ' + n + ' 扇　' + (ids.length ? ids.join(' / ') : '空');
+      sumEl.className = 'sum ' + (n === 0 ? 'bad' : 'ok');
+    }
+
+    function openOne() {
+      var n = host.querySelectorAll('.yr-win').length;
+      var cfg = data.windows[n % data.windows.length];
+      shell.open({
+        id: cfg.id + '-' + (n + 1),
+        title: cfg.title + ' ' + (n + 1),
+        url: data.url.replace('{id}', cfg.id),
+        w: cfg.w,
+        h: cfg.h
+      });
+      refresh();
+    }
+
+    document.getElementById('btnOpenOne').addEventListener('click', openOne);
+
+    document.getElementById('btnOpenAll').addEventListener('click', function () {
+      data.windows.forEach(function (w) {
+        shell.open({
+          id: w.id,
+          title: w.title,
+          url: data.url.replace('{id}', w.id),
+          w: w.w,
+          h: w.h,
+          x: w.x,
+          y: w.y
+        });
+      });
+      refresh();
+    });
+
+    document.getElementById('btnTile').addEventListener('click', function () {
+      shell.tile();
+      log('tile()');
+      refresh();
+    });
+
+    document.getElementById('btnCascade').addEventListener('click', function () {
+      shell.cascade();
+      log('cascade()');
+      refresh();
+    });
+
+    document.getElementById('btnMin').addEventListener('click', function () {
+      var id = firstId();
+      if (id) {
+        shell.minimize(id);
+      }
+      refresh();
+    });
+
+    document.getElementById('btnRestore').addEventListener('click', function () {
+      data.windows.forEach(function (w) {
+        shell.restore(w.id);
+      });
+      refresh();
+    });
+
+    document.getElementById('btnMax').addEventListener('click', function () {
+      var id = firstId();
+      if (id) {
+        shell.maximize(id);
+      }
+      refresh();
+    });
+
+    document.getElementById('btnUnmax').addEventListener('click', function () {
+      var id = firstId();
+      if (id) {
+        shell.unmaximize(id);
+      }
+      refresh();
+    });
+
+    document.getElementById('btnClose').addEventListener('click', function () {
+      var id = firstId();
+      if (id) {
+        shell.close(id);
+      }
+      refresh();
+    });
+
+    document.getElementById('btnCloseAll').addEventListener('click', function () {
+      var n = shell.closeAll();
+      log('closeAll() 关掉 ' + n + ' 扇');
+      refresh();
+    });
+
+    document.getElementById('btnGuard').addEventListener('click', function (ev) {
+      guardClose = !guardClose;
+      ev.target.textContent = guardClose ? '拦截关闭：开' : '拦截关闭（脏标记）';
+      log('脏标记 ' + (guardClose ? '已开启' : '已关闭'));
+    });
+
+    document.getElementById('btnSelfTest').addEventListener('click', function () {
+      var r = UI.selfTest();
+      var failed = r.items.filter(function (it) {
+        return !it.ok;
+      });
+      log('自检 ' + (r.pass ? '通过' : '失败') + '：' + r.items.length + ' 项', r.pass ? 'ok' : 'bad');
+      failed.forEach(function (it) {
+        log('  ✗ ' + it.name + ' → ' + it.error, 'bad');
+      });
+      sumEl.textContent = '自检 ' + (r.pass ? '通过' : '失败') + ' · ' + r.items.length + ' 项';
+      sumEl.className = 'sum ' + (r.pass ? 'ok' : 'bad');
+    });
+
+    // 首次进入：开一扇，让页面不是空的。放进 UI.ready，保证排在 skin.init 之后，
+    // 这样 ?theme= 指定的主题先落定，iframe 里的示例页再去读父文档的主题。
+    var qs = new URLSearchParams(location.search);
+    UI.ready(function () {
+      var want = qs.get('theme');
+      if (want === 'light' || want === 'dark') {
+        UI.skin.setTheme(want);
+      }
+      shell.open({
+        id: 'orders',
+        title: '订单管理',
+        url: data.url.replace('{id}', 'orders'),
+        w: 720,
+        h: 460,
+        x: 40,
+        y: 40
+      });
+      refresh();
+
+      // 截图/演示用：?auto=all 直接开三扇并平铺；?auto=cascade 层叠
+      var auto = qs.get('auto');
+      if (auto === 'all' || auto === 'cascade') {
+        document.getElementById('btnOpenAll').click();
+        document.getElementById(auto === 'all' ? 'btnTile' : 'btnCascade').click();
+        refresh();
+      }
+    });
+  })();
+</script>
+</body>
+</html>

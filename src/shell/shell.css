@@ -1,0 +1,271 @@
+/*!
+ * yrui · shell
+ * @control     shell
+ * @name        窗口管理器样式
+ * @group       桌面壳
+ * @dep         core,skin
+ * @size-budget 0 6
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 桌面容器。只做定位上下文与裁剪，背景交给页面，框架不替业务决定桌面长什么样 */
+.yr-shell {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 窗口：三层里的中间层，只有标题栏 + 内容区两个子块 */
+.yr-win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-inline-size: 0;
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  box-shadow: none;
+  contain: layout paint;
+  will-change: transform;
+  transition: box-shadow var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+/* 活动窗口靠三处一起区分：投影、标题栏底色、标题字色。
+   只改一处的话，暗色与缩放档位下会糊成一片。 */
+.yr-win.is-active {
+  border-color: var(--yr-color-line-strong);
+  box-shadow: var(--yr-shadow-2);
+}
+
+.yr-win:not(.is-active) .yr-win__title {
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-win.is-max {
+  inset: 0;
+  inline-size: auto;
+  block-size: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.yr-win.is-min,
+.yr-win.is-behind {
+  display: none;
+}
+
+/* 标题栏 */
+.yr-win__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--yr-space-2);
+  block-size: var(--yr-size-ctl-h);
+  padding-inline: var(--yr-space-3);
+  background: var(--yr-color-surface-2);
+  border-block-end: 1px solid var(--yr-color-line);
+  user-select: none;
+  touch-action: none;
+}
+
+.yr-win.is-active .yr-win__bar {
+  background: var(--yr-color-surface);
+  border-block-end-color: var(--yr-color-accent);
+}
+
+.yr-win__title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--yr-font-size-sm);
+  font-weight: 600;
+  color: var(--yr-color-fg);
+}
+
+.yr-win__btns {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--yr-space-1);
+}
+
+.yr-win__btn {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--yr-size-ctl-h) - var(--yr-space-2));
+  block-size: calc(var(--yr-size-ctl-h) - var(--yr-space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  background: transparent;
+  color: var(--yr-color-fg-weak);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.yr-win__btn:hover {
+  background: var(--yr-color-accent-weak);
+  color: var(--yr-color-accent);
+}
+
+.yr-win__btn[data-act="close"]:hover {
+  background: var(--yr-color-danger-weak);
+  color: var(--yr-color-danger);
+}
+
+.yr-win__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+/* 内容区：iframe 撑满，加载态盖骨架，错误态显文字 */
+.yr-win__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  background: var(--yr-color-surface);
+}
+
+.yr-win__frame {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  background: var(--yr-color-surface);
+}
+
+.yr-win.is-loading .yr-win__body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--yr-color-surface-2);
+  animation: yr-win-pulse calc(var(--yr-motion-base) * 6) ease-in-out infinite;
+}
+
+.yr-win.is-error .yr-win__body::after {
+  content: "窗口内容加载失败";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--yr-color-danger-weak);
+  color: var(--yr-color-danger);
+  font-size: var(--yr-font-size-sm);
+}
+
+@keyframes yr-win-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yr-win.is-loading .yr-win__body::after {
+    animation: none;
+  }
+}
+
+/* 八个缩放柄：贴着窗口边缘，宽度取 --yr-space-2，不写死 px */
+.yr-win__rz {
+  position: absolute;
+  touch-action: none;
+}
+
+.yr-win__rz[data-dir="n"],
+.yr-win__rz[data-dir="s"] {
+  inset-inline: var(--yr-space-3);
+  block-size: var(--yr-space-2);
+  cursor: ns-resize;
+}
+
+.yr-win__rz[data-dir="e"],
+.yr-win__rz[data-dir="w"] {
+  inset-block: var(--yr-space-3);
+  inline-size: var(--yr-space-2);
+  cursor: ew-resize;
+}
+
+.yr-win__rz[data-dir="n"] {
+  inset-block-start: 0;
+}
+
+.yr-win__rz[data-dir="s"] {
+  inset-block-end: 0;
+}
+
+.yr-win__rz[data-dir="e"] {
+  inset-inline-end: 0;
+}
+
+.yr-win__rz[data-dir="w"] {
+  inset-inline-start: 0;
+}
+
+.yr-win__rz[data-dir="ne"],
+.yr-win__rz[data-dir="nw"],
+.yr-win__rz[data-dir="se"],
+.yr-win__rz[data-dir="sw"] {
+  inline-size: var(--yr-space-3);
+  block-size: var(--yr-space-3);
+}
+
+.yr-win__rz[data-dir="ne"] {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  cursor: nesw-resize;
+}
+
+.yr-win__rz[data-dir="nw"] {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  cursor: nwse-resize;
+}
+
+.yr-win__rz[data-dir="se"] {
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  cursor: nwse-resize;
+}
+
+.yr-win__rz[data-dir="sw"] {
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  cursor: nesw-resize;
+}
+
+/* 手机档：一屏一窗，无柄无圆角，标题栏抬高到触控友好 */
+.yr-shell.is-mobile .yr-win {
+  inset: 0;
+  inline-size: auto;
+  block-size: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.yr-shell.is-mobile .yr-win__rz {
+  display: none;
+}
+
+.yr-shell.is-mobile .yr-win__bar {
+  block-size: calc(var(--yr-size-ctl-h) + var(--yr-space-2));
+}
+
+.yr-shell.is-mobile .yr-win__btn {
+  inline-size: calc(var(--yr-size-ctl-h) + var(--yr-space-1));
+  block-size: calc(var(--yr-size-ctl-h) + var(--yr-space-1));
+  font-size: var(--yr-font-size-lg);
+}

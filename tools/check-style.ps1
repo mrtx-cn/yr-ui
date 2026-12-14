@@ -28,7 +28,7 @@ $Rules = @(
     @{ Id = 'JS03'; Scope = 'js';  Pattern = 'document\.write';                    Msg = '禁用 document.write' }
     @{ Id = 'JS04'; Scope = 'js';  Pattern = 'set(Timeout|Interval)\s*\(\s*[''"]'; Msg = '禁用字符串定时器（等于 eval）' }
     @{ Id = 'JS05'; Scope = 'js';  Pattern = 'jQuery|(?<![\w$])\$\(\s*[''"]|Vue\.|React\.'; Msg = '禁止引入 jQuery / Vue / React' }
-    @{ Id = 'JS06'; Scope = 'js';  Pattern = 'prototype\s*\.\s*\w+\s*=';            Msg = '禁止修改原生原型' }
+    @{ Id = 'JS06'; Scope = 'js';  Pattern = '\b(Array|Object|String|Number|Boolean|Function|Date|RegExp|Promise|Map|Set|WeakMap|WeakSet|Element|HTMLElement|Node|Event|EventTarget|Document|Window|Math|JSON)\.prototype\s*\.?\s*\w*\s*='; Msg = '禁止修改原生原型（自家构造器的 prototype 不算）' }
     @{ Id = 'JS07'; Scope = 'js';  Pattern = '\balert\s*\(|\bconfirm\s*\(';        Msg = '禁用 alert/confirm（APP 壳不支持，用 dialog 控件）' }
     @{ Id = 'JS08'; Scope = 'js';  Pattern = 'console\.log\s*\(';                  Msg = 'src\ 里不许留 console.log（可用 [YRUI] 前缀的 error/warn）' }
     @{ Id = 'JS09'; Scope = 'js';  Pattern = 'localStorage';                       Msg = 'localStorage 只允许存主题/列宽/语言，此处需人工确认' }
