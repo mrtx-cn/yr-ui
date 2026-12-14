@@ -117,7 +117,7 @@
 </div>
 
 <!-- 静态 JSON：自检用的固定样本。没有服务器，也不 fetch -->
-<script type="application/json" id="fixtures">
+<script type="application/json" id="fixtures-data">
 {
   "time": [
     { "ms": 1797079408000, "expect": "2026-12-12 12:43:28 UTC", "note": "UTC 原样输出，不带本机时区" },
@@ -146,7 +146,7 @@
 
     var UI = window.YR.UI;
     var util = UI.util;
-    var fx = JSON.parse(document.getElementById('fixtures').textContent);
+    var fx = JSON.parse(document.getElementById('fixtures-data').textContent);
 
     var resultsEl = document.getElementById('results');
     var fixturesEl = document.getElementById('fixtures');
@@ -202,6 +202,8 @@
       infoEl.textContent = '主题 ' + UI.skin.theme() + '（偏好 ' + UI.skin.fscale() + '% 缩放档）';
     }
     info();
+    // 跟随系统亮暗时主题会在没有点击的情况下变，靠框架广播回填
+    document.addEventListener('yr:skin', info);
     document.getElementById('btnTheme').addEventListener('click', function () {
       UI.skin.toggle();
       info();
