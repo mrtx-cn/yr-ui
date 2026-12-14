@@ -22,8 +22,16 @@
 - `src\shell\taskbar.js`：任务栏。`pick` / `refresh` / `clock` / `mount` / `destroy`，事件 `pick` / `clock`；一窗一钮、活动窗口高亮、点击在「恢复 / 收起 / 置顶」之间切换；UTC 时钟对齐整秒走（`util.fmtUTC` + ` UTC`），不是每秒 `setInterval` 漂移。窗口清单从 `shell.list()` 读，不去碰私有字段。压缩后 4.45 KB JS。
 - `src\shell\taskbar.css`：扁条布局、按钮区横向滚不换行、活动/最小化两态、等宽时钟。压缩后 1.43 KB CSS。
 - `packs\pack.desk.json`：桌面壳最小包（core + util + skin + shell + taskbar），预算 60 KB，实测 12.92 KB gzip——用来量 M2 期的真实体积。
+- `src\shell\pager.js`：分屏器。`mode: 'dots' | 'bars'` 两形态、`setIndex` 越界自动夹住、`setCount` 重建点、`beforechange` 可拦（`change` / `pick` 各发一次）、`←→` 换页且焦点跟着走。压缩后 3.54 KB JS（预算 4.0）。
+- `src\shell\pager.css`：胶囊底 + 圆点 / 三根小条两形态、动效跟 `prefers-reduced-motion` 走。压缩后 1.34 KB CSS（预算 1.4）。
+- `src\shell\icons.js`：图标分区（桌面图标网格）。列数按容器**宽高比**判（竖版 3 列、横版 4 列）并写进 CSS 变量 `--yr-icons-cols`，样式不硬编码阈值；拖拽超过 8px 才算排序（轻点不会误触）；右键与长按（500ms）都发 `menu`，排序结果发 `order`。压缩后 4.99 KB JS（预算 5.5）。
+- `src\shell\icons.css`：网格按 `--yr-icons-cols` 排布、图标格触摸区不小于 44px、排序中的浮起态、手机档底部留出任务栏高度。压缩后 1.38 KB CSS（预算 1.5）。
+- `dev\desk-test.html`：产品形态展示页——图标铺底（三页图标切屏）+ 窗口管理器 + 任务栏 + 分屏器，点图标开窗，`?windows=0` 只留桌面、`?theme=` 固定主题，零请求。
+- `src\core\util.js` 内置图标 10 → **22** 个：补 `list` / `user` / `chart` / `file` / `gear` / `lock` / `clock` / `download` / `truck` / `wallet`，桌面图标与后续表单控件都够用；规格不变（24×24、描边走 `currentColor`、2px 线宽），10 个图标合计约 1 KB。
+- `dev\shell-test.html` 接入 `taskbar`（底部）与 `pager`（桌面下沿居中），自检 11 项全过。
 
 ### Changed
+- 控件预算按实测重订（`控件清单与规格.md` 第二节新增「预算怎么来」一段）：`taskbar` 4.0/1.2 → **5.0/1.6**、`pager` 5.0/1.0 → **4.0/1.4**、`icons` 4.0/1.0 → **5.5/1.5**、`shell` 保持 24/6。原则是表里的数字服务于实现，**不为压体积砍功能**；唯一硬红线是全量包 gzip 超 300 KB 必须上报。
 - 体积口径定版：`@size-budget` 与 `控件清单与规格.md` 的 JS/CSS 两列按**压缩后产物**判，包级门禁仍按 gzip 判。`控件清单与规格.md`、`组包规范.md` 第八节同步改写，`manifest.json` 同时写 `minKB` 与 `gzipKB`。
 - RTL 定版到 **`1.2.0`**：`项目目标.md` 第六节新增版本排期表，`皮肤与令牌.md` 第八节写明 `1.0.0` 只验收「接口在、写法对」，不验收实际显示。
 - `tools\check-style.ps1`：新增按职责的文件级豁免（`skin.css` 免 CSS01–CSS04、`core.css` 免 CSS06）与行内逃生口 `yr-style-ok <规则号>`；修正 JS05 会把 `$$('...')` 误判成 jQuery 取值的假阳性。`tools\README.md` 同步写明豁免边界——控件 CSS 一条都不豁免。

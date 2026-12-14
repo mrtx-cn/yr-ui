@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 桌面 — 图标 + 窗口 + 任务栏 + 分屏器</title>
+<script>
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var t = q.get('theme') || localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/shell/icons.css">
+<link rel="stylesheet" href="../src/shell/taskbar.css">
+<link rel="stylesheet" href="../src/shell/pager.css">
+<style>
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+  }
+  /* 桌面：图标铺满底层，窗口从 shell 挂上来 */
+  #desk {
+    position: relative;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  #icons {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+  #desk.is-mobile #icons {
+    padding-block-end: 64px;
+  }
+  #pager {
+    position: fixed;
+    inset-block-end: 56px;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+  }
+  #foot {
+    flex: none;
+  }
+  /* ?selftest=1 时把检查结果摊在桌面右上角 */
+  #chk {
+    position: fixed;
+    inset-block-start: 8px;
+    inset-inline-end: 8px;
+    z-index: 400;
+    max-inline-size: 300px;
+    padding: 8px 10px;
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+    box-shadow: var(--yr-shadow-lg);
+    font-size: 12px;
+    line-height: 1.6;
+    display: none;
+  }
+  #chk.is-on {
+    display: block;
+  }
+  #chk b {
+    display: block;
+    margin-block-end: 4px;
+  }
+  #chk .ok::before {
+    content: '✓ ';
+    color: var(--yr-color-success);
+  }
+  #chk .no::before {
+    content: '✗ ';
+    color: var(--yr-color-danger);
+  }
+</style>
+</head>
+<body>
+
+<main id="desk">
+  <div id="icons"></div>
+</main>
+<div id="pager"></div>
+<footer id="foot"></footer>
+<div id="chk"></div>
+
+<!-- 三页图标 + 两个示例窗口，全部内联，零请求 -->
+<script type="application/json" id="desk-data">
+{
+  "pages": [
+    [
+      { "id": "orders", "text": "订单管理", "icon": "list" },
+      { "id": "stock", "text": "库存查询", "icon": "search" },
+      { "id": "customer", "text": "客户档案", "icon": "user" },
+      { "id": "report", "text": "报表中心", "icon": "chart" },
+      { "id": "bill", "text": "开票", "icon": "file" },
+      { "id": "pay", "text": "收款", "icon": "wallet" },
+      { "id": "ship", "text": "发货", "icon": "truck" },
+      { "id": "setting", "text": "系统设置", "icon": "gear" }
+    ],
+    [
+      { "id": "daily", "text": "日报", "icon": "file" },
+      { "id": "month", "text": "月报", "icon": "chart" },
+      { "id": "audit", "text": "对账", "icon": "list" },
+      { "id": "export", "text": "导出", "icon": "download" }
+    ],
+    [
+      { "id": "user", "text": "账号", "icon": "user" },
+      { "id": "role", "text": "权限", "icon": "lock" },
+      { "id": "log", "text": "日志", "icon": "clock" }
+    ]
+  ],
+  "windows": [
+    { "id": "orders", "title": "订单管理", "w": 720, "h": 440, "x": 96, "y": 48 },
+    { "id": "report", "title": "报表中心", "w": 560, "h": 360, "x": 360, "y": 180 }
+  ],
+  "url": "win-demo.html?name={id}"
+}
+</script>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script src="../src/shell/icons.js"></script>
+<script src="../src/shell/taskbar.js"></script>
+<script src="../src/shell/pager.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var data = JSON.parse(document.getElementById('desk-data').textContent);
+    var desk = document.getElementById('desk');
+    var qs = new URLSearchParams(location.search);
+
+    UI.ready(function () {
+      var want = qs.get('theme');
+      if (want === 'light' || want === 'dark') {
+        UI.skin.setTheme(want);
+      }
+
+      var shell = new UI.shell(desk, { w: 720, h: 440 });
+      var icons = new UI.icons('#icons', { items: data.pages[0] });
+      var bar = new UI.taskbar('#foot', { shell: shell });
+      var pager = new UI.pager('#pager', { count: data.pages.length, index: 0 });
+      window.__desk = { shell: shell, icons: icons, bar: bar, pager: pager };
+
+      // 分屏器换页 = 换一整屏图标，这才是「桌面分页」的意思
+      document.getElementById('pager').addEventListener('yr:change', function (ev) {
+        icons.setItems(data.pages[ev.detail.data.to] || []);
+      });
+
+      // 点图标开窗：id 就是窗口 id，标题取图标名
+      document.getElementById('icons').addEventListener('yr:pick', function (ev) {
+        var id = ev.detail.data.id;
+        var label = id;
+        data.pages.forEach(function (page) {
+          page.forEach(function (it) {
+            if (it.id === id) {
+              label = it.text;
+            }
+          });
+        });
+        shell.open({ id: id, title: label, url: data.url.replace('{id}', id), w: 640, h: 420 });
+      });
+
+      // ?windows=0 时只留桌面，便于截纯图标图
+      if (qs.get('windows') !== '0') {
+        data.windows.forEach(function (w) {
+          shell.open({
+            id: w.id,
+            title: w.title,
+            url: data.url.replace('{id}', w.id),
+            w: w.w,
+            h: w.h,
+            x: w.x,
+            y: w.y
+          });
+        });
+      }
+
+      // 事件计数挂到宿主 dataset 上，方便用脚本验（页面里不放日志面板）
+      var cnt = { pick: 0, menu: 0, order: 0 };
+      ['pick', 'menu', 'order'].forEach(function (name) {
+        document.getElementById('icons').addEventListener('yr:' + name, function () {
+          cnt[name] += 1;
+          document.getElementById('icons').dataset[name] = String(cnt[name]);
+        });
+      });
+
+      if (qs.get('selftest') === '1') {
+        setTimeout(function () {
+          runChecks(shell, icons, bar, pager);
+        }, 400);
+      }
+    });
+
+    /**
+     * 现场体检：只用公开 API 与 DOM，不看私有字段。
+     * 每项单独包 try，一项炸了不影响后面的项。
+     * @returns {void}
+     */
+    function runChecks(shell, icons, bar, pager) {
+      var rows = [];
+      var box = document.getElementById('chk');
+      var cell = function (id) {
+        return document.querySelector('#icons .yr-icon[data-id="' + id + '"]');
+      };
+      var btn = function (id) {
+        return document.querySelector('#foot [data-id="' + id + '"]');
+      };
+      var one = function (name, fn, want) {
+        var got;
+        try {
+          got = fn();
+          rows.push([name, String(got) === String(want), got + ' / 期望 ' + want]);
+        } catch (e) {
+          rows.push([name, false, (e && e.message) || String(e)]);
+        }
+      };
+
+      one('图标页 1 格数', function () {
+        return document.querySelectorAll('#icons .yr-icon').length;
+      }, data.pages[0].length);
+      one('列数变量写得进样式', function () {
+        return document.getElementById('icons').style.getPropertyValue('--yr-icons-cols');
+      }, '4');
+      one('任务栏按钮数 = 窗口数', function () {
+        return document.querySelectorAll('#foot [data-id]').length;
+      }, shell.list().length);
+
+      // 换分屏 → 整屏图标跟着换
+      pager.setIndex(1);
+      one('分屏换页后图标变成第 2 页', function () {
+        return document.querySelectorAll('#icons .yr-icon').length;
+      }, data.pages[1].length);
+      pager.setIndex(0);
+
+      // 点一个还没开过的图标
+      var before = shell.list().length;
+      one('点图标开窗', function () {
+        cell('customer').click();
+        return shell.list().length;
+      }, before + 1);
+      one('新窗标题取图标名', function () {
+        return shell.get(shell.active()).title;
+      }, '客户档案');
+
+      // 任务栏点活动窗 = 收起
+      var target = null;
+      one('任务栏点活动窗收起', function () {
+        target = shell.active();
+        btn(target).click();
+        return shell.get(target).state;
+      }, 'min');
+      one('收后台时前台换成别的窗', function () {
+        return shell.active() !== target;
+      }, true);
+      one('再点任务栏恢复过来', function () {
+        btn(target).click();
+        return shell.get(target).state;
+      }, 'normal');
+
+      // 框架与各控件登记的自检项一起跑
+      var st = UI.selfTest();
+      st.items.forEach(function (it) {
+        rows.push(['框架自检 · ' + it.name, it.ok, it.error || '']);
+      });
+
+      var bad = rows.filter(function (r) {
+        return !r[1];
+      });
+      box.className = 'is-on';
+      box.textContent = '';
+      var head = document.createElement('b');
+      head.textContent = (bad.length ? bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var line = document.createElement('div');
+        line.className = r[1] ? 'ok' : 'no';
+        line.textContent = r[0] + (r[1] ? '' : '：' + r[2]);
+        box.appendChild(line);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

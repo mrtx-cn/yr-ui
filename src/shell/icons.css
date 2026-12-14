@@ -1,0 +1,79 @@
+/*!
+ * yrui · icons
+ * @control     icons
+ * @name        图标分区样式
+ * @group       桌面壳
+ * @dep         core,skin
+ * @size-budget 0 1.5
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 列数由 JS 写进 --yr-icons-cols（竖屏 3、横屏 4），样式不硬编码 */
+.yr-icons {
+  display: grid;
+  /* 格子是固定宽度、从左侧排列，不按整宽拉伸——桌面图标该聚在边上，不该摊满一屏 */
+  grid-template-columns: repeat(var(--yr-icons-cols, 3), var(--yr-icons-cell, 5.25rem));
+  grid-auto-rows: min-content;
+  justify-content: start;
+  align-content: start;
+  gap: var(--yr-space-3);
+  padding: var(--yr-space-4);
+  overflow: auto;
+}
+
+.yr-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--yr-space-1);
+  padding: var(--yr-space-1);
+  border: 0;
+  border-radius: var(--yr-radius-md);
+  background: transparent;
+  color: var(--yr-color-fg);
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.yr-icon__box {
+  display: grid;
+  place-items: center;
+  inline-size: var(--yr-space-6);
+  block-size: var(--yr-space-6);
+  border-radius: var(--yr-radius-lg);
+  background: var(--yr-color-surface-2);
+  border: 1px solid var(--yr-color-line);
+  color: var(--yr-color-accent);
+  font-weight: 600;
+}
+
+.yr-icon__text {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-icon:hover .yr-icon__box {
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-accent-weak);
+}
+
+.yr-icon:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+/* 拖动中的格子抬高、半透明，落点看得见 */
+.yr-icon.is-drag {
+  opacity: 0.85;
+  z-index: 1;
+  position: relative;
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface);
+  box-shadow: var(--yr-shadow-3);
+}

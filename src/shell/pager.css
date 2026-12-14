@@ -1,0 +1,71 @@
+/*!
+ * yrui · pager
+ * @control     pager
+ * @name        分屏器样式
+ * @group       桌面壳
+ * @dep         core,skin
+ * @size-budget 0 1.4
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 容器不抢布局：默认浮动定位由业务决定，这里只管排点 */
+.yr-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  padding: var(--yr-space-1) var(--yr-space-2);
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-surface);
+  box-shadow: var(--yr-shadow-2);
+}
+
+.yr-pager__list {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+}
+
+/* 圆点：静止时小而暗，当前页放大变亮。命中区比视觉大，手指点得着 */
+.yr-pager__dot {
+  min-inline-size: var(--yr-space-3);
+  min-block-size: var(--yr-space-3);
+  padding: 0;
+  border: 0;
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-line-strong);
+  cursor: pointer;
+  transition:
+    inline-size var(--yr-motion-fast) var(--yr-motion-ease),
+    background-color var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-pager__dot:hover {
+  background: var(--yr-color-fg-weak);
+}
+
+.yr-pager__dot.is-active {
+  inline-size: calc(var(--yr-space-4));
+  background: var(--yr-color-accent);
+}
+
+/* 横条形态：横屏靠左时用三根短条，当前页拉长 */
+.yr-pager[data-mode="bars"] {
+  border-radius: var(--yr-radius-sm);
+}
+
+.yr-pager[data-mode="bars"] .yr-pager__dot {
+  inline-size: calc(var(--yr-space-4));
+  block-size: var(--yr-space-1);
+  border-radius: var(--yr-radius-sm);
+}
+
+.yr-pager[data-mode="bars"] .yr-pager__dot.is-active {
+  inline-size: calc(var(--yr-space-6));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yr-pager__dot {
+    transition: none;
+  }
+}

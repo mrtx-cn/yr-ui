@@ -12,19 +12,31 @@
 > A front-end UI framework that runs the same code on PC and mobile.
 > Same source, one desktop, no separate admin for mobile users.
 
-**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: kernel (`core` / `util` / `skin`), the window manager (`shell`) and the taskbar, with `dev\` self-test pages, a minify+gzip size gate and a packer. The remaining controls are in flight.
+**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: kernel (`core` / `util` / `skin`) and four desktop-shell controls — window manager (`shell`), taskbar, pager and icon grid (`icons`) — with `dev\` self-test pages, a minify+gzip size gate and a packer. The remaining controls are in flight.
 
 ## Preview
 
-Desktop shell with taskbar — three windows tiled, minted from the real code in `src\`, screenshot taken by headless Edge:
+A desktop laid out the way an app actually ships: icon grid at the bottom layer, windows above it, pager at the bottom edge, taskbar under everything. Rendered from the real code in `src\` by headless Edge — no mockups:
+
+![YRUI desktop, icon grid and taskbar](docs/img/desk-light.png)
+
+Same page with two windows open, dark theme (one token switch, no extra CSS):
+
+![YRUI desktop, dark theme](docs/img/desk-dark.png)
+
+Same code at 680 px — the grid drops from 4 columns to 3, the shell switches to phone form (one window at a time, back button in the title bar):
+
+![YRUI desktop, phone form](docs/img/desk-mobile.png)
+
+Window manager alone, three windows tiled:
 
 ![YRUI shell, light theme](docs/img/shell-light.png)
 
-Same page, dark theme (one token switch, no extra CSS):
+Dark theme, active window marked by underline plus shadow:
 
 ![YRUI shell, dark theme](docs/img/shell-dark.png)
 
-Same code at 680 px — the shell switches to phone form: one window at a time, back button in the title bar, taskbar stays:
+Phone form of the window manager — one window, back button, taskbar stays:
 
 ![YRUI shell, phone form](docs/img/shell-mobile.png)
 
