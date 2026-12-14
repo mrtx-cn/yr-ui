@@ -124,9 +124,11 @@ Double-click to edit — the editor lives on a canvas-level layer, so scrolling 
 
 ![YRUI grid row drag](docs/img/grid-drag.png)
 
-Row numbers (continuous across pages) with a `⋮⋮` grab handle, column letters, duplicate keys marked red, and popup editing for long text — set `editorPopup: true` on the column:
+Row numbers (continuous across pages) with a `⋮⋮` grab handle, column letters (letter on top, title below — same layout as the reference build), duplicate keys marked red, and popup editing for long text — set `editorPopup: true` on the column:
 
 ![YRUI grid row numbers and duplicate keys](docs/img/grid-more.png)
+
+![YRUI grid row numbers and duplicate keys (light)](docs/img/grid-more-light.png)
 
 Full keyboard grid: arrow keys move the cursor cell, `Tab` walks the cells, `Enter` opens the editor. Add `required` or `validator` on a column and bad values are rejected — nothing is written, the editor stays open and turns red:
 
@@ -149,7 +151,7 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 19 controls (measured) | 49.83 KB |
+| Full bundle, all 19 controls (measured) | 49.92 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
 | Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 83% headroom |
 

@@ -4,7 +4,7 @@
  * @name        数据表格样式
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 0 7.4
+ * @size-budget 0 7.6
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -100,6 +100,7 @@
 
 .yr-grid__ht {
   overflow: hidden;
+  line-height: 1.15;
   text-overflow: ellipsis;
 }
 
@@ -287,6 +288,15 @@
   justify-content: flex-end;
 }
 
+/* 居右的列，两行表头也跟着靠右，否则标题靠右、字母贴左，看着像两列 */
+.yr-grid__hc.is-center .yr-grid__hbox {
+  align-items: center;
+}
+
+.yr-grid__hc.is-right .yr-grid__hbox {
+  align-items: flex-end;
+}
+
 .yr-grid__tv {
   flex: 1 1 auto;
   min-width: 0;
@@ -345,13 +355,25 @@
   cursor: grabbing;
 }
 
-/* 表头列字母：压在标题前，另起一行等于白吃十来像素 */
+/* 表头列字母：上行列字母、下行标题，跟参照件同版式；字母用等宽小字，报坐标时「C3」好对 */
+.yr-grid__hbox {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 1px;
+}
+
 .yr-grid__hl {
   flex: none;
   color: var(--yr-color-fg-weak);
+  font-family: ui-monospace, Consolas, monospace;
   font-size: var(--yr-font-size-sm);
   font-weight: 400;
-  opacity: 0.6;
+  line-height: 1;
+  letter-spacing: 1px;
+  opacity: 0.65;
 }
 
 /* 重复键：同一列出现多次的值标出来，不用自己再对一遍 */

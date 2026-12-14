@@ -785,6 +785,16 @@
           }
         ).join('');
       }, 'ABCD');
+      one('列字母在标题上一行，不跟标题挤一行', function () {
+        var hl = document.querySelector('#c-extra .yr-grid__hc[data-f="name"] .yr-grid__hl');
+        var ht = document.querySelector('#c-extra .yr-grid__hc[data-f="name"] .yr-grid__ht');
+        if (!hl || !ht) {
+          return 'no-hl';
+        }
+        var a = hl.getBoundingClientRect();
+        var b = ht.getBoundingClientRect();
+        return (a.bottom <= b.top + 2) + '/' + (a.top >= b.top - 2);
+      }, 'true/false');
       one('重复键的值标红（A1×2 + B1×2）', function () {
         return document.querySelectorAll('#c-extra .yr-grid__tv.is-dup').length;
       }, '4');

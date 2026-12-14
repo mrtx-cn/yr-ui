@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 41 7.4
+ * @size-budget 41 7.6
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -309,12 +309,14 @@
       cell.appendChild(UI.el('span', { class: 'yr-grid__ht', text: col.title || '#' }));
       return;
     }
-    // 列字母按 Excel 习惯排（序号列与勾选列不算一个字），字小一点压在标题前头，
-    // 不另起一行——两行表头等于白吃十来像素
+    // 列字母按 Excel 习惯排（序号列与勾选列不算一个字）。版式跟参照件一致：
+    // 上行列字母、下行标题，字母是等宽小字——报坐标时「C3 那格」一句就能定位
+    var box = UI.el('span', { class: 'yr-grid__hbox' });
     if (o.colLetter) {
-      cell.appendChild(UI.el('span', { class: 'yr-grid__hl', text: this._letter(col) }));
+      box.appendChild(UI.el('span', { class: 'yr-grid__hl', text: this._letter(col) }));
     }
-    cell.appendChild(UI.el('span', { class: 'yr-grid__ht', text: col.title || '' }));
+    box.appendChild(UI.el('span', { class: 'yr-grid__ht', text: col.title || '' }));
+    cell.appendChild(box);
     if (col.sortable !== false && o.sortable) {
       cell.classList.add('is-sortable');
       cell.appendChild(UI.el('span', { class: 'yr-grid__arrow', 'aria-hidden': 'true' }));
