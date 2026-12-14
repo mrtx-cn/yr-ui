@@ -133,9 +133,9 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 21 planned controls (estimate) | ≈ 222 KB |
-| Light entry (`yrui.min.js` + `.css`), boot/login pages | ≤ 30 KB |
-| Full entry (`yrui.all.min.js` + `.css`), desktop | ≤ 300 KB |
+| Full bundle, all 21 controls (measured) | 44.12 KB |
+| Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
+| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 85% headroom |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 
