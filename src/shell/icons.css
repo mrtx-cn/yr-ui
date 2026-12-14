@@ -40,12 +40,14 @@
 .yr-icon__box {
   display: grid;
   place-items: center;
-  inline-size: var(--yr-space-6);
-  block-size: var(--yr-space-6);
+  /* 贴片比图标大一圈（36 × 36），灰底上小方片会显得寒酸 */
+  inline-size: calc(var(--yr-space-6) + var(--yr-space-1));
+  block-size: calc(var(--yr-space-6) + var(--yr-space-1));
   border-radius: var(--yr-radius-lg);
-  /* 贴片用主色浅底：iso 桌面底是灰的，纯白贴片只有 5% 明度差，远看等于没有 */
-  background: var(--yr-color-accent-weak);
-  border: 1px solid transparent;
+  /* 白贴片 + 一圈描边 + 一层贴地影：灰底上够清楚，且留出 hover 的深浅差。
+     底和 hover 都用 accent-weak 的话，鼠标移上去等于没反应（之前就踩了这个）。 */
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
   box-shadow: var(--yr-shadow-1);
   color: var(--yr-color-accent);
   font-weight: 600;
@@ -65,6 +67,7 @@
   background: var(--yr-color-accent-weak);
 }
 
+/* 按下即沿用 hover 的浅底，不再单写一条 —— 多一条规则多 0.1 KB，观感没有差别 */
 .yr-icon:focus-visible {
   outline: none;
   box-shadow: var(--yr-focus-ring);

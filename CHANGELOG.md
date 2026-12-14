@@ -43,7 +43,9 @@
 - `src\skin\skin.css`（dm）重做配色与质感：冷中性灰底（亮 `#f2f4f8` / 暗 `#0f1319`）、系统蓝主色（`#0b6bff` / `#4d9bff`）、圆角 6/10/14、阴影改三层、暗档焦点环改用 `accent-weak`。实测 5.25 / 3.13，预算 6 / 7。
 - `src\skin\skin.ios.css`（ios 展示主题）：iOS 系统蓝 `#007aff`／`#0a84ff`、底色 `#f2f2f7`／纯黑、圆角 10/18/26、回弹曲线、窗口标题栏与任务栏毛玻璃（先给不透明兜底）、图标方圆形贴片（34%）悬停抬起按下回缩、窗口按钮按下缩 0.9、开关滑块与分屏圆点慢一档弹性过渡；`prefers-reduced-motion` 全量降级。压后 5.27 KB / gzip 2.05 KB，独立请求。
 - `tools\pack.ps1` 额外产出 `dist\skin.ios.min.css` 并在 `manifest.json` 的 `optional` 段登记（`budgeted: false`），**不进任何入口包**；客户真要拿 ios 上生产，直接部署这个文件即可。
-- `tools\check-style.ps1` 令牌层豁免扩到 `skin\skin.*.css`（主题包同属令牌定义处），控件 CSS 仍一条不豁免。
+- `src\core\core.css` 补页面基线：`html` / `body` 的字体、字号、行高、前景/背景色、字体平滑全部取自令牌。少了这层，宿主页得自己抄一遍排版，抄漏一处业务页就和控件不在一个体系里。
+- dm 生产主题精修：非活动窗口补 `--yr-shadow-1` 贴地投影（亮色下窗口与桌面同白时边界消失）、标题栏高度加一档 `space-1`（32px 太挤）、任务栏补投影把它从桌面上抬起来、图标贴片 32 → 36px 并改成白底 + 描边 + 投影。
+- 修一个状态失效：图标贴片底与 hover 都用 `accent-weak`，鼠标移上去等于没反应；底改回 `surface`，hover 才看得出深浅差。- `tools\check-style.ps1` 令牌层豁免扩到 `skin\skin.*.css`（主题包同属令牌定义处），控件 CSS 仍一条不豁免。
 - `docs\img\` 新增 `desk-ios.png` / `desk-ios-dark.png` / `form-ios.png` 三张展示主题图；其余八张按 dm 新配色重截；README 双语版说明双主题定位。
 
 ### Fixed

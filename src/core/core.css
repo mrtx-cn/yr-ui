@@ -36,6 +36,24 @@ svg {
   display: block;
 }
 
+/* 页面基线：不写这一层，宿主页就得自己抄一遍字体与颜色——
+   抄漏一处，业务页就会跟控件不在一个排版体系里。取值全部来自令牌。 */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--yr-color-bg);
+  color: var(--yr-color-fg);
+  font-family: var(--yr-font-family);
+  font-size: var(--yr-font-size-base);
+  line-height: var(--yr-line-height);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 /* 滚动条基线：细、低对比，暗色下能看见但不抢眼 */
 * {
   scrollbar-width: thin;

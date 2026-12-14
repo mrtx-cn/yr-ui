@@ -44,6 +44,12 @@
     flex: 1 1 auto;
     min-block-size: 0;
     overflow: hidden;
+    /* 极淡的主色光晕垫在左上角，纯平灰底看着太"空"；不支持 color-mix 就退回纯色 */
+    background: var(--yr-color-bg);
+    background:
+      radial-gradient(120% 90% at 15% 0%,
+        color-mix(in srgb, var(--yr-color-accent) 10%, var(--yr-color-bg)),
+        var(--yr-color-bg) 62%);
   }
   #icons {
     position: absolute;
