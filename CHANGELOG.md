@@ -5,8 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `src\container\layout.js` / `layout.css`：分栏布局。可拖分隔条（热区比视觉宽一倍，两块最小宽度都拖不破）、面板可折叠成竖标题窄轨、容器窄于断点自动改上下堆叠（`ResizeObserver` 看宿主自身宽度，不用全局媒体查询，同页面里宽窄两档可并存）；分隔条可聚焦，`←→` / `↑↓` 调 16px、按住 `Shift` 调 40px；折叠改内联 `flex` 前先存 `dataset.flex`，否则拖过的面板折不动。实测 6.59 / 2.70，预算按实测记 6.8 / 3.0。
 - `src\container\tabs.js` / `tabs.css`：标签页。可关闭（`beforeclose` 可拦）、可拖拽排序（`pointerdown` 记位置，动过 8px 才算拖，`elementFromPoint` 找目标并按左右半区决定插前插后，抬手回写 `items` 并发 `reorder`）；`role="tablist"` / `role="tab"` / `role="tabpanel"` 与 `aria-selected`、`aria-controls` 齐全；`←→` 自动激活切换、`Home` / `End` 到头尾、`Delete` 关当前；标签溢出横向滚动不换行（换行会让内容区上下跳，点第二行容易错位）。实测 6.16 / 1.61，预算按实测记 6.5 / 2.0。
-- `dev\container-test.html`：新增标签页区块与 7 项断言，自检 25 项全过；`docs\img\tabs-light.png` / `tabs-dark.png` 两图。
+- `dev\container-test.html`：新增标签页与布局两个区块；自检 33 项全过（含布局 7 项：分隔条、拖拽改宽、超界被最小宽挡住、折叠与展开复原、`aria-expanded`、窄容器堆叠、`flex-direction`）；`?collapse=nav` 供截图。新增 `docs\img\tabs-light.png` / `tabs-dark.png` / `layout-light.png` / `layout-dark.png` / `layout-collapse.png` 五图。
 - `src\container\dialog.js` / `dialog.css`：对话框，容器组第一件。模态 / 确认 / 抽屉三形态一套实现；遮罩与容器同一层 DOM（`e.target === el` 判是否点在遮罩上）；正文滚动锁用计数（两层叠着关掉上面那层不解下面的锁）；焦点三件——打开同步聚焦到 `type: 'primary'` 的按钮、`Tab` / `Shift+Tab` 面板内循环、关闭后焦点还给打开前的元素；`Esc` / 点遮罩 / × / 按钮四种关法，`beforeclose` 可拦；正文按纯文本插入（要结构就传 `Element`），不引原生弹窗。静态方法 `ask()` / `notice()` 返回 Promise。
 - `dev\container-test.html`：对话框实机页，六种形态（模态 / 确认 / 提示 / 抽屉 / 无遮罩 / 拦关闭），`?selftest=1` 跑 9 项断言 + 框架自检（17 项全过），`?open=modal|drawer` 供截图。
 - `docs\img\dialog-light.png` / `dialog-dark.png` / `dialog-drawer.png`：对话框预览三图。

@@ -80,6 +80,12 @@ Tabs `tabs` — closable and drag-reorderable; `←` `→` switch, `Home` / `End
 
 ![YRUI tabs, dark theme](docs/img/tabs-dark.png)
 
+Layout `layout` — draggable splitters, panes that collapse into a labelled rail, and automatic stacking when the *container* (not the viewport) gets narrow:
+
+![YRUI split layout](docs/img/layout-light.png)
+
+![YRUI split layout: collapsed rail](docs/img/layout-collapse.png)
+
 ---
 
 ## What it is

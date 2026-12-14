@@ -79,6 +79,12 @@
 
 ![YRUI 标签页：深色主题](docs/img/tabs-dark.png)
 
+布局 `layout`——分隔条可拖、面板可折成窄轨、容器窄了自动上下堆叠（断点看容器自身宽度，不看视口）：
+
+![YRUI 分栏布局](docs/img/layout-light.png)
+
+![YRUI 分栏布局：折叠成窄轨](docs/img/layout-collapse.png)
+
 ---
 
 ## 这是什么

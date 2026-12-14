@@ -1,0 +1,171 @@
+/*!
+ * yrui · layout
+ * @control     layout
+ * @name        布局样式
+ * @group       容器
+ * @dep         core,skin
+ * @size-budget 0 3
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-layout {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.yr-layout--v,
+.yr-layout.is-stacked {
+  flex-direction: column;
+}
+
+/* 拖拽中屏蔽子元素指针事件，否则指针滑过内容区会打断 capture */
+.yr-layout.is-col > * {
+  pointer-events: none;
+}
+
+.yr-layout.is-col > .yr-layout__gutter {
+  pointer-events: auto;
+}
+
+.yr-layout__pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--yr-color-surface);
+}
+
+.yr-layout.is-stacked > .yr-layout__pane {
+  flex: 1 1 0;
+}
+
+.yr-layout__hd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--yr-space-2);
+  height: var(--yr-size-ctl-h);
+  padding: 0 var(--yr-space-2) 0 var(--yr-space-3);
+  border-bottom: 1px solid var(--yr-color-line);
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-layout__t {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.yr-layout__tg {
+  flex: none;
+  width: var(--yr-space-5);
+  height: var(--yr-space-5);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-fg-weak);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.yr-layout__tg:hover {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}
+
+.yr-layout__tg:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-layout__bd {
+  flex: 1;
+  min-height: 0;
+  padding: var(--yr-space-3);
+  overflow: auto;
+}
+
+/* 分隔条本身细，热区用 ::before 撑开，不然用户点不中 */
+.yr-layout__gutter {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: var(--yr-space-2);
+  background: var(--yr-color-bg);
+  border: 0;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.yr-layout--v > .yr-layout__gutter,
+.yr-layout.is-stacked > .yr-layout__gutter {
+  width: auto;
+  height: var(--yr-space-2);
+  cursor: row-resize;
+}
+
+.yr-layout__gutter::before {
+  position: absolute;
+  inset: 0 calc(-1 * var(--yr-space-1));
+  content: '';
+}
+
+.yr-layout--v > .yr-layout__gutter::before,
+.yr-layout.is-stacked > .yr-layout__gutter::before {
+  inset: calc(-1 * var(--yr-space-1)) 0;
+}
+
+.yr-layout__gutter:hover,
+.yr-layout.is-col > .yr-layout__gutter {
+  background: var(--yr-color-accent-weak);
+}
+
+.yr-layout__gutter:focus-visible {
+  outline: none;
+  background: var(--yr-color-accent);
+}
+
+/* 折叠：横排收成一条竖标题窄轨，竖排只剩一行标题
+   （坐标由 JS 清掉内联 flex，否则内联样式会盖住这里） */
+.yr-layout__pane.is-collapse {
+  flex: 0 0 var(--yr-size-ctl-h);
+}
+
+.yr-layout__pane.is-collapse .yr-layout__bd {
+  display: none;
+}
+
+.yr-layout__pane.is-collapse .yr-layout__hd {
+  flex-direction: column;
+  height: auto;
+  padding: var(--yr-space-2) 0;
+  border-bottom: 0;
+}
+
+.yr-layout__pane.is-collapse .yr-layout__t {
+  flex: 1 1 auto;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: normal;
+}
+
+.yr-layout--v > .yr-layout__pane.is-collapse .yr-layout__hd,
+.yr-layout.is-stacked > .yr-layout__pane.is-collapse .yr-layout__hd {
+  flex-direction: row;
+  height: var(--yr-size-ctl-h);
+  padding: 0 var(--yr-space-2) 0 var(--yr-space-3);
+  border-bottom: 1px solid var(--yr-color-line);
+}
+
+.yr-layout--v > .yr-layout__pane.is-collapse .yr-layout__t,
+.yr-layout.is-stacked > .yr-layout__pane.is-collapse .yr-layout__t {
+  writing-mode: horizontal-tb;
+}
