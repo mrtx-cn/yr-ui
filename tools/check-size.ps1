@@ -35,7 +35,9 @@ if (-not (Test-Path -LiteralPath $manifestPath)) {
     exit 1
 }
 
-$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+# 必须显式按 UTF-8 读：PowerShell 5.1 的 Get-Content 对无 BOM 的 UTF-8 走 ANSI，
+# 中文标题会被解成乱码，运气不好还会把引号吞掉，ConvertFrom-Json 报 "Invalid object passed in"
+$manifest = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manifestPath, [Text.Encoding]::UTF8))
 Say ("版本 {0}　生成于 {1}" -f $manifest.version, $manifest.generatedAt) 'DarkGray'
 Say ''
 

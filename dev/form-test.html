@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 输入框 — 四类 + 字数 + 粘贴截断</title>
+<script>
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var t = q.get('theme') || localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<style>
+  body {
+    margin: 0;
+    padding: var(--yr-space-6);
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+  h1 {
+    font-size: var(--yr-font-size-lg);
+    margin-block: 0 var(--yr-space-4);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--yr-space-4) var(--yr-space-5);
+    max-inline-size: 880px;
+  }
+  .cell > span {
+    display: block;
+    margin-block-end: var(--yr-space-1);
+    font-size: var(--yr-font-size-sm);
+    color: var(--yr-color-fg-weak);
+  }
+  #chk {
+    margin-block-start: var(--yr-space-5);
+    padding: var(--yr-space-3) var(--yr-space-4);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+    box-shadow: var(--yr-shadow-1);
+    font-size: var(--yr-font-size-sm);
+    line-height: 1.7;
+    max-inline-size: 640px;
+  }
+  #chk:empty {
+    display: none;
+  }
+  #chk b {
+    display: block;
+    margin-block-end: var(--yr-space-1);
+  }
+  #chk .ok::before {
+    content: '✓ ';
+    color: var(--yr-color-ok);
+  }
+  #chk .no::before {
+    content: '✗ ';
+    color: var(--yr-color-danger);
+  }
+</style>
+</head>
+<body>
+
+<h1>输入框（input）</h1>
+
+<div class="grid">
+  <label class="cell">
+    <span>文本</span>
+    <div id="c-text"></div>
+  </label>
+  <label class="cell">
+    <span>密码</span>
+    <div id="c-pass"></div>
+  </label>
+  <label class="cell">
+    <span>搜索（带清除按钮）</span>
+    <div id="c-search"></div>
+  </label>
+  <label class="cell">
+    <span>数字</span>
+    <div id="c-number"></div>
+  </label>
+  <label class="cell">
+    <span>限 12 字（带计数，粘贴超长会截断）</span>
+    <div id="c-limit"></div>
+  </label>
+  <label class="cell">
+    <span>禁用</span>
+    <div id="c-off"></div>
+  </label>
+</div>
+
+<div id="chk"></div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var qs = new URLSearchParams(location.search);
+
+    UI.ready(function () {
+      var want = qs.get('theme');
+      if (want === 'light' || want === 'dark') {
+        UI.skin.setTheme(want);
+      }
+
+      var text = new UI.input('#c-text', { placeholder: '随便填点什么' });
+      var pass = new UI.input('#c-pass', { type: 'password', value: '123456' });
+      var search = new UI.input('#c-search', { type: 'search', placeholder: '订单号 / 客户名' });
+      var num = new UI.input('#c-number', { type: 'number', placeholder: '0.00' });
+      var limit = new UI.input('#c-limit', { maxlength: 12, placeholder: '最多 12 字' });
+      var off = new UI.input('#c-off', { value: '只读态', disabled: true });
+      window.__form = { text: text, pass: pass, search: search, num: num, limit: limit, off: off };
+
+      if (qs.get('selftest') === '1') {
+        setTimeout(function () {
+          runChecks();
+        }, 300);
+      }
+    });
+
+    /**
+     * 现场体检：题目只用公开 API 与 DOM。
+     * @returns {void}
+     */
+    function runChecks() {
+      var f = window.__form;
+      var rows = [];
+      var one = function (name, fn, want) {
+        var got;
+        try {
+          got = fn();
+          rows.push([name, String(got) === String(want), got + ' / 期望 ' + want]);
+        } catch (e) {
+          rows.push([name, false, (e && e.message) || String(e)]);
+        }
+      };
+
+      one('密码框 type 生效', function () {
+        return document.querySelector('#c-pass input').type;
+      }, 'password');
+      one('搜索框有清除按钮', function () {
+        return String(!!document.querySelector('#c-search .yr-input__clear'));
+      }, 'true');
+      one('设值取回', function () {
+        f.search.setValue('A1001');
+        return f.search.getValue();
+      }, 'A1001');
+      one('空值时清除按钮藏起来', function () {
+        f.search.setValue('');
+        return document.querySelector('#c-search .yr-input__clear').classList.contains('yr-hide');
+      }, 'true');
+      one('字数跟着走', function () {
+        f.limit.setValue('12345');
+        return document.querySelector('#c-limit .yr-input__count').textContent;
+      }, '5 / 12');
+      one('必填校验能拦住空值', function () {
+        f.text.setValue('   ');
+        var r = f.text.validate();
+        return r.ok;
+      }, 'true');
+      one('禁用态真的禁用', function () {
+        return document.querySelector('#c-off input').disabled;
+      }, 'true');
+
+      var st = UI.selfTest();
+      st.items.forEach(function (it) {
+        rows.push(['框架自检 · ' + it.name, it.ok, it.error || '']);
+      });
+
+      var box = document.getElementById('chk');
+      var bad = rows.filter(function (r) {
+        return !r[1];
+      });
+      box.textContent = '';
+      var head = document.createElement('b');
+      head.textContent = (bad.length ? bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var line = document.createElement('div');
+        line.className = r[1] ? 'ok' : 'no';
+        line.textContent = r[0] + (r[1] ? '' : '：' + r[2]);
+        box.appendChild(line);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

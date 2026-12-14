@@ -1,0 +1,115 @@
+/*!
+ * yrui · input
+ * @control     input
+ * @name        输入框样式
+ * @group       表单
+ * @dep         core,skin
+ * @size-budget 0 2.5
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 外层就是宿主本身：边框与背景都在这层，原生 input 只负责打字 */
+.yr-input {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  inline-size: 100%;
+  min-block-size: var(--yr-size-ctl-h);
+  padding-inline: var(--yr-space-3);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg);
+  transition: border-color var(--yr-motion-fast) var(--yr-motion-ease),
+    box-shadow var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-input:hover {
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-input:focus-within {
+  border-color: var(--yr-color-accent);
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-input.is-disabled {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg-weak);
+  cursor: not-allowed;
+}
+
+/* 原生 input 掏空：所有观感归外层，避免双边框 */
+.yr-input__el {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-block: var(--yr-space-2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--yr-font-size-base);
+  outline: none;
+}
+
+.yr-input__el::placeholder {
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-input__clear {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--yr-space-5);
+  block-size: var(--yr-space-5);
+  padding: 0;
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  background: transparent;
+  color: var(--yr-color-fg-weak);
+  cursor: pointer;
+}
+
+.yr-input__clear:hover {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}
+
+.yr-input__clear svg {
+  inline-size: var(--yr-space-4);
+  block-size: var(--yr-space-4);
+}
+
+.yr-input__count {
+  flex: none;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 提示条压在框下方，不撑高度，免得一处提示把整个表单顶下去 */
+.yr-input__tip {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  margin-block-start: var(--yr-space-1);
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-warn);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--yr-motion-fast) var(--yr-motion-ease);
+  pointer-events: none;
+}
+
+.yr-input.is-tip .yr-input__tip {
+  opacity: 1;
+}
+
+/* 数字框右侧步进按钮在暗色下是白的，压成令牌色 */
+.yr-input__el::-webkit-outer-spin-button,
+.yr-input__el::-webkit-inner-spin-button {
+  filter: grayscale(1);
+  opacity: 0.6;
+}

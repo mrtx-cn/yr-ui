@@ -62,6 +62,9 @@ powershell -File tools\pack.ps1 -ExportControls
 
 1. **`[ordered]@{ packs = @($list) }` 在 PowerShell 5.1 会抛 `Argument types do not match`**，把 `List<object>` 塞进有序字典必须用 `$list.ToArray()`。
 2. **`@dep` 只认逗号分隔**。写成 `@dep core util` 会被解析成一个依赖 `core util`，然后报"依赖不存在"。多个依赖写 `core,util`。
+3. **读中文 JSON 一律显式 UTF-8**：PS 5.1 的 `Get-Content -Raw` 对无 BOM 的 UTF-8 走 ANSI，中文变乱码后可能吞掉引号，`ConvertFrom-Json` 报 `Invalid object passed in`。用 `[IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)`。
+
+包清单里的 `_skipMissing: true` 是开发期开关：清单可以先按最终形态写全，没实现的控件跳过并记进 manifest 的 `skipped`，落地一个自动多打一个。全部实现后删掉这个开关就回到严格模式。
 
 ## 风格自检的豁免机制（两层底座 + 行内逃生口）
 

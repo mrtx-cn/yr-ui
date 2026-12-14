@@ -32,13 +32,20 @@
 - `tools\check-size.ps1`：体积门禁复核。读 `dist\manifest.json`，预算从**源文件头**取（不抄文档），逐控件比 `@size-budget`、逐包比 `budgetKB`；300 KB gzip 是用户定的硬红线，撞线就 `exit 2` 并点名，脚本不自行处理；到 90% 提前预警。控件散在 `src\core` / `src\shell` 等目录，按文件名找，不假设目录名等于控件名。
 - `tools\check-all.ps1`：一键自检，风格 → 许可 → 组包 → 体积四环串跑，末尾汇总哪环没过；`-Only desk` 只组一个包，`-SkipPack` 只查现成 manifest。
 - `dev\desk-test.html` 内置现场体检（`?selftest=1`）：9 项交互断言（图标格数、列数变量、任务栏按钮数、分屏换页换整屏图标、点图标开窗、窗体标题、任务栏收起/前置交接、再点恢复）外加框架自身登记的全部自检项，结果摊在右上角。
+- `src\form\input.js`：表单组第一个控件。文本 / 密码 / 搜索 / 数字四类一套实现；`getValue` / `setValue` / `validate` / `reset` / `setDisabled` / `focus` 六件套接口（后面五件表单控件按同一套写）；事件 `input` / `beforechange`（可拦）/ `change`。外层 `.yr-input` 负责边框与焦点环、原生 input 只负责打字；搜索类带清除按钮，空值自动收起；`maxlength` 既显示字数，粘贴超长就地截断并给 2 秒提示——不让浏览器默默吞掉后半截。压缩后 5.69 KB JS（预算 6.0）。
+- `src\form\input.css`：外层框体、焦点环、禁用态、清除按钮、字数、悬浮提示条（绝对定位，不撑高度）。压缩后 2.11 KB CSS（预算 2.5）。
+- `dev\form-test.html`：六种形态实机页，`?selftest=1` 跑 7 项交互断言 + 框架自检（15 项全过）。
+- `packs\pack.form.json`：表单最小包（内核 + input），预算 25 KB。
+- `docs\img\form-input.png`：输入框预览图，README 双语版都已引用。
 
 ### Fixed
+- `tools\check-all.ps1` 直接读无 BOM 的 UTF-8 manifest 会炸：PowerShell 5.1 的 `Get-Content -Raw` 对无 BOM 的 UTF-8 走 ANSI，中文标题解成乱码后偶尔把引号吞掉，`ConvertFrom-Json` 报 `Invalid object passed in`。改为显式 `[IO.File]::ReadAllText($path, UTF8)`。这条时灵时不灵，早先是「运气好」才过的。
 - `tools\pack.ps1 -ExportControls` 一跑就抛 `Argument types do not match`：PowerShell 5.1 里 `ConvertTo-Json -InputObject @($list)` 对「List 里装 OrderedDictionary」会炸，改 `$list.ToArray()` 才对。已派生 `tools\packer\controls.json`（7 项，全部来自源文件头）。
 - `tools\packer\packer.html` 体积不再全是估算：能读到同目录 `controls.json` 就用实测预算覆盖，并在行上标「已实现」；读不到（`file://` 双击）仍按估算跑，不报错。依赖表也按真实 `@dep` 重建，取消主控件时的连带取消才不会算漏。
 - `src\shell\icons.js` 两处真 bug（实浏览器里跑出来的）：`render()` 原来只在格子数变化时重建 DOM，`move()` 换了状态却没换画面——排序看着没反应；现在每次都重建，自检也改成同时核对 `ids()` 与 DOM 顺序。另一处是拖拽抬手后紧接着的 `click` 会再发一次 `pick`，等于每排一次序就顺手开个窗；加了一次性抑制标记。
 
 ### Changed
+- `tools\pack.ps1` 支持包清单里的 `_skipMissing`：`full` 包按最终形态把 19 个控件写全，还没实现的（combo / date / check / dialog / tabs / layout / tree / menu / tip / grid / pagebar）跳过并告警，manifest 里记进 `skipped`。落地一个就自动多打进一个，全部到齐时删掉这个开关即可回到严格模式；不带这个开关的包仍然按「缺控件就报错」处理。
 - 控件预算按实测重订（`控件清单与规格.md` 第二节新增「预算怎么来」一段）：`taskbar` 4.0/1.2 → **5.0/1.6**、`pager` 5.0/1.0 → **4.0/1.4**、`icons` 4.0/1.0 → **5.5/1.5**、`shell` 保持 24/6。原则是表里的数字服务于实现，**不为压体积砍功能**；唯一硬红线是全量包 gzip 超 300 KB 必须上报。
 - 体积口径定版：`@size-budget` 与 `控件清单与规格.md` 的 JS/CSS 两列按**压缩后产物**判，包级门禁仍按 gzip 判。`控件清单与规格.md`、`组包规范.md` 第八节同步改写，`manifest.json` 同时写 `minKB` 与 `gzipKB`。
 - RTL 定版到 **`1.2.0`**：`项目目标.md` 第六节新增版本排期表，`皮肤与令牌.md` 第八节写明 `1.0.0` 只验收「接口在、写法对」，不验收实际显示。
@@ -53,7 +60,7 @@
 
 ### 待做
 - `tools\gen-api.ps1`、`tools\check-ext.ps1`、`tools\bench.ps1`、`tools\make-fixtures.ps1`
-- 控件层（M2 起）：表单六件、容器、表格
+- 控件层（M2 续）：表单其余五件、容器、表格
 
 ## [0.1.0] - 2026-12-14
 

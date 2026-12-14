@@ -40,6 +40,10 @@ Phone form of the window manager — one window, back button, taskbar stays:
 
 ![YRUI shell, phone form](docs/img/shell-mobile.png)
 
+First form control, `input` — four types, clear button on search, live character count, paste that truncates instead of silently dropping:
+
+![YRUI input control](docs/img/form-input.png)
+
 ---
 
 ## What it is

@@ -39,6 +39,10 @@
 
 ![YRUI 窗口管理器：手机档](docs/img/shell-mobile.png)
 
+表单第一个控件 `input`——四类形态、搜索带清除、实时字数、粘贴超长就地截断（不默默吞字）：
+
+![YRUI 输入框](docs/img/form-input.png)
+
 ---
 
 ## 这是什么

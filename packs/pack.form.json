@@ -1,0 +1,8 @@
+{
+  "id": "form",
+  "title": "表单最小包（内核 + 输入框，表单六件的起点）",
+  "out": "yrui.form",
+  "mandatory": ["core", "util", "skin"],
+  "controls": ["core", "util", "skin", "input"],
+  "budgetKB": 25
+}

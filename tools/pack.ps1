@@ -278,8 +278,17 @@ foreach ($pf in $packFiles) {
     if ($pack.controls) { $declared += @($pack.controls) }
     $declared = @($declared | Where-Object { $_ } | Select-Object -Unique)
 
+    # 开发期：包清单可以声明还没写的控件，带 _skipMissing 就跳过并告警，不带就按错处理
+    $skipped = New-Object System.Collections.Generic.List[string]
     foreach ($id in $declared) {
-        if (-not $srcJs.ContainsKey($id)) { Fail "包 $($pack.id) 要求控件 $id，但 src\ 里没有 $id.js" 2 }
+        if (-not $srcJs.ContainsKey($id)) {
+            if ($pack._skipMissing) { $skipped.Add($id) }
+            else { Fail "包 $($pack.id) 要求控件 $id，但 src\ 里没有 $id.js" 2 }
+        }
+    }
+    if ($skipped.Count -gt 0) {
+        Say ("  包 {0} 跳过未实现控件：{1}" -f $pack.id, ($skipped -join ', ')) 'Yellow'
+        $declared = @($declared | Where-Object { -not $skipped.Contains($_) })
     }
 
     $order = Get-OrderedList $declared
@@ -337,6 +346,7 @@ foreach ($pf in $packFiles) {
         budgetKB       = $budget
         pass           = $pass
         controls       = @($order)
+        skipped        = $skipped.ToArray()
     }) | Out-Null
 
     $flag = if ($pass) { '通过' } else { '超预算' }
