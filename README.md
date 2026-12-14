@@ -66,6 +66,14 @@ The date control `date` — the calendar is computed by hand (no date library), 
 
 ![YRUI date range](docs/img/form-range.png)
 
+First container control, `dialog` — modal, confirm and drawer in one implementation: `Esc` closes, focus is trapped inside and handed back to the opener, `beforeclose` can veto. No native popups:
+
+![YRUI dialog](docs/img/dialog-light.png)
+
+![YRUI dialog, dark theme](docs/img/dialog-dark.png)
+
+![YRUI drawer](docs/img/dialog-drawer.png)
+
 ---
 
 ## What it is

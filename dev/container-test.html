@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 对话框 — 模态 / 确认 / 抽屉</title>
+<script>
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var t = q.get('theme') || localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      var p = localStorage.getItem('yr-palette') || 'dm';
+      document.documentElement.dataset.yrPalette = (p === 'ios' || p === 'iso') ? 'ios' : 'dm';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/container/dialog.css">
+<style>
+  body {
+    margin: 0;
+    padding: var(--yr-space-6);
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+  h1 {
+    font-size: var(--yr-font-size-lg);
+    margin-block: 0 var(--yr-space-4);
+  }
+  h2 {
+    margin-block: var(--yr-space-5) var(--yr-space-2);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg-weak);
+    font-weight: 600;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--yr-space-2);
+  }
+  .demo {
+    height: var(--yr-size-ctl-h);
+    padding: 0 var(--yr-space-4);
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    color: var(--yr-color-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .demo:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+  #log {
+    margin-top: var(--yr-space-3);
+    padding: var(--yr-space-3);
+    min-height: 96px;
+    background: var(--yr-color-surface-2);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    color: var(--yr-color-fg-weak);
+    font-family: var(--yr-font-mono);
+    font-size: var(--yr-font-size-sm);
+    white-space: pre-wrap;
+  }
+  #chk {
+    margin-top: var(--yr-space-4);
+    padding: var(--yr-space-3);
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    font-size: var(--yr-font-size-sm);
+    white-space: pre-wrap;
+  }
+  .field {
+    margin-bottom: var(--yr-space-3);
+  }
+  .field label {
+    display: block;
+    margin-bottom: var(--yr-space-1);
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  .field input {
+    width: 100%;
+    height: var(--yr-size-ctl-h);
+    padding: 0 var(--yr-space-3);
+    background: var(--yr-color-surface-2);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    color: inherit;
+    font: inherit;
+    box-sizing: border-box;
+  }
+</style>
+</head>
+<body>
+
+<h1>对话框（dialog）</h1>
+
+<h2>三种形态</h2>
+
+<div class="row">
+  <button class="demo" id="b-modal">模态（带表单）</button>
+  <button class="demo" id="b-confirm">确认（Promise）</button>
+  <button class="demo" id="b-alert">提示（只有知道了）</button>
+  <button class="demo" id="b-drawer">抽屉（右侧滑出）</button>
+  <button class="demo" id="b-bare">无遮罩浮层</button>
+  <button class="demo" id="b-block">拦关闭（beforeclose）</button>
+</div>
+
+<h2>事件日志</h2>
+
+<div id="log">（还没有操作）</div>
+
+<div id="chk"></div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/container/dialog.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var qs = new URLSearchParams(location.search);
+    var log = document.getElementById('log');
+    var lines = [];
+
+    /**
+     * 往日志里追加一行。
+     * @param {string} t 内容
+     * @returns {void}
+     */
+    function say(t) {
+      lines.unshift(UI.util.fmtUTC(Date.now(), 'HH:mm:ss') + '  ' + t);
+      log.textContent = lines.slice(0, 8).join('\n');
+    }
+
+    UI.ready(function () {
+      var want = qs.get('theme');
+      if (want === 'light' || want === 'dark') {
+        UI.skin.setTheme(want);
+      }
+      var pal = qs.get('palette');
+      if (pal === 'ios' || pal === 'dm') {
+        UI.skin.setPalette(pal);
+      }
+
+      var form = document.createElement('div');
+      form.innerHTML = '<div class="field"><label>单号</label><input value="A1001"></div>' +
+        '<div class="field"><label>备注</label><input placeholder="选填"></div>';
+
+      var modal = new UI.dialog({
+        title: '新建出库单',
+        content: form,
+        width: 460,
+        buttons: [
+          { text: '取消', value: 'cancel' },
+          {
+            text: '保存',
+            type: 'primary',
+            value: 'save',
+            onClick: function (d) {
+              say('保存被点，输入值：' + form.querySelector('input').value);
+              return true;
+            }
+          }
+        ],
+        onClose: function (v, why) {
+          say('模态关闭：value=' + v + '，原因=' + why);
+        }
+      });
+      modal.el.addEventListener('yr:open', function () {
+        say('模态打开，焦点在「保存」上');
+      });
+
+      var drawer = new UI.dialog({
+        title: '筛选',
+        mode: 'drawer',
+        content: '抽屉内容放这里。',
+        onClose: function (v, why) {
+          say('抽屉关闭，原因=' + why);
+        }
+      });
+
+      var bare = new UI.dialog({
+        title: '无遮罩浮层',
+        mask: false,
+        content: '不锁滚动、点外部不关，只有 × 或 Esc 能收。',
+        width: 320,
+        onClose: function (v, why) {
+          say('浮层关闭，原因=' + why);
+        }
+      });
+
+      var blocker = new UI.dialog({
+        title: '关不掉的那种',
+        content: '这个框的 beforeclose 永远拦下，只能点「确定」走人。',
+        buttons: [{ text: '确定', type: 'primary', value: 'ok' }],
+        onClose: function (v) {
+          say('拦截框关闭：' + v);
+        }
+      });
+      blocker.el.addEventListener('yr:beforeclose', function (e) {
+        if (blocker.el.dataset.allow === '1') {
+          return;
+        }
+        e.preventDefault();
+        say('beforeclose 被拦下');
+      });
+
+      document.getElementById('b-modal').addEventListener('click', function () {
+        modal.open();
+      });
+      document.getElementById('b-drawer').addEventListener('click', function () {
+        drawer.open();
+      });
+      document.getElementById('b-bare').addEventListener('click', function () {
+        bare.open();
+      });
+      document.getElementById('b-block').addEventListener('click', function () {
+        blocker.open();
+      });
+      document.getElementById('b-confirm').addEventListener('click', function () {
+        UI.dialog.ask('作废后不可恢复，确定继续？', { title: '作废单据' }).then(function (ok) {
+          say('确认框返回：' + ok);
+        });
+      });
+      document.getElementById('b-alert').addEventListener('click', function () {
+        UI.dialog.notice('单据已提交，等待审核。').then(function () {
+          say('提示框已关闭');
+        });
+      });
+
+      window.__dlg = { modal: modal, drawer: drawer, bare: bare, blocker: blocker };
+
+      // ?open=modal|drawer 给截图用：headless 里没法先点开再截
+      var op = qs.get('open');
+      if (op && window.__dlg[op]) {
+        window.__dlg[op].open();
+      }
+
+      if (qs.get('selftest') === '1') {
+        setTimeout(runChecks, 300);
+      }
+    });
+
+    /**
+     * 现场体检：只用公开 API 与 DOM。
+     * @returns {void}
+     */
+    function runChecks() {
+      var rows = [];
+      var one = function (name, fn, want) {
+        var got;
+        try {
+          got = fn();
+          rows.push([name, String(got) === String(want), got + ' / 期望 ' + want]);
+        } catch (e) {
+          rows.push([name, false, (e && e.message) || String(e)]);
+        }
+      };
+
+      var d = window.__dlg;
+
+      one('打开后不再是 hidden', function () {
+        d.modal.open();
+        return !d.modal.el.hidden;
+      }, 'true');
+      one('默认焦点落在「保存」这类主按钮上', function () {
+        return document.activeElement.textContent;
+      }, '保存');
+      one('Esc 能关掉', function () {
+        d.modal.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return d.modal.el.hidden;
+      }, 'true');
+      one('关掉后焦点回到原来那个按钮', function () {
+        document.getElementById('b-modal').focus();
+        d.modal.open();
+        d.modal.close('api');
+        return document.activeElement.id;
+      }, 'b-modal');
+      one('beforeclose 拦得住', function () {
+        d.blocker.open();
+        d.blocker.close('esc');
+        var still = !d.blocker.el.hidden;
+        d.blocker.el.dataset.allow = '1';
+        d.blocker.close('api');
+        var after = d.blocker.el.hidden;
+        d.blocker.el.dataset.allow = '';
+        return still + '/' + after;
+      }, 'true/true');
+      one('点遮罩能关，点面板里面不会关', function () {
+        d.modal.open();
+        d.modal.panel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        var keep = !d.modal.el.hidden;
+        d.modal.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        return keep + '/' + d.modal.el.hidden;
+      }, 'true/true');
+      one('抽屉模式下打开带 is-drawer', function () {
+        d.drawer.open();
+        var ok = d.drawer.el.classList.contains('is-drawer') && !d.drawer.el.hidden;
+        d.drawer.close('api');
+        return ok;
+      }, 'true');
+      one('无遮罩时不给 html 上锁', function () {
+        d.bare.open();
+        var locked = document.documentElement.classList.contains('yr-dlg-lock');
+        d.bare.close('api');
+        return locked;
+      }, 'false');
+      one('文案按纯文本插入，尖括号不会变成标签', function () {
+        var t = new YR.UI.dialog({ content: '<b>不是粗体</b>' });
+        var txt = t.body.textContent;
+        var tag = t.body.querySelector('b');
+        t.destroy();
+        return txt + '/' + !!tag;
+      }, '<b>不是粗体</b>/false');
+
+      var st = UI.selfTest();
+      st.items.forEach(function (it) {
+        rows.push(['框架自检 · ' + it.name, it.ok, it.error || '']);
+      });
+
+      var box = document.getElementById('chk');
+      var bad = rows.filter(function (r) {
+        return !r[1];
+      });
+      box.textContent = '';
+      var head = document.createElement('div');
+      head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var line = document.createElement('div');
+        line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+        box.appendChild(line);
+      });
+      window.__dlgResult = bad.length ? 'fail' : 'pass';
+    }
+  })();
+</script>
+</body>
+</html>

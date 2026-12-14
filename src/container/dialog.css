@@ -1,0 +1,186 @@
+/*!
+ * yrui · dialog
+ * @control     dialog
+ * @name        对话框样式
+ * @group       容器
+ * @dep         core,util,skin
+ * @size-budget 0 3
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 遮罩自己就是容器：一层 DOM 同时管底、居中与点外关闭，少一个 div 少一次层叠计算 */
+.yr-dlg {
+  position: fixed;
+  z-index: var(--yr-z-dialog);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--yr-space-4);
+  background: var(--yr-color-mask);
+  opacity: 0;
+  transition: opacity var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+.yr-dlg.is-bare {
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.yr-dlg.is-bare .yr-dlg__panel {
+  pointer-events: auto;
+}
+
+.yr-dlg.is-open {
+  opacity: 1;
+}
+
+.yr-dlg__panel {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 100%;
+  width: calc(var(--yr-size-ctl-h) * 16);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-lg);
+  box-shadow: var(--yr-shadow-3);
+  color: var(--yr-color-fg);
+  outline: none;
+  transform: scale(0.98);
+  transition: transform var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+.yr-dlg.is-open .yr-dlg__panel {
+  transform: none;
+}
+
+/* 抽屉：右侧贴边、整高、只给左边圆角；动画走位移，与面板的缩放错开 */
+.yr-dlg.is-drawer {
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.yr-dlg.is-drawer .yr-dlg__panel {
+  width: calc(var(--yr-size-ctl-h) * 13);
+  height: 100%;
+  border-radius: var(--yr-radius-lg) 0 0 var(--yr-radius-lg);
+  transform: translateX(100%);
+}
+
+.yr-dlg.is-drawer.is-open .yr-dlg__panel {
+  transform: none;
+}
+
+.yr-dlg__head {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  padding: var(--yr-space-3) var(--yr-space-4);
+  border-bottom: 1px solid var(--yr-color-line);
+}
+
+.yr-dlg__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--yr-font-size-lg);
+  font-weight: 600;
+}
+
+.yr-dlg__x {
+  flex: none;
+  width: var(--yr-size-ctl-h-sm);
+  height: var(--yr-size-ctl-h-sm);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.yr-dlg__x:hover {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}
+
+.yr-dlg__body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--yr-space-4);
+  overflow: auto;
+  line-height: var(--yr-line-height);
+}
+
+.yr-dlg__body p {
+  margin: 0;
+}
+
+.yr-dlg__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--yr-space-2);
+  padding: var(--yr-space-3) var(--yr-space-4);
+  border-top: 1px solid var(--yr-color-line);
+}
+
+.yr-dlg__btn {
+  height: var(--yr-size-ctl-h);
+  padding: 0 var(--yr-space-4);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line-strong);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-fg);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-dlg__btn:hover {
+  background: var(--yr-color-surface-2);
+}
+
+.yr-dlg__btn.is-primary {
+  background: var(--yr-color-accent);
+  border-color: var(--yr-color-accent);
+  color: var(--yr-color-accent-fg);
+}
+
+.yr-dlg__btn.is-danger {
+  background: var(--yr-color-danger);
+  border-color: var(--yr-color-danger);
+  color: var(--yr-color-accent-fg);
+}
+
+.yr-dlg__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+/* 打开时锁正文滚动，滚轮不会带着底下的页面跑 */
+html.yr-dlg-lock,
+html.yr-dlg-lock body {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yr-dlg,
+  .yr-dlg__panel {
+    transition: none;
+  }
+}
+
+/* 窄容器：面板占满可用宽度；抽屉在窄屏不改成底部弹出，省一套位移规则 */
+@media (max-width: 34em) {
+  .yr-dlg {
+    padding: var(--yr-space-2);
+  }
+
+  .yr-dlg__panel {
+    width: 100%;
+  }
+}

@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `src\container\dialog.js` / `dialog.css`：对话框，容器组第一件。模态 / 确认 / 抽屉三形态一套实现；遮罩与容器同一层 DOM（`e.target === el` 判是否点在遮罩上）；正文滚动锁用计数（两层叠着关掉上面那层不解下面的锁）；焦点三件——打开同步聚焦到 `type: 'primary'` 的按钮、`Tab` / `Shift+Tab` 面板内循环、关闭后焦点还给打开前的元素；`Esc` / 点遮罩 / × / 按钮四种关法，`beforeclose` 可拦；正文按纯文本插入（要结构就传 `Element`），不引原生弹窗。静态方法 `ask()` / `notice()` 返回 Promise。
+- `dev\container-test.html`：对话框实机页，六种形态（模态 / 确认 / 提示 / 抽屉 / 无遮罩 / 拦关闭），`?selftest=1` 跑 9 项断言 + 框架自检（17 项全过），`?open=modal|drawer` 供截图。
+- `docs\img\dialog-light.png` / `dialog-dark.png` / `dialog-drawer.png`：对话框预览三图。
 - `src\form\date.js` / `date.css`：日期时间。三模式一套实现——`date` 选日、`datetime` 到分、`range` 两次点击定起止；日历全部按 UTC 自算（首日星期、当月天数都用 `Date.UTC`），不引日期库；标题可钻取 日 → 月 → 年（十年一屏）；`min` / `max` 逐格判可选，键盘方向键跨月移动、`Enter` 选、`Esc` 关；接口与 `input` / `combo` 对齐，事件 `input` / `beforechange` / `change` / `open` / `close`。实测 13.16 / 3.85，**明显超出原估 7.0 / 2.2**，按政策不砍功能，预算按实测登记 13.5 / 4.2（理由写进 `docs\控件清单与规格.md` 第六节）。
 - `src\core\util.js`：内置图标表补 `calendar`，日期控件直接用 `util.iconEl('calendar')`，不再自绘小方块。
 - `src\form\combo.js` / `combo.css`：下拉框。单选与多选一套实现，`items` 本地数组或 `adapter(query, done)` 远程取数（带 180ms 防抖）；`filter` 开键入筛选，本地筛选保留全量副本，删完关键字能退回完整列表；多选把已选项画成标签，标签上的 × 摘除单项；浮层 `position:fixed` 挂 body（窗口自带 `overflow:hidden`，放宿主里必被裁），下沿不够就翻到上方，页面滚动与窗口缩放时重摆；键盘收起态 `↑↓`/`Enter`/空格 打开，展开态移动跳过禁用项、`Enter` 选、`Esc` 关并回焦、`Tab` 直接收；接口与 `input` 对齐（`getValue` / `setValue` / `validate` / `reset` / `setDisabled` / `focus` / `destroy`），事件 `input` / `beforechange` / `change` / `open` / `close`；`a11y` 走 `role=combobox/listbox/option` 与 `aria-activedescendant`。实测 10.75 / 3.23，预算按实测登记 11.5 / 3.4。

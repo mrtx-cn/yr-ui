@@ -65,6 +65,14 @@
 
 ![YRUI 区间选择](docs/img/form-range.png)
 
+容器组第一件 `dialog`——模态、确认、抽屉三形态；`Esc` 关、焦点陷阱、关完焦点还给原处、`beforeclose` 可拦。不用原生弹窗：
+
+![YRUI 对话框](docs/img/dialog-light.png)
+
+![YRUI 对话框：深色主题](docs/img/dialog-dark.png)
+
+![YRUI 抽屉](docs/img/dialog-drawer.png)
+
 ---
 
 ## 这是什么
