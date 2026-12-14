@@ -5,9 +5,10 @@
 ## [Unreleased]
 
 ### Added
-- `src\table\grid.js` / `grid.css`：数据表格。虚拟滚动（行池 + `transform` 复用，万行 DOM 只留十几行）、固定列（`sticky` + 算偏移，不拼第二张表）、两层分组表头（CSS grid 跨列）、本地/服务端排序（`shift` 多列，树形行按兄弟递归排）、列内过滤行与全局搜索、四种编辑器（文本 / 数字 / 下拉 / 日期，复用表单控件）、行选择含全选半选、树形行含异步子节点、列宽拖拽与双击自适应（可落 `localStorage`，默认关）、空 / 错 / 载三态（载入态骨架行数与终态一致）、与 `pagebar` 联动分页。实测 22.65 / 4.98，预算按实测记 24.0 / 5.3。
-- `dev\table-test.html`：表格实机页扩成万行主表 + 树形表 + 服务端分页表 + 分页器四块，24 项断言 + 框架自检共 36 项全过；`?only=` / `?expand=` / `?y=` / `?fail=` 供截图与错态演示；`docs\img\grid-light.png` / `grid-dark.png` / `grid-tree.png` 三图。
+- `src\table\grid.js` / `grid.css`：数据表格。虚拟滚动（行池 + `transform` 复用，万行 DOM 只留十几行）、固定列（`sticky` + 算偏移，不拼第二张表）、两层分组表头（CSS grid 跨列）、本地/服务端排序（`shift` 多列，树形行按兄弟递归排）、列内过滤行与全局搜索、四种编辑器（文本 / 数字 / 下拉 / 日期，复用表单控件）、行选择含全选半选、树形行含异步子节点、列宽拖拽与双击自适应（可落 `localStorage`，默认关）、空 / 错 / 载三态（载入态骨架行数与终态一致）、与 `pagebar` 联动分页。实测 24.14 / 5.00，预算按实测记 24.5 / 5.3。
+- `dev\table-test.html`：表格实机页扩成万行主表 + 树形表 + 服务端分页表 + 分页器四块，26 项断言 + 框架自检共 38 项全过；`?only=` / `?expand=` / `?y=` / `?fail=` 供截图与错态演示；`docs\img\grid-light.png` / `grid-dark.png` / `grid-tree.png` 三图。
 - `packs\pack.full.json`：`_skipMissing` 开发期开关已删，清单转严格模式——`grid` 落地后包内不再有缺件。
+
 
 - `src\table\pagebar.js` / `pagebar.css`：分页器。总条数 / 页码 / 每页条数 / 跳转四件；页码列"首末常在 + 当前页左右各一页 + 省略号"，64 页只画五个数字；跳转框超过 7 页才出现；越界夹住、`setTotal()` 变小自动回落、`total: 0` 算 1 页。实测 4.42 / 1.35，预算按实测记 4.5 / 1.4。
 - `dev\table-test.html`：表格实机页（本轮先落地分页器），11 项断言 + 框架自检共 19 项全过；`docs\img\pagebar-light.png` / `pagebar-dark.png` 两图。
@@ -73,6 +74,10 @@
 - `docs\img\` 新增 `desk-ios.png` / `desk-ios-dark.png` / `form-ios.png` 三张展示主题图；其余八张按 dm 新配色重截；README 双语版说明双主题定位。
 
 ### Fixed
+- `grid`：树形行配了 `paging` 时改为**显式忽略并告警**，也不再挂分页条。树按需展开，父行翻到第二页、子行留在第一页，层级就断了——这种组合不该"看起来能用"。
+- `grid`：大数据防崩四道闸。① 可视区一次最多铺 `maxRender`（默认 300，最小 30）行，宿主没给高度时 `clientHeight` 跟着内容涨会把标签页拖死，截住后照样能滚（行位置靠 `transform`）；② 画布高度封顶 800 万像素（Chrome 元素高度上限约 3300 万，百万行 × 34px 会越界把布局搞崩）；③ 一次灌入超过 `maxRows`（默认 20 万）行时告警，提示改走服务端分页；④ 列过滤输入压 160ms 防抖，不再每敲一个字全表过一遍。
+- `grid`：表头全选框的选中数改成按选择版本号缓存，此前每帧都对全表 `filter` 一遍。
+- `dev\table-test.html`：`ResizeObserver loop` 告警不再盖掉体检框——它只是浏览器嫌一帧里改得太多，不是页面出错。
 - `tools\check-all.ps1` 直接读无 BOM 的 UTF-8 manifest 会炸：PowerShell 5.1 的 `Get-Content -Raw` 对无 BOM 的 UTF-8 走 ANSI，中文标题解成乱码后偶尔把引号吞掉，`ConvertFrom-Json` 报 `Invalid object passed in`。改为显式 `[IO.File]::ReadAllText($path, UTF8)`。这条时灵时不灵，早先是「运气好」才过的。
 - `tools\pack.ps1 -ExportControls` 一跑就抛 `Argument types do not match`：PowerShell 5.1 里 `ConvertTo-Json -InputObject @($list)` 对「List 里装 OrderedDictionary」会炸，改 `$list.ToArray()` 才对。已派生 `tools\packer\controls.json`（7 项，全部来自源文件头）。
 - `tools\packer\packer.html` 体积不再全是估算：能读到同目录 `controls.json` 就用实测预算覆盖，并在行上标「已实现」；读不到（`file://` 双击）仍按估算跑，不报错。依赖表也按真实 `@dep` 重建，取消主控件时的连带取消才不会算漏。

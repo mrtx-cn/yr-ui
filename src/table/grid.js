@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 24 5.3
+ * @size-budget 24.5 5.3
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -59,10 +59,20 @@
       sortable: true,
       resizable: true,
       flex: true,
-      storageKey: ''
+      storageKey: '',
+      maxRender: 300,
+      maxRows: 200000
     }, opts || {});
     if (!this.o.columns.length) {
       throw new Error('[YRUI] grid 至少要一列');
+    }
+    // 树形行不能分页：父在第一页、子被切到第二页，层级就断了。
+    // 这条不交给调用方自觉，配了就忽略并说清楚。
+    if (this.o.tree && this.o.paging) {
+      this.o.paging = null;
+      if (global.console) {
+        global.console.warn('[YRUI] grid：树形行不支持分页，已忽略 paging（树按需展开，分页会把父子拆开）');
+      }
     }
     this._seq = SEQ();
     this._kid = 0;
@@ -79,6 +89,7 @@
     this._pool = [];
     this._start = 0;
     this._wgen = 0;
+    this._selVer = 0;
     this.rows = [];
     this.flat = [];
     this._buildCols();
@@ -313,9 +324,11 @@
           'aria-label': (col.title || col.field) + ' 筛选'
         });
         inp.value = self._filters[col.field] || '';
-        inp.addEventListener('input', function () {
+        // 每敲一个字就全量过一遍十万行是自找卡顿，压到 160ms 一次
+        var apply = util.debounce(function () {
           self.setFilter(col.field, inp.value);
-        });
+        }, 160);
+        inp.addEventListener('input', apply);
         cell.appendChild(inp);
       }
       self.filterEl.appendChild(cell);
@@ -561,9 +574,14 @@
    */
   Grid.prototype.setData = function (rows, total) {
     this.rows = Array.isArray(rows) ? rows : [];
+    if (this.rows.length > this.o.maxRows && global.console) {
+      global.console.warn('[YRUI] grid：一次灌进 ' + this.rows.length + ' 行，超过 maxRows=' + this.o.maxRows +
+        '。虚拟滚动撑得住渲染，但排序 / 过滤要在主线程上过全表，这个量级建议走服务端分页。');
+    }
     this._total = typeof total === 'number' ? total : this.rows.length;
     this._sel.clear();
     this._open.clear();
+    this._selVer += 1;
     this._st = 'ready';
     this._process();
     return this;
@@ -941,7 +959,7 @@
     var self = this;
     var rh = this.o.rowHeight;
     var n = Math.max(1, Math.ceil((this.scrollEl.clientHeight - this._hHead()) / rh) + BUF);
-    this.canvasEl.style.height = n * rh + 'px';
+    this._setCanvasHeight(n * rh);
     this._syncPool(n);
     this._pool.forEach(function (el, i) {
       el.classList.add('is-skel');
@@ -963,6 +981,24 @@
    */
   Grid.prototype._hHead = function () {
     return this.headDepth * this.o.headRowHeight + (this.o.filterRow ? this.o.headRowHeight : 0);
+  };
+
+  /**
+   * 设画布高度。浏览器对元素高度有上限（Chrome 约 3300 万像素），
+   * 百万行 × 34px 会越界把布局搞崩，这里封在 800 万像素以内。
+   * @param {number} h 理想高度（像素）
+   * @returns {void}
+   */
+  Grid.prototype._setCanvasHeight = function (h) {
+    var MAX = 8000000;
+    this.canvasEl.style.height = Math.min(h, MAX) + 'px';
+    if (h > MAX && !this._hWarned) {
+      this._hWarned = true;
+      if (global.console) {
+        global.console.warn('[YRUI] grid：总高 ' + Math.round(h / 100000) / 10 + ' 万像素已超浏览器上限，' +
+          '画布高度封顶。这个量级请走服务端分页，别一次性灌进前端。');
+      }
+    }
   };
 
   /**
@@ -993,9 +1029,22 @@
     var vh = Math.max(0, this.scrollEl.clientHeight - this._hHead());
     var start = Math.max(0, Math.floor(top / rh) - BUF);
     var end = Math.min(n, Math.ceil((top + vh) / rh) + BUF);
-    this.canvasEl.style.height = n * rh + 'px';
+    // 硬上限：宿主没给高度时 clientHeight 会跟着内容涨，一行万行地铺出去浏览器就没了。
+    // 超了就只画前 N 行，滚动照样能滚（行位置靠 transform，不靠 DOM 条数）。
+    var cap = Math.max(30, this.o.maxRender || 300);
+    if (end - start > cap) {
+      end = start + cap;
+      if (!this._capWarned) {
+        this._capWarned = true;
+        if (global.console) {
+          global.console.warn('[YRUI] grid：可视区一次要铺 ' + (end - start) +
+            ' 行，已按 maxRender=' + cap + ' 截住。给宿主一个明确高度（height 或 flex:1），别让它跟着内容长。');
+        }
+      }
+    }
     this._syncPool(end - start);
     this._start = start;
+    this._setCanvasHeight(n * rh);
     for (var i = 0; i < this._pool.length; i++) {
       var idx = start + i;
       var node = this.flat[idx];
@@ -1134,6 +1183,7 @@
       this._sel.add(node.k);
     }
     this._cursor = node;
+    this._selVer += 1;
     this.render(true);
     emit(this, 'select', { rows: this.getSelected() });
   };
@@ -1152,6 +1202,7 @@
         self._sel.add(n.k);
       });
     }
+    this._selVer += 1;
     this.render(true);
     emit(this, 'select', { rows: this.getSelected() });
     return this;
@@ -1163,6 +1214,7 @@
    */
   Grid.prototype.clearSelection = function () {
     this._sel.clear();
+    this._selVer += 1;
     this.render(true);
     return this;
   };
@@ -1185,12 +1237,29 @@
    * @returns {void}
    */
   Grid.prototype._paintSelAll = function () {
-    var self = this;
-    var on = this.flat.filter(function (n) {
-      return self._sel.has(n.k);
-    }).length;
+    var on = this._selCount();
     this._selCk.checked = on > 0 && on === this.flat.length;
     this._selCk.indeterminate = on > 0 && on < this.flat.length;
+  };
+
+  /**
+   * 选中行数。滚动时每帧都会问一次，所以缓存起来——万行数据逐帧 filter 会把主线程吃干净。
+   * @returns {number} 选中行数
+   */
+  Grid.prototype._selCount = function () {
+    var c = this._sc;
+    if (c && c.ver === this._selVer && c.n === this.flat.length) {
+      return c.k;
+    }
+    var k = 0;
+    var self = this;
+    this.flat.forEach(function (n) {
+      if (self._sel.has(n.k)) {
+        k += 1;
+      }
+    });
+    this._sc = { ver: this._selVer, n: this.flat.length, k: k };
+    return k;
   };
 
   /**

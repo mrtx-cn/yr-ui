@@ -215,8 +215,16 @@
       box.textContent = '页面报错：' + msg;
     }
 
+    // ResizeObserver 的 loop 告警会当 error 事件冒上来，但它只是浏览器嫌一帧里改得太多，
+    // 不是页面出错。不滤掉会把体检框整块盖掉，真错误反而看不见。
+    var NOISE = /ResizeObserver loop/;
+
     window.addEventListener('error', function (e) {
-      showErr((e.message || 'unknown') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0));
+      var msg = e.message || 'unknown';
+      if (NOISE.test(msg)) {
+        return;
+      }
+      showErr(msg + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0));
     });
     window.addEventListener('unhandledrejection', function (e) {
       showErr('Promise 未捕获：' + ((e.reason && e.reason.message) || e.reason));
@@ -553,6 +561,42 @@
         pb.setTotal(0);
         return pb.pages() + '/' + pb.getPage();
       }, '1/1');
+
+      one('树形行配了 paging 会被忽略、不挂分页条', function () {
+        var host = document.createElement('div');
+        host.id = 'c-treepg';
+        host.style.height = '300px';
+        document.body.appendChild(host);
+        var tg = new UI.grid('#c-treepg', {
+          tree: true,
+          paging: { total: 500, size: 20 },
+          columns: [{ field: 'name', title: '名称' }],
+          data: [{ name: '原材料', hasKids: true }]
+        });
+        var bar = host.querySelector('.yr-pagebar');
+        var ignored = !tg.o.paging;
+        tg.destroy();
+        host.remove();
+        return ignored && !bar;
+      }, 'true');
+      one('可视区一次铺的行数有硬上限', function () {
+        var host = document.createElement('div');
+        host.id = 'c-cap';
+        host.style.height = '4000px';
+        document.body.appendChild(host);
+        var cg = new UI.grid('#c-cap', {
+          maxRender: 40,
+          rowHeight: 34,
+          columns: [{ field: 'a', title: 'A' }],
+          data: Array.from({ length: 200 }, function (_, i) {
+            return { a: 'r' + i };
+          })
+        });
+        var n = cg._pool.length;
+        cg.destroy();
+        host.remove();
+        return n;
+      }, '40');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {
