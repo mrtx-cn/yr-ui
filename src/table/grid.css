@@ -252,6 +252,13 @@
   display: flex;
   width: 100%;
   height: var(--g-rh);
+  /* 整行按住就能拖，浏览器默认会顺手拉出一片文字选区，看着像框选了一片；编辑框里要留可选中 */
+  user-select: none;
+}
+
+.yr-grid__row input,
+.yr-grid__row textarea {
+  user-select: text;
 }
 
 .yr-grid__row.is-on {

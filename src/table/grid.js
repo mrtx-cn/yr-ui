@@ -2301,6 +2301,14 @@
     if (idx0 < 0) {
       return;
     }
+    // 按住就开始拖：不压住默认行为的话，浏览器会一边拖一边拉出一片文字选区，整片字变色看着像框选
+    if (e.cancelable) {
+      e.preventDefault();
+    }
+    var sel = global.getSelection ? global.getSelection() : null;
+    if (sel && sel.rangeCount) {
+      sel.removeAllRanges();
+    }
     if (this._sort.length) {
       if (!this._rdWarned && global.console) {
         this._rdWarned = true;

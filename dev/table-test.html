@@ -781,6 +781,14 @@
         var left = document.querySelector('.yr-grid__ghost');
         return Math.abs(ghostTop - (dropY - 10)) + '/' + (ghostW > 40) + '/' + !left;
       }, '0/true/true');
+      one('整行按住拖动不会拉出文字选区', function () {
+        var r = document.querySelector('#c-grid .yr-grid__row');
+        if (!r) {
+          return 'no-row';
+        }
+        var cs = getComputedStyle(r);
+        return cs.userSelect || cs.webkitUserSelect;
+      }, 'none');
       one('排序状态下拖行不接（拖了也被排序盖掉）', function () {
         g.sort('qty', 'asc');
         var els = document.querySelectorAll('#c-grid .yr-grid__row');
