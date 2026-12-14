@@ -8,7 +8,8 @@
 | `check-style.ps1` | 代码风格自检：20 条禁止规则（eval / innerHTML / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 / BOM / CRLF 等） | **已实现** |
 | `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
 | `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径、压缩参数、单片告警线。**运维改这里，脚本里没有硬编码** | **已实现** |
-| `check-size.ps1` | 体积门禁复核：按页面实际引用的文件清单实测 gzip 总量 | 待写 |
+| `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 组包 → 体积，四环串起来跑，末尾汇总哪环没过 | **已实现** |
 | `gen-api.ps1` | 从 JSDoc 生成 `api\index.json` 与模块页 | 待写 |
 | `check-ext.ps1` | 校验已发布扩展点 id 未被移除 | 待写 |
 | `bench.ps1` | 跑固定性能场景，与 `bench-out\baseline.json` 比对（劣化 >10% 失败） | 待写 |
@@ -18,7 +19,13 @@
 ## 用法
 
 ```powershell
-# 全量自检（提交前跑这两条）
+# 提交前跑这一条就够：风格 + 许可 + 组包 + 体积，四环全过才算绿
+powershell -File tools\check-all.ps1
+
+# 只查最小包（调样式时最常用）
+powershell -File tools\check-all.ps1 -Only desk
+
+# 全量自检（老写法，只跑风格与许可两条）
 powershell -File tools\check-license.ps1
 powershell -File tools\check-style.ps1
 
@@ -38,7 +45,7 @@ powershell -File tools\check-style.ps1 -MaxLine 100
 powershell -File tools\pack.ps1
 
 # 只组最小包，调样式时最常用
-powershell -File tools\pack.ps1 -Only lite
+powershell -File tools\pack.ps1 -Only desk
 
 # 本机没工具链：只拼接不压缩，出 debug 版
 powershell -File tools\pack.ps1 -NoMin -NoChunks

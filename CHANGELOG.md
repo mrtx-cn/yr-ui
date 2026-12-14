@@ -25,10 +25,16 @@
 - `src\shell\pager.js`：分屏器。`mode: 'dots' | 'bars'` 两形态、`setIndex` 越界自动夹住、`setCount` 重建点、`beforechange` 可拦（`change` / `pick` 各发一次）、`←→` 换页且焦点跟着走。压缩后 3.54 KB JS（预算 4.0）。
 - `src\shell\pager.css`：胶囊底 + 圆点 / 三根小条两形态、动效跟 `prefers-reduced-motion` 走。压缩后 1.34 KB CSS（预算 1.4）。
 - `src\shell\icons.js`：图标分区（桌面图标网格）。列数按容器**宽高比**判（竖版 3 列、横版 4 列）并写进 CSS 变量 `--yr-icons-cols`，样式不硬编码阈值；拖拽超过 8px 才算排序（轻点不会误触）；右键与长按（500ms）都发 `menu`，排序结果发 `order`。压缩后 4.99 KB JS（预算 5.5）。
-- `src\shell\icons.css`：网格按 `--yr-icons-cols` 排布、图标格触摸区不小于 44px、排序中的浮起态、手机档底部留出任务栏高度。压缩后 1.38 KB CSS（预算 1.5）。
+- `src\shell\icons.css`：网格按 `--yr-icons-cols` 排布、图标格触摸区不小于 44px、排序中的浮起态、手机档底部留出任务栏高度。压缩后 1.31 KB CSS（预算 1.5）。格子是**固定宽度从左侧排**（`--yr-icons-cell`，默认 5.25rem），不是 `1fr` 摊满一屏——图标该聚在边上，摊开就不像桌面了。
 - `dev\desk-test.html`：产品形态展示页——图标铺底（三页图标切屏）+ 窗口管理器 + 任务栏 + 分屏器，点图标开窗，`?windows=0` 只留桌面、`?theme=` 固定主题，零请求。
 - `src\core\util.js` 内置图标 10 → **22** 个：补 `list` / `user` / `chart` / `file` / `gear` / `lock` / `clock` / `download` / `truck` / `wallet`，桌面图标与后续表单控件都够用；规格不变（24×24、描边走 `currentColor`、2px 线宽），10 个图标合计约 1 KB。
 - `dev\shell-test.html` 接入 `taskbar`（底部）与 `pager`（桌面下沿居中），自检 11 项全过。
+- `tools\check-size.ps1`：体积门禁复核。读 `dist\manifest.json`，预算从**源文件头**取（不抄文档），逐控件比 `@size-budget`、逐包比 `budgetKB`；300 KB gzip 是用户定的硬红线，撞线就 `exit 2` 并点名，脚本不自行处理；到 90% 提前预警。控件散在 `src\core` / `src\shell` 等目录，按文件名找，不假设目录名等于控件名。
+- `tools\check-all.ps1`：一键自检，风格 → 许可 → 组包 → 体积四环串跑，末尾汇总哪环没过；`-Only desk` 只组一个包，`-SkipPack` 只查现成 manifest。
+- `dev\desk-test.html` 内置现场体检（`?selftest=1`）：9 项交互断言（图标格数、列数变量、任务栏按钮数、分屏换页换整屏图标、点图标开窗、窗体标题、任务栏收起/前置交接、再点恢复）外加框架自身登记的全部自检项，结果摊在右上角。
+
+### Fixed
+- `src\shell\icons.js` 两处真 bug（实浏览器里跑出来的）：`render()` 原来只在格子数变化时重建 DOM，`move()` 换了状态却没换画面——排序看着没反应；现在每次都重建，自检也改成同时核对 `ids()` 与 DOM 顺序。另一处是拖拽抬手后紧接着的 `click` 会再发一次 `pick`，等于每排一次序就顺手开个窗；加了一次性抑制标记。
 
 ### Changed
 - 控件预算按实测重订（`控件清单与规格.md` 第二节新增「预算怎么来」一段）：`taskbar` 4.0/1.2 → **5.0/1.6**、`pager` 5.0/1.0 → **4.0/1.4**、`icons` 4.0/1.0 → **5.5/1.5**、`shell` 保持 24/6。原则是表里的数字服务于实现，**不为压体积砍功能**；唯一硬红线是全量包 gzip 超 300 KB 必须上报。
@@ -44,8 +50,8 @@
   另加 `list()` 公开取窗口顺序、手机档 `_showMobile` 同一窗口不重复发 `activate`。
 
 ### 待做
-- `tools\check-size.ps1`、`tools\gen-api.ps1`、`tools\check-ext.ps1`、`tools\bench.ps1`、`tools\make-fixtures.ps1`
-- 控件层（M2 起）：pager / icons / 表单 / 容器 / 表格
+- `tools\gen-api.ps1`、`tools\check-ext.ps1`、`tools\bench.ps1`、`tools\make-fixtures.ps1`
+- 控件层（M2 起）：表单六件、容器、表格
 
 ## [0.1.0] - 2026-12-14
 
