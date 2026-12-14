@@ -1,0 +1,20 @@
+# 统一换行与编码，避免 Windows / Linux 混编产生无意义 diff
+* text=auto eol=lf
+
+# 明确文本类型
+*.js    text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf
+*.ps1   text eol=lf
+
+# 二进制，不做换行转换
+*.png   binary
+*.jpg   binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.zip   binary

@@ -1,0 +1,26 @@
+# 构建产物，由 tools\pack.ps1 生成，不入库
+dist/
+
+# 打包器生成的控件清单（由 pack.ps1 -ExportControls 从 src\ 派生）
+tools/packer/controls.json
+
+# 依赖与本地环境
+node_modules/
+packages/
+.vs/
+.idea/
+*.user
+*.suo
+
+# 临时与日志
+*.log
+*.tmp
+~$*
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 压缩测试与基准产物
+bench-out/
+*.br
+*.gz

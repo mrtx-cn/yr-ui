@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>树形表格（TreeGrid）· 效果演示</title>
+<link rel="stylesheet" href="vendor/tabulator/tabulator_simple.min.css" />
+<style>
+:root{
+  --bg:#0f141d; --bg2:#141b26; --bg3:#1b2331;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+  --ink:#e6edf7; --ink2:#a9b8cc; --ink3:#7b8ba3;
+  --pri:#3f8cf5; --ok:#3fb27f; --warn:#e0a33e; --danger:#e4645d;
+}
+*{ box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  margin:0; background:
+    radial-gradient(1200px 600px at 15% -10%, #1a2740 0%, transparent 60%),
+    radial-gradient(900px 500px at 95% 10%, #16233a 0%, transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font:14px/1.5 "Microsoft YaHei","PingFang SC",-apple-system,Segoe UI,sans-serif;
+}
+
+/* ---------- 页头 ---------- */
+.pg-head{
+  display:flex; align-items:center; gap:calc(12px * var(--fscale,1));
+  height:calc(46px * var(--fscale,1)); padding:0 calc(14px * var(--fscale,1));
+  background:rgba(15,20,29,.82); border-bottom:1px solid var(--line);
+  position:sticky; top:0; z-index:50;
+}
+.pg-head h1{ margin:0; font-size:calc(15px * var(--fscale,1)); font-weight:600; }
+.pg-head .tag{ font-size:calc(11px * var(--fscale,1)); padding:calc(2px * var(--fscale,1)) calc(7px * var(--fscale,1)); border-radius:calc(99px * var(--fscale,1)); border:1px solid var(--line2); color:var(--ink2); }
+.pg-head .sp{ flex:1; }
+.pg-head a{ color:var(--ink2); text-decoration:none; font-size:calc(12px * var(--fscale,1)); padding:calc(5px * var(--fscale,1)) calc(10px * var(--fscale,1)); border:1px solid var(--line); border-radius:calc(6px * var(--fscale,1)); }
+.pg-head a:hover{ color:#fff; border-color:var(--line2); background:rgba(255,255,255,.05); }
+
+.wrap{ display:flex; gap:calc(16px * var(--fscale,1)); padding:calc(16px * var(--fscale,1)); align-items:flex-start; }
+.stage{ flex:1; min-width:0; }
+.side{ flex:0 0 320px; }
+
+/* ---------- 模拟窗口 ---------- */
+.win{
+  background:var(--bg2); border:1px solid var(--line2); border-radius:calc(10px * var(--fscale,1));
+  box-shadow:0 18px 48px rgba(0,0,0,.45); overflow:hidden;
+}
+.win-tb{
+  display:flex; align-items:center; gap:calc(8px * var(--fscale,1)); height:calc(36px * var(--fscale,1)); padding:0 calc(10px * var(--fscale,1));
+  background:#1a2333; border-bottom:1px solid var(--line);
+}
+.win-tb .ic{ width:calc(16px * var(--fscale,1)); height:calc(16px * var(--fscale,1)); color:var(--pri); }
+.win-tb .tt{ font-size:calc(12.5px * var(--fscale,1)); color:#cfdcee; }
+.win-tb .ops{ margin-left:auto; display:flex; gap:calc(4px * var(--fscale,1)); }
+.win-tb .ops i{ width:calc(22px * var(--fscale,1)); height:calc(18px * var(--fscale,1)); display:grid; place-items:center; color:var(--ink3); font-style:normal; font-size:calc(11px * var(--fscale,1)); border-radius:calc(4px * var(--fscale,1)); }
+.win-tb .ops i:hover{ background:rgba(255,255,255,.08); color:#fff; }
+
+/* ---------- 工具条 ---------- */
+.ytb{
+  display:flex; align-items:center; gap:calc(2px * var(--fscale,1)); height:calc(38px * var(--fscale,1)); padding:0 calc(6px * var(--fscale,1));
+  background:linear-gradient(180deg,#202a3b,#1b2333); border-bottom:1px solid var(--line);
+}
+.ytb .btn{
+  display:flex; align-items:center; gap:calc(6px * var(--fscale,1)); height:calc(30px * var(--fscale,1)); padding:0 calc(9px * var(--fscale,1));
+  border:1px solid transparent; border-radius:calc(6px * var(--fscale,1)); background:transparent;
+  color:#c8d6e8; cursor:pointer; font:12.5px/1 "Microsoft YaHei",sans-serif;
+}
+.ytb .btn svg{ width:calc(16px * var(--fscale,1)); height:calc(16px * var(--fscale,1)); }
+.ytb .btn:hover{ background:rgba(63,140,245,.16); border-color:rgba(63,140,245,.35); color:#fff; }
+.ytb .btn[disabled]{ opacity:.35; cursor:not-allowed; background:transparent; border-color:transparent; }
+.ytb .btn.danger:hover{ background:rgba(228,100,93,.18); border-color:rgba(228,100,93,.45); }
+.ytb .sep{ width:1px; height:calc(16px * var(--fscale,1)); background:var(--line2); margin:0 calc(5px * var(--fscale,1)); }
+.ytb .sp{ flex:1; }
+.ytb .tip{ font-size:calc(11.5px * var(--fscale,1)); color:var(--ink3); padding-right:calc(6px * var(--fscale,1)); }
+
+/* ---------- 表格容器 ---------- */
+.grid-wrap{ height:calc(520px * var(--fscale,1)); background:var(--bg2); }
+
+.win-status{
+  display:flex; align-items:center; gap:calc(8px * var(--fscale,1)); height:calc(24px * var(--fscale,1)); padding:0 calc(10px * var(--fscale,1));
+  background:#161d29; border-top:1px solid var(--line);
+  color:var(--ink3); font-size:calc(11px * var(--fscale,1)); white-space:nowrap; overflow:hidden;
+}
+.win-status .dot{ width:calc(6px * var(--fscale,1)); height:calc(6px * var(--fscale,1)); border-radius:50%; background:var(--ok); }
+.win-status .sp{ margin-left:auto; }
+
+/* ================= Tabulator 深色紧凑皮肤 ================= */
+#grid.tabulator{
+  background:var(--bg2); border:0; font-size:calc(12px * var(--fscale,1)); color:#c8d6e8;
+  font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+}
+#grid .tabulator-header{
+  background:#1a2333; border-bottom:1px solid var(--line2); color:var(--ink3);
+  font-size:calc(11.5px * var(--fscale,1)); font-weight:500;
+}
+#grid .tabulator-header .tabulator-col{
+  background:transparent; border-right:1px solid rgba(255,255,255,.06);
+}
+#grid .tabulator-header .tabulator-col:hover{ background:rgba(255,255,255,.04); }
+#grid .tabulator-header .tabulator-col.tabulator-frozen{ background:#1a2333; }
+#grid .tabulator-header .tabulator-col .tabulator-col-content{ padding:0 calc(9px * var(--fscale,1)); }
+
+#grid .tabulator-tableholder{ background:var(--bg2); }
+#grid .tabulator-row{
+  background:transparent; border-bottom:1px solid rgba(255,255,255,.05);
+  color:#c8d6e8;
+}
+#grid .tabulator-row.tabulator-row-even{ background:rgba(255,255,255,.018); }
+#grid .tabulator-row:hover{ background:rgba(63,140,245,.10); }
+#grid .tabulator-row.tabulator-selected{ background:rgba(63,140,245,.22) !important; color:#fff; }
+#grid .tabulator-row.tabulator-selected:hover{ background:rgba(63,140,245,.28) !important; }
+#grid .tabulator-cell{ border-right:1px solid rgba(255,255,255,.04); padding:0 calc(9px * var(--fscale,1)); }
+#grid .tabulator-cell.tabulator-frozen{ background:#161e2a; }
+#grid .tabulator-row.tabulator-row-even .tabulator-cell.tabulator-frozen{ background:#171f2c; }
+#grid .tabulator-row.tabulator-selected .tabulator-cell.tabulator-frozen{ background:#22334d; }
+#grid .tabulator-row.tabulator-group{ background:rgba(255,255,255,.04); }
+
+/* 树控件：默认是黑边小方块，深色下必须换色 */
+#grid .tabulator-row .tabulator-cell .tabulator-data-tree-control{
+  width:calc(13px * var(--fscale,1)); height:calc(13px * var(--fscale,1)); border:1px solid rgba(255,255,255,.30);
+  border-radius:calc(3px * var(--fscale,1)); background:rgba(255,255,255,.06); margin-right:calc(6px * var(--fscale,1));
+}
+#grid .tabulator-row .tabulator-cell .tabulator-data-tree-control:hover{ background:rgba(63,140,245,.30); }
+#grid .tabulator-row .tabulator-cell .tabulator-data-tree-control .tabulator-data-tree-control-collapse,
+#grid .tabulator-row .tabulator-cell .tabulator-data-tree-control .tabulator-data-tree-control-expand{ background:#cfe0f6; }
+#grid .tabulator-row .tabulator-cell .tabulator-data-tree-control .tabulator-data-tree-control-expand:after{ background:#cfe0f6; }
+#grid .tabulator-row .tabulator-cell .tabulator-data-tree-branch{ border-color:rgba(255,255,255,.16); }
+
+/* 表头排序箭头 */
+#grid .tabulator-col .tabulator-col-sorter .tabulator-arrow{ border-bottom-color:#7b8ba3 !important; border-top-color:#7b8ba3 !important; }
+#grid .tabulator-col.tabulator-sortable:hover .tabulator-col-sorter .tabulator-arrow{ border-bottom-color:#cfe0f6 !important; }
+
+/* 滚动条 */
+#grid .tabulator-tableholder::-webkit-scrollbar,
+#grid .tabulator-tableholder::-webkit-scrollbar-thumb{ width:calc(9px * var(--fscale,1)); height:calc(9px * var(--fscale,1)); }
+#grid .tabulator-tableholder::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.18); border-radius:calc(5px * var(--fscale,1)); }
+#grid .tabulator-tableholder::-webkit-scrollbar-track{ background:transparent; }
+
+/* 状态色 */
+.st-ok{ color:var(--ok); }
+.st-bad{ color:var(--danger); }
+.st-wa{ color:var(--warn); }
+
+/* ---------- 右侧面板 ---------- */
+.card{
+  background:rgba(27,35,49,.86); border:1px solid var(--line2); border-radius:calc(10px * var(--fscale,1));
+  padding:calc(12px * var(--fscale,1)) calc(13px * var(--fscale,1)); margin-bottom:calc(12px * var(--fscale,1));
+}
+.card h3{
+  margin:0 0 calc(9px * var(--fscale,1)); font-size:calc(12.5px * var(--fscale,1)); font-weight:600; color:#dbe7f7;
+  display:flex; align-items:center; gap:calc(6px * var(--fscale,1));
+}
+.card h3 .n{ width:calc(16px * var(--fscale,1)); height:calc(16px * var(--fscale,1)); border-radius:calc(4px * var(--fscale,1)); display:grid; place-items:center;
+  background:rgba(63,140,245,.22); color:#8fbdfb; font-size:calc(10px * var(--fscale,1)); }
+.row{ display:flex; align-items:center; gap:calc(8px * var(--fscale,1)); margin:calc(8px * var(--fscale,1)) 0; font-size:calc(12px * var(--fscale,1)); color:var(--ink2); }
+.row .k{ flex:0 0 66px; color:var(--ink3); }
+.seg{ display:flex; gap:calc(4px * var(--fscale,1)); flex-wrap:wrap; }
+.seg button{
+  padding:calc(4px * var(--fscale,1)) calc(9px * var(--fscale,1)); font:11.5px/1 inherit; color:var(--ink2); cursor:pointer;
+  background:transparent; border:1px solid var(--line); border-radius:calc(5px * var(--fscale,1));
+}
+.seg button.on{ background:rgba(63,140,245,.24); border-color:rgba(63,140,245,.55); color:#fff; }
+.hint{ font-size:calc(11px * var(--fscale,1)); color:var(--ink3); line-height:1.6; margin:calc(6px * var(--fscale,1)) 0 0; }
+pre.json{
+  margin:0; max-height:calc(210px * var(--fscale,1)); overflow:auto; padding:calc(9px * var(--fscale,1)) calc(10px * var(--fscale,1));
+  background:#121a25; border:1px solid var(--line); border-radius:calc(8px * var(--fscale,1));
+  color:#a8d8bd; font:11px/1.55 ui-monospace,Consolas,monospace; white-space:pre;
+}
+pre.json .k{ color:#8fbdfb; }
+pre.json .s{ color:#e0c07a; }
+pre.json .n{ color:#e0a33e; }
+code.kv{ color:#8fbdfb; background:rgba(63,140,245,.12); padding:1px calc(4px * var(--fscale,1)); border-radius:calc(3px * var(--fscale,1)); font-size:calc(11px * var(--fscale,1)); }
+.api{ font-size:calc(11.5px * var(--fscale,1)); color:var(--ink2); line-height:1.9; }
+.api b{ color:#cfe0f6; font-weight:500; }
+.log{
+  margin:0; padding:calc(8px * var(--fscale,1)) calc(10px * var(--fscale,1)); height:calc(100px * var(--fscale,1)); overflow:auto;
+  background:#121a25; border:1px solid var(--line); border-radius:calc(8px * var(--fscale,1));
+  font:11px/1.7 ui-monospace,Consolas,monospace; color:#9fb3cc;
+}
+.log b{ color:#8fbdfb; font-weight:400; }
+.log .t{ color:#5f7189; }
+
+@media (max-width:900px){
+  .wrap{ flex-direction:column; }
+  .side{ flex:1 1 auto; width:100%; }
+  .grid-wrap{ height:calc(420px * var(--fscale,1)); }
+}
+</style>
+</head>
+<body>
+
+<div class="pg-head">
+  <h1>树形表格</h1>
+  <span class="tag">TreeGrid · Tabulator 6</span>
+  <span class="sp"></span>
+  <a href="index.html">控件总览</a>
+  <a href="toolbar.html">工具条</a>
+  <a href="windows.html">视窗模式</a>
+</div>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="win">
+      <div class="win-tb">
+        <svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M6.5 3v5h7V3M6.5 17v-4h7v4"/></svg>
+        <span class="tt">用户列表 · 树形表格（部门 / 科室 / 人员）</span>
+        <span class="ops"><i>—</i><i>□</i><i>×</i></span>
+      </div>
+
+      <!-- 工具条：按选中行启用/禁用，同 V26 的 tool_ini -->
+      <div class="ytb" id="ytb">
+        <button class="btn" data-act="add">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
+          新增</button>
+        <button class="btn" data-act="edit" disabled>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l1-3.5 8-8 2.5 2.5-8 8z"/><path d="M12 5.2l2.5 2.5"/></svg>
+          修改</button>
+        <button class="btn danger" data-act="del" disabled>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 6h10M8 6V4h4v2"/><path d="M6.6 6l.6 10h5.6l.6-10"/></svg>
+          删除</button>
+        <span class="sep"></span>
+        <button class="btn" data-act="expand">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 7l5 5 5-5"/></svg>
+          全部展开</button>
+        <button class="btn" data-act="collapse">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 12l5-5 5 5"/></svg>
+          全部折叠</button>
+        <button class="btn" data-act="reload">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5V7h-3.5"/></svg>
+          刷新</button>
+        <span class="sp"></span>
+        <span class="tip" id="selTip">未选中</span>
+      </div>
+
+      <div class="grid-wrap"><div id="grid"></div></div>
+
+      <div class="win-status">
+        <span class="dot"></span>
+        <span>已连接 yun:5050</span>
+        <span class="sp" id="stInfo">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h3><span class="n">1</span>行密度</h3>
+      <div class="seg" id="hSeg">
+        <button data-h="28">28px</button>
+        <button data-h="32" class="on">32px</button>
+        <button data-h="36">36px</button>
+      </div>
+      <p class="hint">Tabulator 默认行高 40+，桌面端太松；这里压到 28–36px，与 XUI 的表格密度对齐。</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="n">2</span>列（XUI 表头写法一致）</h3>
+      <div class="row">
+        <span class="k">冻结首列</span>
+        <div class="seg" id="fSeg">
+          <button data-f="1" class="on">开</button>
+          <button data-f="0">关</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="k">列宽拖动</span>
+        <div class="seg" id="rSeg">
+          <button data-r="1" class="on">开</button>
+          <button data-r="0">关</button>
+        </div>
+      </div>
+      <p class="hint">冻结列 + 横向滚动时，树的缩进跟着首列走，不会跑丢。</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="n">3</span>驱动数据（含 _children）</h3>
+      <pre class="json" id="jsonBox"></pre>
+    </div>
+
+    <div class="card">
+      <h3><span class="n">4</span>与 XUI 的 API 映射</h3>
+      <div class="api">
+        <code class="kv">setHeader(grHd)</code> → <b>columns</b><br>
+        <code class="kv">setRows(rows)</code> → <b>data + dataTree</b><br>
+        <code class="kv">setCheckBox(true)</code> → <b>selectableRows</b><br>
+        <code class="kv">freeze</code> → <b>column.frozen</b><br>
+        <code class="kv">onDblclickRow</code> → <b>rowDblClick</b><br>
+        <code class="kv">onChange</code> → <b>rowSelectionChanged</b><br>
+        <code class="kv">getUIValue()</code> → <b>getSelectedData()</b>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="n">5</span>事件</h3>
+      <pre class="log" id="logBox"><span class="t">// 选中 / 双击 / 点击树箭头，都记在这里</span></pre>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/tabulator/tabulator.min.js"></script>
+<script>
+/* =========================================================================
+   数据：三层（部门 → 科室 → 人员），子节点字段 _children
+   真实接口里这一段就是 hr_user_list + departid 拼出来的树
+   ========================================================================= */
+var TREE = [
+  { acct:'办公室', name:'办公室', dept:'办公室', role:'部门', status:'部门', last:'186 人', _children:[
+    { acct:'办公室/综合科', name:'综合科', dept:'办公室/综合科', role:'科室', status:'科室', last:'72 人', _children:[
+      { acct:'dukeyi2018', name:'杜科仪', dept:'办公室/综合科', role:'系统管理员', status:'启用', last:'2026-12-14 09:41' },
+      { acct:'zmtc1000',   name:'郑梅',   dept:'办公室/综合科', role:'文档管理员', status:'启用', last:'2026-12-13 17:20' },
+      { acct:'lixf2019',   name:'李雪峰', dept:'办公室/综合科', role:'普通用户',   status:'停用', last:'2026-11-02 10:05' }
+    ]},
+    { acct:'办公室/接待科', name:'接待科', dept:'办公室/接待科', role:'科室', status:'科室', last:'64 人', _children:[
+      { acct:'riaedit01', name:'李海', dept:'办公室/接待科', role:'编辑员', status:'启用', last:'2026-12-14 09:38' },
+      { acct:'SYCjd2021', name:'吴双', dept:'办公室/接待科', role:'普通用户', status:'启用', last:'2026-12-12 15:12' }
+    ]},
+    { acct:'办公室/文档科', name:'文档科', dept:'办公室/文档科', role:'科室', status:'科室', last:'50 人', _children:[
+      { acct:'riaview01', name:'王敏', dept:'办公室/文档科', role:'只读', status:'启用', last:'2026-12-14 09:33' }
+    ]}
+  ]},
+  { acct:'接待办', name:'接待办', dept:'接待办', role:'部门', status:'部门', last:'154 人', _children:[
+    { acct:'接待办/接待一科', name:'接待一科', dept:'接待办/接待一科', role:'科室', status:'科室', last:'86 人', _children:[
+      { acct:'site2018', name:'陈立', dept:'接待办/接待一科', role:'站点管理员', status:'启用', last:'2026-12-14 09:21' }
+    ]},
+    { acct:'接待办/接待二科', name:'接待二科', dept:'接待办/接待二科', role:'科室', status:'科室', last:'68 人', _children:[
+      { acct:'gongyy01', name:'龚艳艳', dept:'接待办/接待二科', role:'普通用户', status:'启用', last:'2026-12-11 08:44' }
+    ]}
+  ]},
+  { acct:'信息中心', name:'信息中心', dept:'信息中心', role:'部门', status:'部门', last:'238 人', _children:[
+    { acct:'信息中心/网络组', name:'网络组', dept:'信息中心/网络组', role:'科室', status:'科室', last:'61 人', _children:[
+      { acct:'k0gj5mqa', name:'钱亮', dept:'信息中心/网络组', role:'运维', status:'启用', last:'2026-12-14 09:10' }
+    ]},
+    { acct:'信息中心/开发组', name:'开发组', dept:'信息中心/开发组', role:'科室', status:'科室', last:'112 人', _children:[
+      { acct:'yunedit01', name:'周文', dept:'信息中心/开发组', role:'开发', status:'启用', last:'2026-12-14 09:33' },
+      { acct:'ria2020',   name:'黄磊', dept:'信息中心/开发组', role:'开发', status:'启用', last:'2026-12-10 19:02' }
+    ]},
+    { acct:'信息中心/运维组', name:'运维组', dept:'信息中心/运维组', role:'科室', status:'科室', last:'65 人', _children:[
+      { acct:'yunview01', name:'冯佳', dept:'信息中心/运维组', role:'只读', status:'启用', last:'2026-12-09 14:40' }
+    ]}
+  ]},
+  { acct:'亚荣软件', name:'亚荣软件', dept:'亚荣软件', role:'部门', status:'部门', last:'402 人', _children:[
+    { acct:'亚荣软件/研发部', name:'研发部', dept:'亚荣软件/研发部', role:'科室', status:'科室', last:'236 人', _children:[
+      { acct:'SYCjd2019', name:'孙阳', dept:'亚荣软件/研发部', role:'研发', status:'启用', last:'2026-12-13 16:31' }
+    ]},
+    { acct:'亚荣软件/测试部', name:'测试部', dept:'亚荣软件/测试部', role:'科室', status:'科室', last:'98 人', _children:[
+      { acct:'vote2017', name:'赵启', dept:'亚荣软件/测试部', role:'测试', status:'停用', last:'2026-11-28 11:11' }
+    ]}
+  ]}
+];
+
+/* =========================================================================
+   yr.ui.TreeGrid —— 用 Tabulator 做表体，外面保持 XUI 的调用形状
+   ========================================================================= */
+var yr = { ui: {} };
+
+yr.ui.TreeGrid = function (el, opts) {
+  var self = this;
+  opts = opts || {};
+  self.header = [];           // XUI 的 grHd: ["field","标题",宽度,"type"]
+  self.rows = [];
+  self.frozenFirst = true;
+  self.rowH = 32;
+  self.onDblclickName = null;
+  self.onChangeFn = null;
+
+  var mkCols = function () {
+    return self.header.map(function (h, i) {
+      return {
+        title: h[1],
+        field: h[0],
+        widthGrow: h[2] || 1,
+        frozen: self.frozenFirst && i === 0,
+        resizable: true,
+        headerSort: false,
+        formatter: function (cell) {
+          var v = cell.getValue();
+          var f = cell.getField();
+          if (f === 'status') {
+            var cls = v === '启用' ? 'st-ok' : (v === '停用' ? 'st-bad' : 'st-wa');
+            if (v === '部门' || v === '科室') return '<span style="color:#7b8ba3">' + (v === '部门' ? '部门' : '科室') + '</span>';
+            return '<span class="' + cls + '">' + v + '</span>';
+          }
+          if (f === 'last' && /^[\d,.]+ 人$/.test(v)) return '<span style="color:#7b8ba3">' + v + '</span>';
+          if (v === '部门' || v === '科室') return '<span style="color:#7b8ba3">' + v + '</span>';
+          return v == null ? '' : String(v);
+        }
+      };
+    });
+  };
+
+  self.table = new Tabulator(el, {
+    data: [],
+    dataTree: true,
+    dataTreeChildField: '_children',
+    dataTreeStartExpanded: false,
+    dataTreeSelectChildren: false,
+    height: '100%',
+    layout: 'fitColumns',
+    rowHeight: self.rowH,
+    headerHeight: 32,
+    placeholder: '没有数据',
+    selectableRows: true,
+    movableColumns: true,
+    columns: mkCols(),
+    rowDblClick: function (e, row) {
+      var d = row.getData();
+      var f = self.onDblclickName && window[self.onDblclickName];
+      if (typeof f === 'function') f({ id: d.acct }, d, e);
+      log('双击', d.name + '（' + d.acct + '）');
+    },
+    rowSelectionChanged: function (data, rows) {
+      var n = rows.length;
+      document.getElementById('selTip').textContent = n ? ('已选 ' + n + ' 行') : '未选中';
+      // 同 V26 的 tool_ini：选中 1 行才开「修改」，选中≥1 才能删
+      setBtn('edit', n === 1);
+      setBtn('del', n >= 1);
+      document.getElementById('stInfo').textContent =
+        '共 ' + countRows(self.rows) + ' 行（含父行）· 选中 ' + n + ' 行 · 行高 ' + self.rowH + 'px';
+      if (typeof self.onChangeFn === 'function') self.onChangeFn(n);
+      log('选中', n ? rows.map(function (r) { return r.getData().acct; }).join(' / ') : '（清空）');
+    }
+  });
+
+  return self;
+};
+
+function countRows(list) {
+  var n = 0;
+  (function walk(arr) {
+    (arr || []).forEach(function (it) { n++; if (it._children) walk(it._children); });
+  })(list);
+  return n;
+}
+
+yr.ui.TreeGrid.prototype = {
+  /* ---- 与 XUI 同名 ---- */
+  setHeader: function (grHd) {
+    this.header = grHd || [];
+    return this;
+  },
+  setRows: function (rows) {
+    this.rows = rows || [];
+    this.table.setData(this.rows);
+    return this;
+  },
+  getRows: function () { return this.rows; },
+  setCheckBox: function (yes) {
+    // Tabulator 的选择列是整行可选，不需要额外列
+    return this;
+  },
+  freeze: function () { this.frozenFirst = true; this.rebuild(); return this; },
+  onDblclickRow: function (name) { this.onDblclickName = name; return this; },
+  onChange: function (fn) { this.onChangeFn = fn; return this; },
+  getUIValue: function () {
+    return this.table.getSelectedData().map(function (d) { return d.acct; }).join(';');
+  },
+  setUIValue: function () { return this; },
+  setRowHeight: function (px) {
+    this.rowH = px;
+    this.rebuild();
+    return this;
+  },
+  setFrozen: function (on) { this.frozenFirst = !!on; this.rebuild(); return this; },
+
+  /* 重建列定义（改冻结/行高后 Tabulator 要求重设列） */
+  rebuild: function () {
+    var self = this;
+    var sel = self.table.getSelectedData().map(function (d) { return d.acct; });
+    self.table.setColumns(self.table.getColumns().map(function (c, i) {
+      var f = c.getField();
+      if (!f) return null;
+      var h = self.header.filter(function (x) { return x[0] === f; })[0] || [f, f, 1];
+      return {
+        title: h[1], field: f, widthGrow: h[2] || 1,
+        frozen: self.frozenFirst && i === 0,
+        resizable: true, headerSort: false
+      };
+    }).filter(Boolean));
+    return self;
+  },
+
+  /* 展开 / 折叠 */
+  expandAll: function () {
+    this.table.getRows().forEach(function (r) { if (r.getTreeParent()) r.treeExpand(); });
+    this.table.getRows().forEach(function (r) { r.treeExpand(); });
+    return this;
+  },
+  collapseAll: function () {
+    this.table.getRows().forEach(function (r) { r.treeCollapse(); });
+    return this;
+  },
+  expandLevel: function (lv) {
+    var self = this;
+    self.table.getRows().forEach(function (r) {
+      var d = 0, p = r.getTreeParent();
+      while (p) { d++; p = p.getTreeParent(); }
+      if (d < lv) r.treeExpand(); else r.treeCollapse();
+    });
+    return self;
+  }
+};
+
+/* ---------------- 日志 ---------------- */
+function log(kind, txt) {
+  var box = document.getElementById('logBox');
+  var t = new Date();
+  var p = function (n) { return String(n).padStart(2, '0'); };
+  var line = document.createElement('div');
+  line.innerHTML = '<span class="t">' + p(t.getHours()) + ':' + p(t.getMinutes()) + ':' + p(t.getSeconds()) + '</span> ' +
+                   '<b>' + kind + '</b> ' + txt;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setBtn(act, on) {
+  var b = document.querySelector('#ytb .btn[data-act="' + act + '"]');
+  if (b) b.disabled = !on;
+}
+
+/* ---------------- 初始化 ---------------- */
+var HEADER = [
+  ['acct', '账号', 2],
+  ['name', '姓名', 1.2],
+  ['dept', '部门', 2.4],
+  ['role', '角色', 1.4],
+  ['status', '状态', 0.9],
+  ['last', '最后登录', 1.8]
+];
+
+var tg = new yr.ui.TreeGrid('#grid', {});
+tg.setHeader(HEADER)
+  .onDblclickRow('__grid_dblclick')
+  .setRows(TREE);
+
+window.__grid_dblclick = function (p, d) {
+  log('打开编辑', d.name);
+};
+
+/* 工具条动作 */
+document.getElementById('ytb').addEventListener('click', function (e) {
+  var b = e.target.closest('.btn'); if (!b || b.disabled) return;
+  var act = b.dataset.act;
+  if (act === 'expand') { tg.expandAll(); log('动作', '全部展开'); }
+  else if (act === 'collapse') { tg.collapseAll(); log('动作', '全部折叠'); }
+  else if (act === 'reload') { tg.setRows(TREE); tg.expandLevel(1); log('动作', '重新加载'); }
+  else if (act === 'add') { log('动作', '新增（未接接口）'); }
+  else if (act === 'edit') { log('动作', '修改 ' + tg.getUIValue()); }
+  else if (act === 'del') { log('动作', '删除 ' + tg.getUIValue()); }
+});
+
+/* 行密度 */
+document.getElementById('hSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+  tg.setRowHeight(Number(b.dataset.h));
+  document.getElementById('grid').style.fontSize = (b.dataset.h === 28 ? 11.5 : 12) + 'px';
+  refreshStatus();
+});
+
+/* 冻结首列 */
+document.getElementById('fSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+  tg.setFrozen(b.dataset.f === '1');
+  refreshStatus();
+});
+
+/* 列宽拖动（开关只是给个反馈，Tabulator 的 resizable 已开） */
+document.getElementById('rSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+  log('列宽拖动', b.dataset.r === '1' ? '开启' : '关闭（演示页仍可拖，仅记录）');
+});
+
+function refreshStatus() {
+  var n = document.getElementById('grid').querySelectorAll('.tabulator-row').length;
+  document.getElementById('stInfo').textContent =
+    '共 ' + countRows(tg.rows) + ' 行（含父行）· 当前可见 ' + n + ' 行 · 行高 ' + tg.rowH + 'px' +
+    (tg.frozenFirst ? ' · 首列冻结' : '');
+}
+
+/* JSON 视图 */
+function showJson() {
+  var txt = JSON.stringify(TREE, null, 2)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/"([^"]+)":/g, '<span class="k">"$1"</span>:')
+    .replace(/: "([^"]*)"/g, ': <span class="s">"$1"</span>');
+  document.getElementById('jsonBox').innerHTML = txt;
+}
+
+showJson();
+tg.expandLevel(1);
+refreshStatus();
+setTimeout(function () { refreshStatus(); }, 200);
+</script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YRUI 打包器 · 分批组包</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --panel:#fff; --line:#e3e6eb; --ink:#1d2330; --ink2:#5b6577;
+    --brand:#2f6bff; --brand-soft:#eaf0ff; --ok:#12a150; --warn:#d98216; --bad:#d93b3b;
+    --radius:10px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:14px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  header{
+    position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line);
+    padding:12px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  }
+  header h1{margin:0; font-size:16px; font-weight:650; letter-spacing:.2px}
+  header .sub{color:var(--ink2); font-size:12px}
+  header .spacer{flex:1}
+  .btn{
+    border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px;
+    padding:7px 13px; font-size:13px; cursor:pointer; transition:.15s;
+  }
+  .btn:hover{border-color:#c3cbd9; background:#fafbfd}
+  .btn.primary{background:var(--brand); border-color:var(--brand); color:#fff}
+  .btn.primary:hover{background:#2559dd}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  main{
+    max-width:1240px; margin:0 auto; padding:20px;
+    display:grid; grid-template-columns:minmax(0,1.35fr) minmax(340px,.9fr); gap:20px; align-items:start;
+  }
+  @media (max-width:960px){ main{grid-template-columns:minmax(0,1fr)} }
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden}
+  .panel-h{
+    padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px;
+    font-weight:600; font-size:13px; background:#fcfdfe;
+  }
+  .panel-h .hint{font-weight:400; color:var(--ink2); font-size:12px}
+  .panel-b{padding:14px 16px}
+
+  /* 控件清单 */
+  .group{margin-bottom:6px}
+  .group-t{
+    display:flex; align-items:center; gap:8px; padding:8px 4px; font-size:12px; color:var(--ink2);
+    border-bottom:1px dashed var(--line); cursor:pointer; user-select:none;
+  }
+  .group-t .gname{font-weight:600; color:var(--ink); font-size:12.5px}
+  .row{
+    display:grid; grid-template-columns:22px 1fr auto; gap:10px; align-items:start;
+    padding:9px 6px; border-bottom:1px solid #f2f4f7; cursor:pointer;
+  }
+  .row:hover{background:#fafbfd}
+  .row.on{background:var(--brand-soft)}
+  .row input{margin:3px 0 0 0}
+  .row .nm{font-weight:600; font-size:13px}
+  .row .id{font-family:var(--mono); font-size:11px; color:var(--ink2); margin-left:6px}
+  .row .ds{color:var(--ink2); font-size:12px; margin-top:1px}
+  .row .sz{font-family:var(--mono); font-size:12px; color:var(--ink2); white-space:nowrap}
+  .tag{
+    display:inline-block; font-size:11px; padding:0 6px; border-radius:999px; margin-left:6px;
+    background:#eef1f6; color:var(--ink2);
+  }
+  .tag.auto{background:#fff4e2; color:#9a6410}
+  .tag.must{background:#e7f0ff; color:#1b4ea8}
+  .row.lock{cursor:not-allowed; background:#f7f9ff}
+  .row.lock:hover{background:#f7f9ff}
+  .row.lock .nm::after{content:"";}
+
+  /* 右侧 */
+  .kpis{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px}
+  .kpi{border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#fcfdfe}
+  .kpi .k{font-size:11px; color:var(--ink2)}
+  .kpi .v{font-size:19px; font-weight:700; font-family:var(--mono)}
+  .bar{height:9px; border-radius:999px; background:#e8ebf0; overflow:hidden; margin:8px 0 4px}
+  .bar > i{display:block; height:100%; width:0; background:var(--ok); transition:width .25s}
+  .bar.warn > i{background:var(--warn)}
+  .bar.bad > i{background:var(--bad)}
+  .barlbl{display:flex; justify-content:space-between; font-size:11px; color:var(--ink2); font-family:var(--mono)}
+  .presets{display:flex; gap:8px; flex-wrap:wrap; margin:14px 0 4px}
+  pre.out{
+    margin:0; background:#0f1620; color:#d8e3f0; border-radius:8px; padding:12px 14px;
+    font-family:var(--mono); font-size:12px; line-height:1.65; overflow:auto; max-height:300px; white-space:pre;
+  }
+  .out-h{display:flex; align-items:center; gap:8px; margin:14px 0 6px; font-size:12px; color:var(--ink2)}
+  .out-h .btn{padding:4px 9px; font-size:12px}
+  .note{font-size:12px; color:var(--ink2); margin-top:10px}
+  .warnbox{
+    border:1px solid #f3d6a5; background:#fffaf0; color:#8a5a12; border-radius:8px;
+    padding:9px 12px; font-size:12px; margin-top:10px;
+  }
+  .deps{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+  .dep{font-family:var(--mono); font-size:11px; background:#eef1f6; border-radius:6px; padding:2px 7px}
+  footer{max-width:1240px; margin:0 auto 30px; padding:0 20px; color:var(--ink2); font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>YRUI 打包器</h1>
+  <span class="sub">勾选控件 → 自动补依赖 → 估算体积 → 生成组包清单</span>
+  <span class="spacer"></span>
+  <button class="btn" id="btnReset">清空</button>
+  <button class="btn primary" id="btnBuild">生成组包清单</button>
+</header>
+
+<main>
+  <!-- ===== 视图：控件清单 ===== -->
+  <section class="panel">
+    <div class="panel-h">
+      <span>控件清单</span>
+      <span class="hint">右侧数字为 gzip：JS + CSS。蓝色「必选」锁定不可取消，橙色「依赖」随主控件联动</span>
+    </div>
+    <div class="panel-b" id="list"></div>
+  </section>
+
+  <!-- ===== 视图：汇总与输出 ===== -->
+  <section>
+    <div class="panel">
+      <div class="panel-h"><span>体积估算</span><span class="hint">gzip，门禁 full ≤ 300 KB / lite ≤ 30 KB</span></div>
+      <div class="panel-b">
+        <div class="kpis">
+          <div class="kpi"><div class="k">已选控件</div><div class="v" id="kCnt">0</div></div>
+          <div class="kpi"><div class="k">估算体积</div><div class="v" id="kSize">0.0 <span style="font-size:12px;color:#5b6577">KB</span></div></div>
+        </div>
+        <div class="bar" id="bar"><i></i></div>
+        <div class="barlbl"><span id="barLeft">0 KB</span><span>上限 300 KB</span></div>
+        <div class="presets">
+          <button class="btn" data-preset="lite">最小引导包</button>
+          <button class="btn" data-preset="form">轻表单页</button>
+          <button class="btn" data-preset="desktop">完整桌面</button>
+        </div>
+        <div class="deps" id="deps"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <div class="panel-h"><span>组包清单</span><span class="hint" id="outHint">尚未生成</span></div>
+      <div class="panel-b">
+        <div class="out-h">
+          <span>packs\*.json</span>
+          <button class="btn" id="btnCopyJson">复制</button>
+          <button class="btn" id="btnDlJson">下载</button>
+        </div>
+        <pre class="out" id="outJson">点右上角「生成组包清单」</pre>
+
+        <div class="out-h"><span>命令行</span><button class="btn" id="btnCopyCmd">复制</button></div>
+        <pre class="out" id="outCmd">—</pre>
+
+        <div class="note" id="note"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  体积为估算值，真实数字以 <code>tools\pack.ps1</code> 实测的 <code>manifest.json</code> 为准。
+  本页只产出清单与命令，实际打包在本地执行。
+</footer>
+
+<script>
+/* ===== 数据：控件清单（后续由 pack.ps1 -ExportControls 从 src\ 生成，勿手改） =====
+   gz = JS 分片估算，css = CSS 分片估算，单位 KB gzip */
+var CONTROLS = [
+  { id:'core',   g:'内核', name:'内核', desc:'命名空间、事件、DOM 基础；core.css 管盒模型重置与焦点环基线', gz:12.0, css:3.0, dep:[] },
+  { id:'util',   g:'内核', name:'工具', desc:'尺寸换算、防抖、格式化、UTC 时间', gz:8.0, css:0.4, dep:['core'] },
+  { id:'skin',   g:'内核', name:'皮肤', desc:'--yr-* 令牌全集、亮暗主题、--fscale 尺寸联动', gz:6.0, css:7.0, dep:['core'] },
+
+  { id:'shell',  g:'桌面壳', name:'窗口管理器', desc:'多窗口、拖动缩放、最大化、窗口栈', gz:24.0, css:6.0, dep:['core','util','skin'] },
+  { id:'taskbar',g:'桌面壳', name:'任务栏', desc:'最小化窗口、时钟、切换', gz:4.0, css:1.2, dep:['shell'] },
+  { id:'pager',  g:'桌面壳', name:'分屏器', desc:'胶囊 + 圆点、果冻动效、桌面分页', gz:5.0, css:1.0, dep:['shell'] },
+  { id:'icons',  g:'桌面壳', name:'图标分区', desc:'自适应列数、长按/右键菜单', gz:4.0, css:1.0, dep:['shell'] },
+
+  { id:'input',  g:'表单', name:'输入框', desc:'文本、密码、搜索、清除按钮', gz:6.0, css:2.5, dep:['core','util','skin'] },
+  { id:'combo',  g:'表单', name:'下拉框', desc:'单选、多选、搜索、远程数据', gz:9.0, css:3.0, dep:['input'] },
+  { id:'date',   g:'表单', name:'日期时间', desc:'日期、时间、区间；一律 UTC 显示', gz:7.0, css:2.2, dep:['input'] },
+  { id:'check',  g:'表单', name:'复选与单选', desc:'checkbox、radio、开关', gz:4.0, css:1.2, dep:['core','skin'] },
+  { id:'upload', g:'表单', name:'上传', desc:'拖拽、多文件、进度', gz:6.0, css:1.5, dep:['core','util'] },
+  { id:'editor', g:'表单', name:'富文本', desc:'轻量编辑、粘贴净化', gz:12.0, css:3.5, dep:['core','util'] },
+
+  { id:'dialog', g:'容器', name:'对话框', desc:'模态、确认、抽屉', gz:8.0, css:2.5, dep:['core','util','skin'] },
+  { id:'tabs',   g:'容器', name:'标签页', desc:'可关闭、可拖拽排序', gz:5.0, css:1.5, dep:['core','skin'] },
+  { id:'layout', g:'容器', name:'布局', desc:'分栏、折叠、自适应', gz:5.0, css:1.5, dep:['core','skin'] },
+  { id:'tree',   g:'容器', name:'树', desc:'异步加载、复选、拖拽', gz:8.0, css:2.2, dep:['core','util'] },
+  { id:'menu',   g:'容器', name:'菜单', desc:'右键菜单、下拉菜单', gz:5.0, css:1.5, dep:['core','util'] },
+  { id:'tip',    g:'容器', name:'提示', desc:'tooltip、toast', gz:3.0, css:0.8, dep:['core'] },
+
+  { id:'grid',   g:'表格', name:'表格', desc:'虚拟滚动、固定列、分组表头、格内编辑', gz:30.5, css:5.3, dep:['core','util','skin'] },
+  { id:'pagebar',g:'表格', name:'分页器', desc:'页码、每页条数、跳转', gz:3.0, css:0.6, dep:['grid'] }
+];
+
+/* ===== 预设 ===== */
+var PRESETS = {
+  lite:   ['core','util','skin'],
+  form:   ['core','util','skin','input','combo','check','date','dialog','tip'],
+  desktop:['core','util','skin','shell','taskbar','pager','icons','input','combo','date','check','upload','dialog','tabs','layout','tree','menu','tip','grid','pagebar']
+};
+
+var BY_ID = {};
+CONTROLS.forEach(function(c){ BY_ID[c.id] = c; });
+
+/* ===== 必选项：不许用户取消，取消就打不出能跑的包 ===== */
+var MANDATORY = ['core','util','skin'];
+var MUST_REASON = {
+  core: '内核，任何控件都靠它，删了整包不可用',
+  util: '工具（含 UTC 时间），内核与多数控件直接调用',
+  skin: '皮肤令牌，删了控件无尺寸与配色，布局会崩'
+};
+
+/* ===== 反向依赖：取消主控件时，连带取消依赖它的控件 ===== */
+var REV = {};
+CONTROLS.forEach(function(c){
+  c.dep.forEach(function(d){ (REV[d] = REV[d] || []).push(c.id); });
+});
+
+/* ===== 状态 ===== */
+var state = { picked: new Set(['shell','pager','icons','input','combo','date','dialog','tabs','layout','tree','tip','grid','pagebar']) };
+
+/* ===== 工具 ===== */
+function picks(){
+  // 用户真实勾选 + 必选项，永远合并，保证必选项不可能被漏掉
+  var s = new Set(state.picked);
+  MANDATORY.forEach(function(id){ s.add(id); });
+  return s;
+}
+function closure(ids){
+  // 依赖闭包：反复展开直到稳定
+  var set = new Set(), queue = Array.from(ids);
+  while(queue.length){
+    var id = queue.shift();
+    if(set.has(id) || !BY_ID[id]) continue;
+    set.add(id);
+    BY_ID[id].dep.forEach(function(d){ if(!set.has(d)) queue.push(d); });
+  }
+  return set;
+}
+function order(ids){
+  // 按分组顺序排（内核 → 桌面壳 → 表单 → 容器 → 表格）
+  var gOrder = ['内核','桌面壳','表单','容器','表格'];
+  return Array.from(ids).sort(function(a,b){
+    var ga = gOrder.indexOf(BY_ID[a].g), gb = gOrder.indexOf(BY_ID[b].g);
+    if(ga !== gb) return ga - gb;
+    return CONTROLS.findIndex(function(c){return c.id===a;}) - CONTROLS.findIndex(function(c){return c.id===b;});
+  });
+}
+function sizeOf(ids){
+  // 返回 {js, css, total}：CSS 与 JS 分开记账，预算按两者相加判
+  var js = 0, css = 0;
+  ids.forEach(function(id){ if(BY_ID[id]){ js += BY_ID[id].gz; css += BY_ID[id].css; } });
+  return { js: js, css: css, total: js + css };
+}
+function el(tag, cls, html){
+  var n = document.createElement(tag);
+  if(cls) n.className = cls;
+  if(html != null) n.innerHTML = html;
+  return n;
+}
+
+/* ===== 渲染清单 ===== */
+function renderList(){
+  var picked = picks();
+  var full = closure(picked);
+  var host = document.getElementById('list');
+  host.innerHTML = '';
+  var groups = [];
+  CONTROLS.forEach(function(c){ if(groups.indexOf(c.g) < 0) groups.push(c.g); });
+
+  groups.forEach(function(g){
+    var wrap = el('div','group');
+    var head = el('div','group-t', '<span class="gname">' + g + '</span><span>· ' + CONTROLS.filter(function(c){return c.g===g;}).length + ' 个</span>');
+    wrap.appendChild(head);
+
+    CONTROLS.filter(function(c){return c.g===g;}).forEach(function(c){
+      var isMust = MANDATORY.indexOf(c.id) >= 0;
+      var isPicked = picked.has(c.id);
+      var isAuto = !isPicked && full.has(c.id);   // 依赖补全带进来的
+      var locked = isMust || isAuto;              // 锁定 = 必选 或 被主控件依赖
+
+      var row = el('div','row' + ((isPicked || isAuto) ? ' on' : '') + (locked ? ' lock' : ''));
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = isPicked || isAuto;
+      cb.disabled = locked;                        // 必选/依赖项直接禁用，不给取消的机会
+      row.appendChild(cb);
+
+      var mid = el('div');
+      var tags = '';
+      if(isMust) tags += '<span class="tag must" title="' + MUST_REASON[c.id] + '">必选</span>';
+      if(isAuto) tags += '<span class="tag auto" title="被已选控件依赖，自动带入">依赖</span>';
+      if(c.dep.length) tags += '<span class="tag">依赖 ' + c.dep.join(',') + '</span>';
+      mid.innerHTML = '<div><span class="nm">' + c.name + '</span><span class="id">' + c.id + '</span>' + tags + '</div>'
+        + '<div class="ds">' + (isMust ? MUST_REASON[c.id] : c.desc) + '</div>';
+      row.appendChild(mid);
+      row.appendChild(el('div','sz', c.gz.toFixed(1) + ' + ' + c.css.toFixed(1)));
+
+      row.addEventListener('click', function(e){
+        if(locked){
+          // 锁定项：点了只提示原因，不改状态
+          flash(e.currentTarget, isMust ? '必选项，不能取消' : '被已选控件依赖，先取消主控件');
+          return;
+        }
+        // 以模型状态为准取反。不能读 cb.checked：点原生复选框时它已被浏览器先翻转过
+        toggle(c.id, !picks().has(c.id));
+      });
+      wrap.appendChild(row);
+    });
+    host.appendChild(wrap);
+  });
+}
+
+/* 锁定项被点击时晃一下，别让用户以为点击没生效 */
+function flash(node, msg){
+  var old = node.getAttribute('data-flash');
+  node.setAttribute('data-flash','1');
+  node.style.transition = 'background .12s';
+  node.style.background = '#ffe9e9';
+  setTimeout(function(){ node.style.background = ''; }, 260);
+  if(old) return;
+  var tip = el('span','', '<span style="font-size:11px;color:#c0392b;margin-left:8px">' + msg + '</span>');
+  node.appendChild(tip);
+  setTimeout(function(){ if(tip.parentNode) tip.parentNode.removeChild(tip); }, 1400);
+}
+
+/* 取消某控件时，连带取消依赖它的控件，避免打出缺依赖的坏包 */
+function cascadeRemove(id, removed){
+  (REV[id] || []).forEach(function(child){
+    if(state.picked.has(child)){
+      state.picked.delete(child);
+      removed.push(child);
+      cascadeRemove(child, removed);
+    }
+  });
+}
+
+function toggle(id, on){
+  if(MANDATORY.indexOf(id) >= 0) return;         // 兜底，必选项不响应
+  if(on){
+    state.picked.add(id);
+    renderAll();
+  } else {
+    state.picked.delete(id);
+    var removed = [];
+    cascadeRemove(id, removed);
+    renderAll();
+    if(removed.length){
+      var n = document.getElementById('note');
+      var w = el('div','warnbox','已同时取消依赖它的控件：' + removed.map(function(x){return BY_ID[x] ? BY_ID[x].name : x;}).join('、') + '（缺依赖的包跑不起来）');
+      n.appendChild(w);
+      setTimeout(function(){ if(w.parentNode) w.parentNode.removeChild(w); }, 5000);
+    }
+  }
+}
+
+/* ===== 渲染汇总 ===== */
+function renderSummary(){
+  var pk = picks();
+  var full = closure(pk);
+  var ids = order(full);
+  var sz = sizeOf(ids);
+  var size = sz.total;
+  var pct = Math.min(100, size / 300 * 100);
+  var mustCnt = MANDATORY.filter(function(id){ return !!BY_ID[id]; }).length;
+  var depCnt = ids.length - pk.size;
+
+  document.getElementById('kCnt').textContent = pk.size + (depCnt > 0 ? ' +' + depCnt : '');
+  document.getElementById('kSize').innerHTML = size.toFixed(1) + ' <span style="font-size:12px;color:#5b6577">KB</span>';
+
+  var bar = document.getElementById('bar');
+  bar.className = 'bar' + (size > 300 ? ' bad' : (size > 240 ? ' warn' : ''));
+  bar.querySelector('i').style.width = pct + '%';
+  document.getElementById('barLeft').textContent = size.toFixed(1) + ' KB（JS ' + sz.js.toFixed(1)
+    + ' / CSS ' + sz.css.toFixed(1) + '，' + pct.toFixed(0) + '%）';
+
+  var depHost = document.getElementById('deps');
+  depHost.innerHTML = '';
+  depHost.appendChild(el('span','', '<span style="font-size:12px;color:#5b6577">锁定 ' + mustCnt + ' 个必选：</span>'));
+  MANDATORY.filter(function(id){ return !!BY_ID[id]; }).forEach(function(id){
+    depHost.appendChild(el('span','dep', id));
+  });
+  var auto = ids.filter(function(id){ return !pk.has(id); });
+  if(auto.length){
+    depHost.appendChild(el('span','', '<span style="font-size:12px;color:#5b6577">　依赖带入：</span>'));
+    auto.forEach(function(id){ depHost.appendChild(el('span','dep', id)); });
+  }
+}
+
+/* ===== 生成清单 ===== */
+function buildPack(){
+  var pk = picks();
+  var full = closure(pk);
+  var ids = order(full);
+  var sz = sizeOf(ids);
+  var size = sz.total;
+  var isLite = size <= 30 && !full.has('shell') && !full.has('grid');
+  var packId = isLite ? 'lite' : 'full';
+  var out = isLite ? 'yrui' : 'yrui.all';
+
+  var body = {
+    id: packId,
+    title: (isLite ? '引导/登录最小包' : '桌面全量包') + '（打包器生成）',
+    out: out,
+    mandatory: MANDATORY.filter(function(id){ return !!BY_ID[id]; }),   // 必选，脚本强制并入
+    controls: ids,
+    cssChunks: ids.map(function(id){ return 'yrui.ctl.' + id + '.min.css'; }),   // CSS 随控件自主加载
+    budgetKB: isLite ? 30 : 300
+  };
+
+  var json = JSON.stringify(body, null, 2);
+  document.getElementById('outJson').textContent = json;
+  document.getElementById('outCmd').textContent =
+    'Set-Location E:\\2027\\YRUI\n' +
+    'powershell -File tools\\pack.ps1 -Only ' + packId + '\n' +
+    '# 同时出 JS 与 CSS 分片（同一源码切出）：\n' +
+    'powershell -File tools\\pack.ps1 -Only ' + packId + '   # yrui.ctl.<id>.min.js + .min.css';
+
+  var chunks = ids.map(function(id){ return 'yrui.ctl.' + id + '.min.js'; });
+  var hint = ids.length + ' 个控件 · 估算 ' + size.toFixed(1) + ' KB gzip（JS ' + sz.js.toFixed(1)
+    + ' + CSS ' + sz.css.toFixed(1) + '）· ' + (size > 300 ? '超预算' : '在预算内');
+  document.getElementById('outHint').textContent = hint;
+
+  var note = document.getElementById('note');
+  note.innerHTML = 'JS 分片 ' + chunks.length + ' 个、CSS 分片 ' + ids.length + ' 个，成对同名：'
+    + '<code>' + chunks.slice(0,3).join('</code> <code>') + '</code>'
+    + (chunks.length > 3 ? ' …' : '') + '　CSS 由控件自己带（先到 CSS 再挂 JS，防闪空壳），`skin` 的 CSS 留在 lite 包不拆。';
+
+  if(size > 300){
+    var w = el('div','warnbox','⚠ 估算 ' + size.toFixed(1) + ' KB 已超 300 KB 门禁。要么去掉非必需控件，要么等 M2 实测后按真实体积重算——别按估算值报喜。');
+    note.appendChild(w);
+  }
+
+  window.__lastPack = { name: (packId === 'lite' ? 'pack.lite.json' : 'pack.full.json'), json: json };
+}
+
+/* ===== 全量重绘 ===== */
+function renderAll(){ renderList(); renderSummary(); buildPack(); }
+
+/* ===== 事件 ===== */
+document.getElementById('btnReset').addEventListener('click', function(){
+  state.picked = new Set(); renderAll();
+});
+document.getElementById('btnBuild').addEventListener('click', function(){
+  buildPack();
+  document.getElementById('outJson').scrollIntoView({ behavior:'smooth', block:'center' });
+});
+document.querySelectorAll('[data-preset]').forEach(function(b){
+  b.addEventListener('click', function(){
+    state.picked = new Set(PRESETS[b.dataset.preset]); renderAll();
+  });
+});
+function copyText(text, btn){
+  var done = function(){ var t = btn.textContent; btn.textContent = '已复制'; setTimeout(function(){ btn.textContent = t; }, 1200); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+    ta.select(); try{ document.execCommand('copy'); done(); }catch(e){}
+    document.body.removeChild(ta);
+  }
+}
+document.getElementById('btnCopyJson').addEventListener('click', function(){
+  copyText(document.getElementById('outJson').textContent, this);
+});
+document.getElementById('btnCopyCmd').addEventListener('click', function(){
+  copyText(document.getElementById('outCmd').textContent, this);
+});
+document.getElementById('btnDlJson').addEventListener('click', function(){
+  if(!window.__lastPack) buildPack();
+  var blob = new Blob([window.__lastPack.json], { type:'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = window.__lastPack.name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+});
+
+renderAll();
+</script>
+</body>
+</html>
