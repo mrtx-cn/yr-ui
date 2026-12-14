@@ -39,7 +39,7 @@ powershell -File tools\pack.ps1
 
 ## 四、代码从哪抄
 
-可以**看**（只作参照，不复制文件）：`vendor\framework7\`、`vendor\tabulator\`、`ref\` 下的对照页。
+可以**看**（只作参照，不复制文件）：`vendor\framework7\`，以及 `E:\2026\V30` 下的原始示范页（Tabulator 那份已从本仓库移除，需要时按 `vendor\SOURCES.md` 的说明现取）。
 不可以：把它们的 CSS/JS 直接搬进 `src\`，或保留它们的类名。要借鉴就按我们的令牌与命名重写一遍。
 
 ## 五、控件新增清单

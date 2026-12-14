@@ -25,18 +25,19 @@ Use:      CSS only, as a visual reference. Its JavaScript is never loaded.
 Notice:   Copyright (c) Vladimir Kharlampidi. MIT license text applies as
           reproduced in section MIT below.
 
-2. Tabulator
-------------
-Files:    vendor/tabulator/tabulator.min.js
-          vendor/tabulator/tabulator_simple.min.css
-Version:  6.3.1
-License:  MIT
-Source:   npm package "tabulator-tables" 6.3.1
-Use:      Reference only. As of v1.0 YRUI ships its own grid; Tabulator is
-          not used at runtime and is scheduled for removal from the repo
-          once the self-developed grid reaches parity.
-Notice:   Copyright (c) Oliver Folkerd. MIT license text applies as
-          reproduced in section MIT below.
+2. Tabulator (removed)
+----------------------
+Tabulator 6.3.1 (MIT, Copyright (c) Oliver Folkerd) was kept under
+vendor/tabulator/ as an interaction reference only, plus two demo pages
+under ref/. It was never part of any runtime bundle. Our own grid reached
+parity with the Tabulator call surface we depend on (getRows / getSelected /
+selectRow / deselectRow / getColumn / redraw), so the reference files were
+deleted on 2026-12-15 along with the two demo pages. No Tabulator code or CSS
+remains in this repository.
+
+The original files are still available from the npm package
+"tabulator-tables" 6.3.1 or from https://tabulator.info if a future
+comparison is needed.
 
 
 File integrity
