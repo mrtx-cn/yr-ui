@@ -408,6 +408,29 @@ if (-not $NoChunks) {
     Say "  分片 $($manifestChunks.Count) 个（yrui.ctl.*.min.js / .min.css）" 'DarkGray'
 }
 
+# ---------------- 展示主题 ios：独立产物 ----------------
+# ios 不属于任何入口包（生产包不带它），但客户也可能拿它做生产项目，
+# 所以照样压一份放进 dist，供 setPalette('ios') 按需取用；体积只报告、不判门禁。
+$iosSrc = Join-Path $root 'src\skin\skin.ios.css'
+$iosMin = Join-Path $distDir 'skin.ios.min.css'
+$iosInfo = $null
+if (Test-Path -LiteralPath $iosSrc) {
+    if ($toolsReady) {
+        Invoke-MinCss $iosSrc $iosMin
+    } else {
+        Copy-Item -LiteralPath $iosSrc -Destination $iosMin -Force
+    }
+    $iosBytes = (Get-Item -LiteralPath $iosMin).Length
+    $iosInfo = [ordered]@{
+        file     = 'skin.ios.min.css'
+        minKB    = [math]::Round($iosBytes / 1KB, 2)
+        gzipKB   = Get-GzipKB $iosMin
+        budgeted = $false
+        note     = '展示主题，独立文件按需加载，不计入任何入口包预算'
+    }
+    Say "  展示主题 skin.ios.min.css $($iosInfo.minKB) KB（不计预算）" 'DarkGray'
+}
+
 # ---------------- manifest.json ----------------
 $manifest = [ordered]@{
     generatedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
@@ -417,6 +440,7 @@ $manifest = [ordered]@{
     # "Argument types do not match"，这是 5.1 的老毛病，别改回去
     packs       = $manifestPacks.ToArray()
     chunks      = $manifestChunks.ToArray()
+    optional    = @($iosInfo)
 }
 Write-Text (Join-Path $distDir 'manifest.json') (ConvertTo-Json -InputObject $manifest -Depth 6)
 Say "  已写 dist\manifest.json" 'DarkGray'

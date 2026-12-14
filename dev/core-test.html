@@ -11,6 +11,8 @@
       var t = localStorage.getItem('yr-theme') || 'auto';
       var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      var p = localStorage.getItem('yr-palette') || 'dm';
+      document.documentElement.dataset.yrPalette = (p === 'ios' || p === 'iso') ? 'ios' : 'dm';
     } catch (e) {
       document.documentElement.dataset.yrTheme = 'light';
     }
@@ -98,6 +100,7 @@
 <div class="card">
   <div class="row">
     <button id="btnTheme" type="button">切换主题</button>
+    <button id="btnPalette" type="button">切换主题包（dm / ios）</button>
     <button id="btnFs100" type="button">100%</button>
     <button id="btnFs120" type="button">120%</button>
     <button id="btnRed" type="button">把时间替换成红色实现</button>
@@ -198,20 +201,30 @@
 
     // 5. 交互区
     var infoEl = document.getElementById('skinInfo');
-    // ?theme=iso|light|dark 固定主题，和其他 dev 页保持同一套开关（截图与大屏演示都靠它）
-    var want = new URLSearchParams(location.search).get('theme');
-    if (want === 'iso' || want === 'light' || want === 'dark') {
+    // ?theme=auto|light|dark 定亮暗，?palette=dm|ios 定主题包
+    var qs2 = new URLSearchParams(location.search);
+    var want = qs2.get('theme');
+    if (want === 'light' || want === 'dark' || want === 'auto') {
       UI.skin.setTheme(want);
     }
+    var pal = qs2.get('palette');
+    if (pal === 'dm' || pal === 'ios') {
+      UI.skin.setPalette(pal);
+    }
     function info() {
-      infoEl.textContent = '主题 ' + UI.skin.theme() + '（偏好 ' + UI.skin.pref() +
-        '，' + UI.skin.fscale() + '% 缩放档）';
+      infoEl.textContent = '主题 ' + UI.skin.theme() + '／' + UI.skin.palette() +
+        '（偏好 ' + UI.skin.pref() + '，' + UI.skin.fscale() + '% 缩放档）';
     }
     info();
     // 跟随系统亮暗时主题会在没有点击的情况下变，靠框架广播回填
     document.addEventListener('yr:skin', info);
     document.getElementById('btnTheme').addEventListener('click', function () {
       UI.skin.toggle();
+      info();
+    });
+    document.getElementById('btnPalette').addEventListener('click', function () {
+      // ios 是展示主题，第一次切过去时才去请求 skin.ios.css
+      UI.skin.setPalette(UI.skin.palette() === 'ios' ? 'dm' : 'ios');
       info();
     });
     document.getElementById('btnFs100').addEventListener('click', function () {

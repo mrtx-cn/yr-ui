@@ -82,9 +82,10 @@ foreach ($f in $targets) {
 
     # 两层 CSS 底座按职责豁免（不是"允许乱写"，是它本职就得这么写）：
     #   skin.css  令牌定义处，颜色与基础 px 只能出现在这里，否则令牌无从定义
+    #   skin.*.css 主题包（ios 展示主题）也是令牌定义处，同一套理由
     #   core.css  重置层，必须能写 * / html / body 全局选择器
     # 其它 CSS 一律不豁免。
-    $isTokenLayer = $rel -match 'skin[\\/]skin\.css$'
+    $isTokenLayer = $rel -match 'skin[\\/]skin(\.\w+)?\.css$'
     $isResetLayer = $rel -match 'core[\\/]core\.css$'
 
     # 统一读字节，先判编码与换行

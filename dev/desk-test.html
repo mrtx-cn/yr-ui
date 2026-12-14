@@ -11,6 +11,8 @@
       var t = q.get('theme') || localStorage.getItem('yr-theme') || 'auto';
       var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      var p = localStorage.getItem('yr-palette') || 'dm';
+      document.documentElement.dataset.yrPalette = (p === 'ios' || p === 'iso') ? 'ios' : 'dm';
     } catch (e) {
       document.documentElement.dataset.yrTheme = 'light';
     }
@@ -156,6 +158,11 @@
       var want = qs.get('theme');
       if (want === 'light' || want === 'dark') {
         UI.skin.setTheme(want);
+      }
+      // ?palette=ios 切展示主题（独立 CSS 按需加载，生产包不含）
+      var pal = qs.get('palette');
+      if (pal === 'ios' || pal === 'dm') {
+        UI.skin.setPalette(pal);
       }
 
       var shell = new UI.shell(desk, { w: 720, h: 440 });

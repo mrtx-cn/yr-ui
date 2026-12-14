@@ -18,7 +18,7 @@
 
 A desktop laid out the way an app actually ships: icon grid at the bottom layer, windows above it, pager at the bottom edge, taskbar under everything. Rendered from the real code in `src\` by headless Edge — no mockups:
 
-The default theme is `iso`: it follows the OS light/dark setting but keeps its own palette, radii and shadows, so a fresh install never looks like an unstyled browser page. `light` and `dark` can be pinned per user; everything below is the same token set.
+Two themes ship side by side. **`dm` is the production theme and the default** — restrained, counted in every bundle budget. **`ios` is the showcase theme** — rounder radii, glass title bars, springy press feedback — and it lives in its own stylesheet that is only fetched when you switch to it, so production bundles carry none of it. Both follow the OS light/dark setting; `light` and `dark` can be pinned per user.
 
 ![YRUI desktop, icon grid and taskbar](docs/img/desk-light.png)
 
@@ -41,6 +41,12 @@ Dark theme, active window marked by underline plus shadow:
 Phone form of the window manager — one window, back button, taskbar stays:
 
 ![YRUI shell, phone form](docs/img/shell-mobile.png)
+
+The same desktop under the `ios` showcase theme — rounder squircle tiles, glass title bars, springy press feedback, and a stylesheet production never downloads:
+
+![YRUI desktop, ios showcase theme](docs/img/desk-ios.png)
+
+![YRUI desktop, ios showcase theme, dark](docs/img/desk-ios-dark.png)
 
 First form controls, `input` and `check` — four input types, clear button on search, live character count, paste that truncates instead of silently dropping. Both themes ship from the same tokens:
 

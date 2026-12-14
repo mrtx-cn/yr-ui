@@ -1,0 +1,149 @@
+/*
+ * yrui · skin.ios
+ * 展示主题（showcase）。更圆的观感、玻璃感材质、更弹的动效。
+ * 与 skin.css（生产主题 dm）平行：只有 setPalette('ios') 时才会被加载，
+ * 生产包里不含本文件的任何字节，因此这里的体积与效果按展示需要写，不受包预算约束。
+ * 取值口径同 skin.css：颜色与基础 px 只允许出现在这一层。
+ */
+
+/* ---------- 亮色 ---------- */
+[data-yr-palette="ios"] {
+  color-scheme: light;
+
+  --yr-color-bg: #f2f2f7;
+  --yr-color-surface: #ffffff;
+  --yr-color-surface-2: #f7f7fa;
+  --yr-color-fg: #1c1c1e;
+  --yr-color-fg-weak: #8e8e93;
+  --yr-color-fg-invert: #ffffff;
+  --yr-color-line: #e5e5ea;
+  --yr-color-line-strong: #c7c7cc;
+  --yr-color-accent: #007aff;
+  --yr-color-accent-weak: #e5f0ff;
+  --yr-color-accent-fg: #ffffff;
+  --yr-color-ok: #34c759;
+  --yr-color-ok-weak: #e8f9ec;
+  --yr-color-warn: #ff9500;
+  --yr-color-warn-weak: #fff3e0;
+  --yr-color-danger: #ff3b30;
+  --yr-color-danger-weak: #ffecea;
+  --yr-color-mask: rgba(0, 0, 0, 0.3);
+
+  /* 圆角比生产主题大一档：iOS 的控件几乎都是"胶囊 + 大圆角" */
+  --yr-radius-sm: 10px;
+  --yr-radius-md: 18px;
+  --yr-radius-lg: 26px;
+  --yr-radius-pill: 999px;
+
+  /* 阴影更大更散、颜色更淡，靠模糊而不是靠描边分层 */
+  --yr-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --yr-shadow-2: 0 2px 6px rgba(0, 0, 0, 0.05), 0 12px 32px rgba(0, 0, 0, 0.1);
+  --yr-shadow-3: 0 4px 12px rgba(0, 0, 0, 0.06), 0 28px 64px rgba(0, 0, 0, 0.16);
+
+  --yr-motion-fast: 180ms;
+  --yr-motion-base: 300ms;
+  /* 回弹曲线：slight overshoot，落地有"弹一下"的手感 */
+  --yr-motion-ease: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --yr-focus-ring: 0 0 0 4px var(--yr-color-accent-weak);
+}
+
+/* ---------- 暗色 ---------- */
+[data-yr-palette="ios"][data-yr-theme="dark"] {
+  color-scheme: dark;
+
+  --yr-color-bg: #000000;
+  --yr-color-surface: #1c1c1e;
+  --yr-color-surface-2: #2c2c2e;
+  --yr-color-fg: #f2f2f7;
+  --yr-color-fg-weak: #98989f;
+  --yr-color-fg-invert: #000000;
+  --yr-color-line: #38383a;
+  --yr-color-line-strong: #48484a;
+  --yr-color-accent: #0a84ff;
+  --yr-color-accent-weak: #0d2a45;
+  --yr-color-ok: #30d158;
+  --yr-color-ok-weak: #0d2b17;
+  --yr-color-warn: #ff9f0a;
+  --yr-color-warn-weak: #33260a;
+  --yr-color-danger: #ff453a;
+  --yr-color-danger-weak: #3a1412;
+  --yr-color-mask: rgba(0, 0, 0, 0.7);
+
+  --yr-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --yr-shadow-2: 0 2px 6px rgba(0, 0, 0, 0.5), 0 12px 32px rgba(0, 0, 0, 0.5);
+  --yr-shadow-3: 0 4px 12px rgba(0, 0, 0, 0.55), 0 28px 64px rgba(0, 0, 0, 0.62);
+}
+
+/* ---------- 材质与动效：只在展示主题里加，生产主题一个字节都不带 ---------- */
+
+/* 窗口不做入场缩放：标签页在后台时动画会被浏览器冻在首帧，
+   首帧一变就露怯（淡入会白屏、缩放会一直缩着，两种都实测踩到过）。
+   展示感交给材质与按压反馈，不拿"可能出现、也可能冻住"的动画赌观感。 */
+[data-yr-palette="ios"] .yr-win__bar {
+  border-radius: var(--yr-radius-lg) var(--yr-radius-lg) 0 0;
+  transition: background-color var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+[data-yr-palette="ios"] .yr-win__btn {
+  border-radius: var(--yr-radius-pill);
+  transition: transform var(--yr-motion-fast) var(--yr-motion-ease),
+    background-color var(--yr-motion-fast) linear;
+}
+
+[data-yr-palette="ios"] .yr-win__btn:active {
+  transform: scale(0.9);
+}
+
+/* 标题栏与任务栏做成半透明毛玻璃，窗口叠上去能透出一点桌面 */
+[data-yr-palette="ios"] .yr-win__bar,
+[data-yr-palette="ios"] .yr-taskbar {
+  backdrop-filter: saturate(180%) blur(20px);
+  /* 先给不透明兜底，再上 color-mix，老浏览器只会少一层玻璃不会没底色 */
+  background: var(--yr-color-surface);
+  background: color-mix(in srgb, var(--yr-color-surface) 78%, transparent);
+}
+
+/* 活动窗口：不靠描边，靠一圈柔光 */
+[data-yr-palette="ios"] .yr-win.is-active {
+  box-shadow: var(--yr-shadow-3);
+}
+
+/* 图标：按下缩、悬停抬，回到原位有回弹。
+   贴片圆角按比例给 34%（32px 格子上约 11px）——直接用 --yr-radius-lg 26px
+   会把贴片做成正圆，iOS 的图标是"方圆形"而不是圆点。 */
+[data-yr-palette="ios"] .yr-icon__box {
+  border-radius: 34%;
+  transition: transform var(--yr-motion-fast) var(--yr-motion-ease),
+    box-shadow var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+[data-yr-palette="ios"] .yr-icon:hover .yr-icon__box {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: var(--yr-shadow-2);
+}
+
+[data-yr-palette="ios"] .yr-icon:active .yr-icon__box {
+  transform: scale(0.94);
+}
+
+/* 分屏器圆点：换页时弹簧撑开 */
+[data-yr-palette="ios"] .yr-pager__dot {
+  transition: inline-size var(--yr-motion-base) var(--yr-motion-ease),
+    background-color var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+/* 开关滑块沿用控件自己的 transform 过渡，这里只把时长换慢一档，让它滑得更有分量 */
+[data-yr-palette="ios"] .yr-check--switch .yr-check__mark::after {
+  transition-duration: var(--yr-motion-base);
+  transition-timing-function: var(--yr-motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-yr-palette="ios"] .yr-icon__box,
+  [data-yr-palette="ios"] .yr-pager__dot,
+  [data-yr-palette="ios"] .yr-win__btn,
+  [data-yr-palette="ios"] .yr-check--switch .yr-check__mark::after {
+    animation: none;
+    transition: none;
+  }
+}
