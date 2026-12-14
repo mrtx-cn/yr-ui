@@ -74,6 +74,12 @@ First container control, `dialog` — modal, confirm and drawer in one implement
 
 ![YRUI drawer](docs/img/dialog-drawer.png)
 
+Tabs `tabs` — closable and drag-reorderable; `←` `→` switch, `Home` / `End` jump to the ends, `Delete` closes the active one, overflow scrolls sideways instead of wrapping:
+
+![YRUI tabs](docs/img/tabs-light.png)
+
+![YRUI tabs, dark theme](docs/img/tabs-dark.png)
+
 ---
 
 ## What it is

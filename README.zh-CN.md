@@ -73,6 +73,12 @@
 
 ![YRUI 抽屉](docs/img/dialog-drawer.png)
 
+标签页 `tabs`——可关闭、可拖拽排序，`←→` 换标签、`Home` / `End` 到头尾、`Delete` 关当前，标签溢出横向滚动不换行：
+
+![YRUI 标签页](docs/img/tabs-light.png)
+
+![YRUI 标签页：深色主题](docs/img/tabs-dark.png)
+
 ---
 
 ## 这是什么

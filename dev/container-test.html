@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="../src/core/core.css">
 <link rel="stylesheet" href="../src/skin/skin.css">
 <link rel="stylesheet" href="../src/container/dialog.css">
+<link rel="stylesheet" href="../src/container/tabs.css">
 <style>
   body {
     margin: 0;
@@ -117,6 +118,10 @@
   <button class="demo" id="b-block">拦关闭（beforeclose）</button>
 </div>
 
+<h2>标签页（tabs）</h2>
+
+<div id="c-tabs"></div>
+
 <h2>事件日志</h2>
 
 <div id="log">（还没有操作）</div>
@@ -127,6 +132,7 @@
 <script src="../src/core/util.js"></script>
 <script src="../src/skin/skin.js"></script>
 <script src="../src/container/dialog.js"></script>
+<script src="../src/container/tabs.js"></script>
 <script>
   (function () {
     'use strict';
@@ -242,7 +248,24 @@
         });
       });
 
-      window.__dlg = { modal: modal, drawer: drawer, bare: bare, blocker: blocker };
+      // 第一个标签标题故意写长：用来验证溢出时是横向滚动而不是换行
+      var tabs = new UI.tabs('#c-tabs', {
+        closable: true,
+        items: [
+          { id: 'o', title: '出库单', content: '出库单列表放这里。' },
+          { id: 'i', title: '入库单', content: '入库单列表放这里。' },
+          { id: 's', title: '库存盘点（这一条标题特意写得很长，用来看溢出与横向滚动）', content: '盘点。' },
+          { id: 'r', title: '报表', content: '报表。' }
+        ]
+      });
+      tabs.host.addEventListener('yr:change', function (e) {
+        say('标签切到：' + e.detail.id);
+      });
+      tabs.host.addEventListener('yr:reorder', function (e) {
+        say('顺序变成：' + e.detail.order.join(','));
+      });
+
+      window.__dlg = { modal: modal, drawer: drawer, bare: bare, blocker: blocker, tabs: tabs };
 
       // ?open=modal|drawer 给截图用：headless 里没法先点开再截
       var op = qs.get('open');
@@ -326,6 +349,45 @@
         t.destroy();
         return txt + '/' + !!tag;
       }, '<b>不是粗体</b>/false');
+
+      var tb = d.tabs;
+
+      one('首个标签默认激活，只亮一个面板', function () {
+        var on = tb.bar.querySelectorAll('.is-on').length;
+        var shown = tb.body.querySelectorAll('.yr-tabs__pane:not([hidden])').length;
+        return tb.getActive() + '/' + on + '/' + shown;
+      }, 'o/1/1');
+      one('点标签切换，aria 跟着动', function () {
+        tb.activate('s');
+        var el = tb.bar.querySelector('[data-id="s"]');
+        return el.getAttribute('aria-selected') + '/' + tb.getActive();
+      }, 'true/s');
+      one('方向键换标签', function () {
+        tb.bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        return tb.getActive();
+      }, 'r');
+      one('标签栏 overflow 是横向滚动不是换行', function () {
+        return getComputedStyle(tb.bar).flexWrap;
+      }, 'nowrap');
+      one('关闭按钮能关掉一个', function () {
+        tb.bar.querySelector('[data-id="i"] .yr-tabs__x').click();
+        return tb.items.length + '/' + !!tb.bar.querySelector('[data-id="i"]');
+      }, '3/false');
+      one('Delete 关掉当前标签，激活落到相邻', function () {
+        tb.activate('r');
+        tb.bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+        return tb.items.length + '/' + tb.getActive();
+      }, '2/s');
+      one('beforeclose 拦得住关闭', function () {
+        var guard = function (e) {
+          e.preventDefault();
+        };
+        tb.host.addEventListener('yr:beforeclose', guard);
+        tb.remove('o');
+        var still = tb.items.length;
+        tb.host.removeEventListener('yr:beforeclose', guard);
+        return still;
+      }, '2');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

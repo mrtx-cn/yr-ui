@@ -1,0 +1,108 @@
+/*!
+ * yrui · tabs
+ * @control     tabs
+ * @name        标签页样式
+ * @group       容器
+ * @dep         core,util,skin
+ * @size-budget 0 2
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-tabs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 标签栏横向滚动、绝不换行：换行会让内容区上下跳，用户点第二行时手会错位 */
+.yr-tabs__bar {
+  display: flex;
+  flex: none;
+  gap: var(--yr-space-1);
+  padding: 0 var(--yr-space-1);
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--yr-color-line);
+  scrollbar-width: none;
+}
+
+.yr-tabs__bar::-webkit-scrollbar {
+  display: none;
+}
+
+.yr-tabs__tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--yr-space-1);
+  height: var(--yr-size-ctl-h);
+  padding: 0 var(--yr-space-3);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: var(--yr-radius-sm) var(--yr-radius-sm) 0 0;
+  color: var(--yr-color-fg-weak);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--yr-motion-fast) var(--yr-motion-ease),
+    background var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-tabs__tab:hover {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}
+
+/* 选中态用底边而不是整块填色：标签栏本身很矮，填色会显得头重脚轻 */
+.yr-tabs__tab.is-on {
+  border-bottom-color: var(--yr-color-accent);
+  color: var(--yr-color-accent);
+  font-weight: 600;
+}
+
+.yr-tabs__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-tabs__tab.is-drag {
+  opacity: 0.6;
+  cursor: grabbing;
+}
+
+.yr-tabs__t {
+  max-width: calc(var(--yr-size-ctl-h) * 6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yr-tabs__x {
+  width: var(--yr-space-4);
+  height: var(--yr-space-4);
+  border-radius: 50%;
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-sm);
+  line-height: var(--yr-space-4);
+  text-align: center;
+}
+
+.yr-tabs__x:hover {
+  background: var(--yr-color-mask);
+  color: var(--yr-color-fg);
+}
+
+.yr-tabs__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.yr-tabs__pane {
+  padding: var(--yr-space-3);
+}
+
+.yr-tabs__pane[hidden] {
+  display: none;
+}
