@@ -1,0 +1,172 @@
+﻿# =====================================================================
+# YRUI 许可与供应链自检
+#   1. LICENSE 是否存在、版权主体是否正确
+#   2. vendor\ 下每个文件是否都在 vendor\SOURCES.md 登记，且 sha256 / 字节数一致
+#   3. vendor\ 是否出现许可黑名单（GPL / AGPL / LGPL）
+#   4. src\ 下每个 .js 是否带标准文件头（含 @license 行）
+#   5. 仓库里是否误提交了 dist\ 产物
+# 退出码：0 通过 / 1 失败
+# 用法： powershell -File tools\check-license.ps1
+#        powershell -File tools\check-license.ps1 -Quiet
+# 规范来源： docs\许可合规与浏览器基线.md、docs\安全基线.md 第六节
+# =====================================================================
+[CmdletBinding()]
+param(
+    [switch]$Quiet
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+if (-not (Test-Path -LiteralPath (Join-Path $root 'LICENSE'))) {
+    # 允许在子目录运行，向上找两级
+    $root = (Get-Location).Path
+}
+
+$fail = New-Object System.Collections.Generic.List[string]
+$info = New-Object System.Collections.Generic.List[string]
+
+function Say([string]$msg, [string]$color = 'Gray') {
+    if (-not $Quiet) { Write-Host $msg -ForegroundColor $color }
+}
+
+Say "YRUI 许可自检　根目录：$root" 'Cyan'
+Say ('-' * 62) 'DarkGray'
+
+# ---------- 1. LICENSE ----------
+$licensePath = Join-Path $root 'LICENSE'
+if (-not (Test-Path -LiteralPath $licensePath)) {
+    $fail.Add('LICENSE 不存在（MIT 全文必须落盘）')
+}
+else {
+    # 显式按 UTF-8 读：Windows PowerShell 5.1 默认按 ANSI 读，中文会变乱码导致误判
+    $lines = [System.IO.File]::ReadAllLines($licensePath, [System.Text.Encoding]::UTF8) | Select-Object -First 5
+    $joined = ($lines -join ' ')
+    if ($joined -notmatch 'MIT License') {
+        $fail.Add('LICENSE 首行不是 "MIT License"（许可类型已定 MIT，不许改）')
+    }
+    if ($joined -notmatch '2026') {
+        $fail.Add('LICENSE 缺起始年份 2026')
+    }
+    if ($joined -notmatch '宜昌亚荣软件开发有限公司') {
+        $fail.Add('LICENSE 缺中文版权主体"宜昌亚荣软件开发有限公司"')
+    }
+    if ($joined -notmatch 'Yichang Yarong Software Development') {
+        $fail.Add('LICENSE 缺英文版权主体"Yichang Yarong Software Development Co., Ltd."')
+    }
+    if ($fail.Count -eq 0) { Say '  [OK]   LICENSE 主体与年份正确' 'Green' }
+}
+
+# ---------- 2/3. vendor\SOURCES.md 登记与校验 ----------
+$vendorDir = Join-Path $root 'vendor'
+$sourcesPath = Join-Path $vendorDir 'SOURCES.md'
+
+if (-not (Test-Path -LiteralPath $vendorDir)) {
+    $info.Add('vendor\ 不存在，跳过第三方校验')
+}
+elseif (-not (Test-Path -LiteralPath $sourcesPath)) {
+    $fail.Add('vendor\SOURCES.md 不存在（第三方文件必须登记版本、许可、sha256）')
+}
+else {
+    # 解析表格行： | `相对路径` | 版本 | 许可 | 用途 | 字节 | `sha256` |
+    $registered = @{}
+    $blacklist = @('GPL', 'AGPL', 'LGPL')
+    foreach ($line in [System.IO.File]::ReadAllLines($sourcesPath, [System.Text.Encoding]::UTF8)) {
+        if ($line -notmatch '^\|') { continue }
+        if ($line -match '^\|\s*-{3,}') { continue }
+        $cells = $line.Trim('|').Split('|') | ForEach-Object { $_.Trim() }
+        if ($cells.Count -lt 6) { continue }
+        $rel = $cells[0].Trim('`', ' ')
+        if ($rel -eq '文件' -or $rel -eq 'File' -or $rel -eq '' -or $rel -match '\s') { continue }
+
+        $lic = $cells[2]
+        foreach ($bad in $blacklist) {
+            # 只拦黑名单本身，Apache/BSD/MIT 等白名单不误伤
+            if ($lic -match "\b$bad\b" -and $lic -notmatch 'LGPL.*例外') {
+                $fail.Add("vendor\$rel 的许可为 $lic，属黑名单，禁止入仓")
+            }
+        }
+        if ($lic -notmatch 'MIT|ISC|0BSD|BSD|Apache-2\.0|CC0|OFL') {
+            $fail.Add("vendor\$rel 的许可 '$lic' 不在白名单（MIT/ISC/0BSD/BSD/Apache-2.0/CC0/OFL）")
+        }
+
+        $byteText = $cells[4] -replace '[, ]', ''
+        $hashText = $cells[5].Trim('`', ' ')
+        $registered[$rel] = @{ Bytes = $byteText; Hash = $hashText.ToLower() }
+    }
+
+    $files = Get-ChildItem -LiteralPath $vendorDir -Recurse -File | Where-Object { $_.Name -ne 'SOURCES.md' }
+    foreach ($f in $files) {
+        $rel = $f.FullName.Substring($vendorDir.Length + 1)
+        if (-not $registered.ContainsKey($rel)) {
+            $fail.Add("vendor\$rel 未在 SOURCES.md 登记")
+            continue
+        }
+        $rec = $registered[$rel]
+        $actualBytes = $f.Length.ToString()
+        if ($rec.Bytes -ne $actualBytes) {
+            $fail.Add("vendor\$rel 字节数不符：登记 $($rec.Bytes)，实际 $actualBytes")
+        }
+        $actualHash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+        if ($rec.Hash -ne $actualHash) {
+            $fail.Add("vendor\$rel sha256 不符：登记 $($rec.Hash.Substring(0,12))…，实际 $($actualHash.Substring(0,12))…")
+        }
+    }
+    if ($fail.Count -eq 0) {
+        Say ("  [OK]   vendor\ 共 {0} 个文件，登记与 sha256 全部一致" -f $files.Count) 'Green'
+    }
+}
+
+# ---------- 4. src\ 文件头 ----------
+$srcDir = Join-Path $root 'src'
+if (-not (Test-Path -LiteralPath $srcDir)) {
+    $info.Add('src\ 尚未创建（M1 之前正常）')
+}
+else {
+    $jsFiles = Get-ChildItem -LiteralPath $srcDir -Recurse -File -Filter *.js |
+        Where-Object { $_.Name -notmatch '\.min\.' }
+    $required = @('@control', '@name', '@group', '@dep', '@size-budget', '@since', '@license')
+    $bad = 0
+    foreach ($f in $jsFiles) {
+        $head = (Get-Content -LiteralPath $f.FullName -TotalCount 20) -join "`n"
+        if ($head -notmatch '^/\*!') {
+            $fail.Add("src\$($f.Name) 缺 /*! 文件头（pack.ps1 -ExportControls 靠它解析）")
+            $bad++
+            continue
+        }
+        foreach ($key in $required) {
+            if ($head -notmatch [regex]::Escape($key)) {
+                $fail.Add("src\$($f.Name) 文件头缺 $key")
+                $bad++
+            }
+        }
+        if ($head -match '@license' -and $head -notmatch 'MIT') {
+            $fail.Add("src\$($f.Name) 的 @license 行不是 MIT")
+            $bad++
+        }
+    }
+    if ($bad -eq 0) { Say ("  [OK]   src\ 共 {0} 个 .js，文件头齐全" -f $jsFiles.Count) 'Green' }
+}
+
+# ---------- 5. dist\ 不许入库 ----------
+$distDir = Join-Path $root 'dist'
+$gitDir = Join-Path $root '.git'
+if ((Test-Path -LiteralPath $distDir) -and (Test-Path -LiteralPath $gitDir)) {
+    $tracked = & git -C $root ls-files -- 'dist/*' 2>$null
+    if ($tracked) {
+        $fail.Add("dist\ 下有 $($tracked.Count) 个文件被 Git 跟踪，产物不许入库（.gitignore 已排除）")
+    }
+}
+
+# ---------- 汇总 ----------
+Say ('-' * 62) 'DarkGray'
+foreach ($m in $info) { Say "  [--]   $m" 'DarkYellow' }
+
+if ($fail.Count -gt 0) {
+    Write-Host "许可自检失败，共 $($fail.Count) 项：" -ForegroundColor Red
+    $i = 1
+    foreach ($m in $fail) { Write-Host ("  {0}. {1}" -f $i, $m) -ForegroundColor Red; $i++ }
+    exit 1
+}
+
+Say '许可自检通过：0 项错误' 'Green'
+exit 0

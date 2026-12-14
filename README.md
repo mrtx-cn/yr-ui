@@ -1,0 +1,101 @@
+# YRUI
+
+> A front-end UI framework that runs the same code on PC and mobile.
+> Same source, one desktop, no separate admin for mobile users.
+
+**Status: pre-alpha.** Design is locked in `docs\`, source (`src\`) is not started yet. This repository currently contains the specification baseline.
+
+---
+
+## What it is
+
+YRUI is a from-scratch UI framework extracted from a working multi-window desktop shell, not a rewrite. It targets one thing most UI kits do not attempt: **one codebase that is a real desktop on a PC and a real app on a phone**, without shipping two products.
+
+- **Zero third-party runtime.** No jQuery, no React/Vue, no polyfill, no date library.
+- **Budgeted, not aspirational.** Full build ≤ 300 KB gzip, measured with real compression, enforced by a build gate.
+- **On-demand by control.** Each control ships as a JS chunk and its own CSS chunk, loaded together by `YR.UI.require(id)`.
+- **PC and mobile are one build.** Form factor is decided by container width, not user agent.
+
+## Numbers
+
+| | Size (gzip) |
+|---|---|
+| Full bundle, all 21 planned controls (estimate) | ≈ 222 KB |
+| Light entry (`yrui.min.js` + `.css`), boot/login pages | ≤ 30 KB |
+| Full entry (`yrui.all.min.js` + `.css`), desktop | ≤ 300 KB |
+
+For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
+
+## Quick look
+
+```html
+<link rel="stylesheet" href="dist/yrui.all.min.css?v=a1b2c3d4">
+<script src="dist/yrui.all.min.js?v=a1b2c3d4"></script>
+<script>
+  var grid = new YR.UI.grid('#host', {
+    columns: [
+      { field: 'code', title: 'Code', width: 120, sortable: true },
+      { field: 'name', title: 'Name', minWidth: 160, editor: 'text' }
+    ],
+    height: '100%',
+    data: { adapter: 'static', url: 'data/grid.json' }
+  });
+</script>
+```
+
+Split loading (desktop, on demand):
+
+```js
+await YR.UI.require('grid');   // pulls grid JS + grid CSS, deps first
+```
+
+## Browser baseline
+
+Evergreen only: Chromium 100+, Firefox 100+, Safari 15.4+. **Internet Explorer is not supported at all** — no polyfills, no conditional comments, no legacy branch. This is a deliberate trade: it buys the smaller bundle.
+
+## Time
+
+UTC only. The framework has no timezone machinery; `YR.UI.util.fmtUTC()` is the single formatting entry. Business layers that must show `UTC+8` add the offset themselves.
+
+## Data
+
+JSON only. No XML support. Tests and demos run against static JSON files — no server needed.
+
+## Repository layout
+
+```
+docs\            specification (Chinese) — read this first
+src\             framework source (empty until M1)
+packs\           pack manifests
+tools\           build / check scripts, and the packer page
+vendor\          third-party reference files (NOT shipped), see vendor\SOURCES.md
+ref\             reference demos kept for comparison
+```
+
+## Documentation
+
+All specs are in Chinese, under `docs\`:
+
+| File | Contents |
+|---|---|
+| `项目目标.md` | goals, hard constraints, milestones |
+| `组包规范.md` | packaging, entry bundles, chunk loading, size gate |
+| `控件清单与规格.md` | all 21 controls with API, events, deps, size budget |
+| `皮肤与令牌.md` | design tokens, themes, RTL readiness |
+| `事件与数据绑定.md` | event model, data adapter contract |
+| `性能基线.md` | measurable performance budgets and gates |
+| `安全基线.md` | XSS, CSP, storage, supply chain (compliance-oriented) |
+| `代码风格与命名.md` | style, naming, machine-readable file header |
+| `全球化约定.md` | language mechanism, UTC-only rule |
+| `扩展接口约定.md` | extension points (ids never removed) |
+| `编辑器适配约定.md` | contract for visual editors |
+| `API文档与查询.md` | generated API docs |
+| `开源准备.md` | open-source checklist |
+
+## License
+
+MIT — see `LICENSE`.
+Copyright (c) 2026 宜昌亚荣软件开发有限公司 (Yichang Yarong Software Development Co., Ltd.)
+Project home: https://www.mrtx.cn/yrui
+
+Third-party notices: `THIRD-PARTY-NOTICES.txt`.

@@ -1,0 +1,48 @@
+# Changelog
+
+本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。格式参照 Keep a Changelog。
+
+## [Unreleased]
+
+### 待做
+- `src\core` 三件（`core` / `util` / `skin`）落地
+- `tools\pack.ps1` 组包脚本
+- `tools\check-size.ps1`、`tools\gen-api.ps1`、`tools\check-ext.ps1`、`tools\bench.ps1`
+- `dev\` 静态测试页与 JSON 样本
+
+## [0.1.0] - 2026-12-14
+
+立项文档基线首次入库。**此版本没有任何框架代码**，只有规范、工具与参考件。
+
+### Added
+- `LICENSE`：MIT，版权主体宜昌亚荣软件开发有限公司。
+- `docs\项目命名纪要.md`：项目定名 YRUI 的过程记录（含 YUI 方案被否决的理由）。
+- `docs\项目目标.md`：目标、硬约束表、里程碑 M1–M6。
+- `docs\组包规范.md`：源码结构、入口包（`lite` / `full`）、产物命名（稳定名 + `?v=hash8`）、`manifest.json`、脚本行为、体积门禁、加载优先级（P0/P1/P2）、分批加载，13.8 节定 CSS 随控件加载，第十四节记录打包器页面。
+- `docs\控件清单与规格.md`：21 个控件的职责、API、事件、依赖、JS/CSS 体积预算；表格自研的完整规格与明确不做清单。
+- `docs\皮肤与令牌.md`：`--yr-*` 令牌全表（亮/暗）、`--fscale` 尺寸联动、禁止硬编码清单、RTL 预留写法。
+- `docs\事件与数据绑定.md`：事件模型、统一请求/响应契约、竞态取消、不引模板引擎的理由。
+- `docs\性能基线.md`：加载与运行时指标红线、允许/禁止的技术、真机档位、回归门禁（劣化 10% 即失败）。
+- `docs\安全基线.md`：XSS 默认路径与富文本例外、CSP 基线、令牌存储规则、供应链与许可、发版检查清单。
+- `docs\代码风格与命名.md`：ES2022 纯 JS + JSDoc、机器可读文件头（`@control/@dep/@size-budget`）、命名规则、禁止清单、自检脚本约定。
+- `docs\编辑器适配约定.md`、`docs\参考资料与来源.md`、`docs\前端库参考.md`、`docs\许可合规与浏览器基线.md`、`docs\开源准备.md`、`docs\测试与数据.md`、`docs\全球化约定.md`、`docs\API文档与查询.md`、`docs\版权与署名.md`、`docs\扩展接口约定.md`、`docs\压缩工具选型.md`。
+- `tools\packer\packer.html`：分批组包页面。列出全部控件、必选项锁定不可取消、依赖自动补全并随主控件联动、JS/CSS 体积分列、生成 `packs\*.json` 与打包命令。
+- `vendor\`：Framework7 8.3.3 与 Tabulator 6.3.1，**仅作视觉参照，不进任何入口包**；`vendor\SOURCES.md` 登记版本与 sha256。
+- `ref\`：表格与树表的对照页，供实现时比对。
+- `README.md` / `README.zh-CN.md`：项目说明（英/中）。
+- `CONTRIBUTING.md`、`SECURITY.md`、`THIRD-PARTY-NOTICES.txt`、`.gitattributes`、`.gitignore`。
+
+### Decided
+- 许可：MIT（放弃 Apache-2.0）。
+- 表格引擎：自研，弃用 Tabulator。
+- 首批语言：只做 `zh-CN`；RTL 不做但留接口。
+- 与 `E:\2023\YRUI`、`E:\2025\YR-ECMS-7.0\UI\YR.UI` 无版本关系，二者视为历史工程。
+- 首次提交形态：文档基线起步，`src\` 留空。
+- npm v1 不发布。
+- minify：JS 用 terser、CSS 用 esbuild（实测 gzip 后再省 49% / 52%）。
+- 时间：纯 UTC，无时区机制。
+- 浏览器基线：IE 全系不支持。
+
+### Notes
+- 体积基线实测（2026-12-14）：`windows.html` 60.9 KB gzip、`yr-grid.js` 30.3、F7 CSS 74.5、Tabulator 98.8，现状全量合计 338.3 KB，超 300 预算；按本规范抽离后估算 222 KB。
+- 打包器页面里控件体积为估算值，真实数字以 `tools\pack.ps1` 实测的 `manifest.json` 为准。
