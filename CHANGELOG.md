@@ -18,7 +18,10 @@
 - `src\shell\shell.css`：窗口三层（`.yr-win` > `__bar` / `__body` > `__frame`）、八柄、加载骨架与错误态、手机档；活动窗口用「投影 + 标题栏底色 + 标题字色」三处一起区分，只靠一处时暗色下会糊成一片。
 - `dev\shell-test.html`：窗口管理器自检页。12 个操作按钮 + 事件日志 + 窗口清单 JSON 岛（零请求）；`?auto=all|cascade` 直接铺好三个窗口，`?theme=light|dark` 固定主题，供截图与回归。
 - `dev\win-demo.html`：被 iframe 载入的示例页，跟随壳的主题（同源读父文档 `data-yr-theme`），每秒更新计时验证 iframe 隔离。
-- `docs\img\shell-light.png`、`docs\img\shell-dark.png`：由无头 Edge 从真实源码渲染，README 预览用。
+- `docs\img\shell-light.png`、`docs\img\shell-dark.png`、`docs\img\shell-mobile.png`：由无头 Edge 从真实源码渲染（1280×860 亮/暗、680×872 手机档），README 预览用。
+- `src\shell\taskbar.js`：任务栏。`pick` / `refresh` / `clock` / `mount` / `destroy`，事件 `pick` / `clock`；一窗一钮、活动窗口高亮、点击在「恢复 / 收起 / 置顶」之间切换；UTC 时钟对齐整秒走（`util.fmtUTC` + ` UTC`），不是每秒 `setInterval` 漂移。窗口清单从 `shell.list()` 读，不去碰私有字段。压缩后 4.45 KB JS。
+- `src\shell\taskbar.css`：扁条布局、按钮区横向滚不换行、活动/最小化两态、等宽时钟。压缩后 1.43 KB CSS。
+- `packs\pack.desk.json`：桌面壳最小包（core + util + skin + shell + taskbar），预算 60 KB，实测 12.92 KB gzip——用来量 M2 期的真实体积。
 
 ### Changed
 - 体积口径定版：`@size-budget` 与 `控件清单与规格.md` 的 JS/CSS 两列按**压缩后产物**判，包级门禁仍按 gzip 判。`控件清单与规格.md`、`组包规范.md` 第八节同步改写，`manifest.json` 同时写 `minKB` 与 `gzipKB`。
@@ -26,10 +29,15 @@
 - `tools\check-style.ps1`：新增按职责的文件级豁免（`skin.css` 免 CSS01–CSS04、`core.css` 免 CSS06）与行内逃生口 `yr-style-ok <规则号>`；修正 JS05 会把 `$$('...')` 误判成 jQuery 取值的假阳性。`tools\README.md` 同步写明豁免边界——控件 CSS 一条都不豁免。
 - `src\skin\skin.js`：`@dep` 改成逗号分隔（`core,util`），组包脚本按规范只认逗号。
 - `tools\check-style.ps1`：JS06 原来只按 `prototype.x =` 判，把自家构造器的原型也网了进去（`Shell.prototype.open = function` 被报违规）。规则本意是禁改**原生**原型，改成只匹配 `Array|Object|String|Number|Element|HTMLElement|Event|...` 这些内置对象的 `prototype`。
+- `src\shell\shell.js` 三处真 bug（实浏览器里跑出来的，不是预想）：
+  1. `active()` 原来取「z 最大」的窗口，最小化的窗口 `display:none` 但 z 还在，会被当成前台 → 任务栏点一下就误判成「点在活动窗上」。现在最小化的窗口不参与。
+  2. `minimize()` 原来无条件把 `_order` 最后一个窗口提上来，收掉后台窗口会抢走别人的激活态。现在只有收的是前台窗口才交班。
+  3. `_applyMode()` 从手机档回桌面档时没摘 `is-behind`，窗口会全留在「藏起来」的状态。现在回桌面档清掉。
+  另加 `list()` 公开取窗口顺序、手机档 `_showMobile` 同一窗口不重复发 `activate`。
 
 ### 待做
 - `tools\check-size.ps1`、`tools\gen-api.ps1`、`tools\check-ext.ps1`、`tools\bench.ps1`、`tools\make-fixtures.ps1`
-- 控件层（M2 起）：taskbar / pager / icons / 表单 / 容器 / 表格
+- 控件层（M2 起）：pager / icons / 表单 / 容器 / 表格
 
 ## [0.1.0] - 2026-12-14
 

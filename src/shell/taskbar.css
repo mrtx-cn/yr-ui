@@ -1,0 +1,80 @@
+/*!
+ * yrui · taskbar
+ * @control     taskbar
+ * @name        任务栏样式
+ * @group       桌面壳
+ * @dep         core,skin
+ * @size-budget 0 1.6
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 一条扁栏：窗口按钮区 + 右端 UTC 时钟。高度跟控件高度走，不写 px */
+.yr-taskbar {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  block-size: calc(var(--yr-size-ctl-h) + var(--yr-space-2));
+  padding-inline: var(--yr-space-2);
+  background: var(--yr-color-surface);
+  border-block-start: 1px solid var(--yr-color-line);
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg);
+}
+
+/* 按钮区横向滚、不换行：窗口再多也不能把时钟挤出屏幕 */
+.yr-taskbar__items {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--yr-space-1);
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+
+.yr-taskbar__item {
+  flex: none;
+  max-inline-size: calc(var(--yr-size-ctl-h) * 6);
+  block-size: calc(var(--yr-size-ctl-h) - var(--yr-space-1));
+  padding-inline: var(--yr-space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: var(--yr-radius-sm);
+  background: transparent;
+  color: var(--yr-color-fg-weak);
+  font: inherit;
+  cursor: pointer;
+}
+
+.yr-taskbar__item:hover {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}
+
+/* 活动窗口：底色抬起来 + 字色加重 + 描边，三处一起才够显眼 */
+.yr-taskbar__item.is-active {
+  background: var(--yr-color-accent-weak);
+  border-color: var(--yr-color-accent);
+  color: var(--yr-color-accent);
+  font-weight: 600;
+}
+
+/* 最小化的窗口压暗并加下划线，和「没开」区分开 */
+.yr-taskbar__item.is-min {
+  opacity: 0.6;
+  text-decoration: underline;
+}
+
+.yr-taskbar__clock {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--yr-space-2);
+  border-inline-start: 1px solid var(--yr-color-line);
+  color: var(--yr-color-fg-weak);
+  font-family: var(--yr-font-mono);
+  font-variant-numeric: tabular-nums;
+}

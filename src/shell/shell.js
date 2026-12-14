@@ -55,6 +55,7 @@
     this._seq = 0;
     this._z = 0;
     this._mobile = false;
+    this._shown = null;
     this._offs = [];
     this._mounted = false;
     this.mount();
@@ -238,7 +239,12 @@
     this.host.classList.toggle('is-mobile', mobile);
     var self = this;
     this._order.forEach(function (id) {
-      self._applyRect(self._wins.get(id));
+      var win = self._wins.get(id);
+      // 回桌面档必须摘掉手机档的 is-behind，否则窗口全留在「藏起来」的状态
+      if (!mobile) {
+        win.el.classList.remove('is-behind');
+      }
+      self._applyRect(win);
     });
     if (mobile && this._stack.length) {
       this._showMobile(this._stack[this._stack.length - 1]);
@@ -264,7 +270,11 @@
         this._stack.splice(i, 1);
       }
       this._stack.push(id);
-      emit(self, 'activate', { id: id, win: win });
+      // 同一个窗口连开几扇时不要在手机档重复发 activate，业务侧会被刷屏
+      if (this._shown !== id) {
+        this._shown = id;
+        emit(self, 'activate', { id: id, win: win });
+      }
     }
   };
 
@@ -374,13 +384,16 @@
   };
 
   /**
-   * 当前活动窗口 id。
+   * 当前活动窗口 id。最小化的窗口不参与——它显示为 none，不该被当成前台。
    * @returns {string|null}
    */
   Shell.prototype.active = function () {
     var top = null;
     var z = -1;
     this._wins.forEach(function (w) {
+      if (w.state === 'min') {
+        return;
+      }
       var cur = parseInt(w.el.style.zIndex || '0', 10);
       if (cur > z) {
         z = cur;
@@ -427,6 +440,7 @@
     if (!win || win.state === 'min') {
       return;
     }
+    var wasActive = this.active() === id;
     win.stateBefore = win.state;
     win.state = 'min';
     win.el.classList.add('is-min');
@@ -437,12 +451,11 @@
       if (this._stack.length) {
         this._showMobile(this._stack[this._stack.length - 1]);
       }
-    } else {
-      var rest = this._order.filter(function (wid) {
-        return wid !== id;
-      });
-      if (rest.length) {
-        this.activate(rest[rest.length - 1]);
+    } else if (wasActive) {
+      // 只在自己是前台时才交班，收掉后台窗口不该抢走别人的激活态
+      var next = this.active();
+      if (next) {
+        this.activate(next);
       }
     }
   };
@@ -963,6 +976,14 @@
       i++;
       self._wins.get(id).el.style.zIndex = String(base + i);
     });
+  };
+
+  /**
+   * 按开窗顺序列出窗口 id。任务栏、分屏器都靠它排按钮，别去碰 _order。
+   * @returns {Array<string>} id 数组（副本）
+   */
+  Shell.prototype.list = function () {
+    return this._order.slice();
   };
 
   /**

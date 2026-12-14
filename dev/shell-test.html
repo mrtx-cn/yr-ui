@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../src/core/core.css">
 <link rel="stylesheet" href="../src/skin/skin.css">
 <link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/shell/taskbar.css">
 <style>
   html,
   body {
@@ -87,7 +88,7 @@
   /* 事件日志固定在右下，方便一眼看到事件顺序 */
   #log {
     position: fixed;
-    inset-block-end: 8px;
+    inset-block-end: 64px;
     inset-inline-end: 8px;
     max-inline-size: 320px;
     max-block-size: 160px;
@@ -119,11 +120,12 @@
   <button id="btnClose" type="button">关首个</button>
   <button id="btnCloseAll" type="button">全部关闭</button>
   <button id="btnGuard" type="button">拦截关闭（脏标记）</button>
-  <button id="btnSelfTest" type="button">跑自检</span></button>
+  <button id="btnSelfTest" type="button">跑自检</button>
   <span class="sum" id="summary">—</span>
 </div>
 
 <div id="desktop"></div>
+<div id="foot"></div>
 <ul id="log"></ul>
 
 <!-- 静态 JSON：窗口清单与自检预期。零请求 -->
@@ -147,6 +149,7 @@
 <script src="../src/core/util.js"></script>
 <script src="../src/skin/skin.js"></script>
 <script src="../src/shell/shell.js"></script>
+<script src="../src/shell/taskbar.js"></script>
 <script>
   (function () {
     'use strict';
@@ -160,6 +163,9 @@
 
     var shell = new UI.shell(host, { w: 640, h: 420 });
     window.__shell = shell;
+
+    var bar = new UI.taskbar(document.getElementById('foot'), { shell: shell });
+    window.__bar = bar;
 
     function log(text, cls) {
       var li = document.createElement('li');

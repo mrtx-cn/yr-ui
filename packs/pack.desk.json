@@ -1,0 +1,8 @@
+{
+  "id": "desk",
+  "title": "桌面壳最小包（窗口 + 任务栏，用来量 M2 期体积）",
+  "out": "yrui.desk",
+  "mandatory": ["core", "util", "skin"],
+  "controls": ["core", "util", "skin", "shell", "taskbar"],
+  "budgetKB": 60
+}
