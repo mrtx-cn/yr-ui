@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="../src/container/dialog.css">
 <link rel="stylesheet" href="../src/container/tabs.css">
 <link rel="stylesheet" href="../src/container/layout.css">
+<link rel="stylesheet" href="../src/container/tree.css">
 <style>
   body {
     margin: 0;
@@ -72,6 +73,11 @@
     font-family: var(--yr-font-mono);
     font-size: var(--yr-font-size-sm);
     white-space: pre-wrap;
+  }
+  .stage--tree {
+    height: 300px;
+    padding: var(--yr-space-2);
+    overflow: auto;
   }
   .stage {
     height: 420px;
@@ -124,7 +130,7 @@
 </head>
 <body>
 
-<h1>容器（dialog · tabs · layout）</h1>
+<h1>容器（dialog · tabs · layout · tree）</h1>
 
 <h2>三种形态</h2>
 
@@ -145,6 +151,10 @@
 
 <div id="c-lay" class="stage"></div>
 
+<h2>树（tree · 复选半选 / 异步 / 拖拽）</h2>
+
+<div id="c-tree" class="stage stage--tree"></div>
+
 <h2>事件日志</h2>
 
 <div id="log">（还没有操作）</div>
@@ -157,6 +167,7 @@
 <script src="../src/container/dialog.js"></script>
 <script src="../src/container/tabs.js"></script>
 <script src="../src/container/layout.js"></script>
+<script src="../src/container/tree.js"></script>
 <script>
   (function () {
     'use strict';
@@ -334,6 +345,48 @@
       });
       window.__dlg.layout = lay;
 
+      var tree = new UI.tree('#c-tree', {
+        check: 'multi',
+        draggable: true,
+        data: [
+          {
+            id: 'w1', text: '一号库', open: true, children: [
+              {
+                id: 'a', text: 'A 区', children: [
+                  { id: 'a1', text: 'A-01 货架' },
+                  { id: 'a2', text: 'A-02 货架' }
+                ]
+              },
+              {
+                id: 'b', text: 'B 区', children: [
+                  { id: 'b1', text: 'B-01 货架' },
+                  { id: 'b2', text: 'B-02 货架' }
+                ]
+              }
+            ]
+          },
+          { id: 'w2', text: '二号库（异步取子节点）', leaf: false }
+        ],
+        loadChildren: function (n) {
+          return new Promise(function (res) {
+            setTimeout(function () {
+              res([{ id: n.id + '-1', text: '一号位' }, { id: n.id + '-2', text: '二号位' }]);
+            }, 60);
+          });
+        }
+      });
+      tree.on('select', function (e) {
+        say('树选中：' + e.detail.id);
+      });
+      tree.on('check', function (e) {
+        say('勾选：' + (e.detail.ids.join(',') || '（空）'));
+      });
+      tree.on('move', function (e) {
+        say('移动：' + e.detail.id + ' → ' + e.detail.to + '（' + e.detail.pos + '）');
+      });
+      tree.toggle('w2', true);
+      window.__dlg.tree = tree;
+
       // ?open=modal|drawer 给截图用：headless 里没法先点开再截
       var op = qs.get('open');
       if (op && window.__dlg[op]) {
@@ -343,6 +396,14 @@
       var cp = qs.get('collapse');
       if (cp) {
         lay.toggle(cp);
+      }
+
+      // 截图用：把树展开几层、勾上两项，看着像真在用
+      if (qs.get('treedemo') === '1') {
+        tree.toggle('a', true);
+        tree.toggle('b', true);
+        tree.toggleCheck('a1');
+        tree.toggleCheck('b1');
       }
 
       if (qs.get('selftest') === '1') {
@@ -515,6 +576,65 @@
         ly._fit();
         return dir;
       }, 'column');
+
+      var tr = d.tree;
+
+      one('首屏按 open 展开：一号库开着、A / B 区收着', function () {
+        return tr._visible().length;
+      }, '6');
+      one('勾一个子节点，父变半选', function () {
+        tr.toggleCheck('a1');
+        return tr.find('a').checked;
+      }, 'mix');
+      one('子节点勾满，父变实勾，祖父仍是半选', function () {
+        tr.toggleCheck('a2');
+        return tr.find('a').checked + '/' + tr.find('w1').checked;
+      }, 'true/mix');
+      one('getChecked 只报勾满的叶子', function () {
+        return tr.getChecked().join(',');
+      }, 'a1,a2');
+      one('异步子节点已挂上', function () {
+        var n = tr.find('w2');
+        return (n.children || []).length + '/' + n.open;
+      }, '2/true');
+      one('方向键在可见行之间移动', function () {
+        tr.select('w1');
+        tr.host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        return tr.getSelected();
+      }, 'a');
+      one('左键先跳到上一层，再左就收起来', function () {
+        tr.select('a');
+        tr.host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+        var up = tr.getSelected();
+        tr.select('w1');
+        tr.host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+        var shut = !tr.find('w1').open;
+        tr.toggle('w1', true);
+        return up + '/' + shut;
+      }, 'w1/true');
+      one('拖拽把节点挪到目标前面', function () {
+        d.modal.close('api');
+        d.drawer.close('api');
+        d.bare.close('api');
+        tr.toggle('a', true);
+        tr.toggle('b', true);
+        var from = tr.host.querySelector('.yr-tree__node[data-id="b2"] .yr-tree__row');
+        var to = tr.host.querySelector('.yr-tree__node[data-id="a1"] .yr-tree__row');
+        var r1 = from.getBoundingClientRect();
+        var r2 = to.getBoundingClientRect();
+        from.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, clientX: r1.left + 20, clientY: r1.top + r1.height / 2
+        }));
+        tr.host.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, clientX: r2.left + 20, clientY: r2.top + 2
+        }));
+        tr.host.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, clientX: r2.left + 20, clientY: r2.top + 2
+        }));
+        return tr.find('a').children.map(function (c) {
+          return c.id;
+        }).join(',');
+      }, 'b2,a1,a2');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

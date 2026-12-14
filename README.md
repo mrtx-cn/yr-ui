@@ -86,6 +86,12 @@ Layout `layout` — draggable splitters, panes that collapse into a labelled rai
 
 ![YRUI split layout: collapsed rail](docs/img/layout-collapse.png)
 
+Tree `tree` — lazy children, tri-state checkboxes, drag to re-parent, full keyboard (`↑↓` walk, `←` up or collapse, `→` expand or dive in, space checks):
+
+![YRUI tree](docs/img/tree-light.png)
+
+![YRUI tree, dark theme](docs/img/tree-dark.png)
+
 ---
 
 ## What it is

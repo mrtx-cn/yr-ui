@@ -29,6 +29,12 @@
   pointer-events: none;
 }
 
+/* 关掉时只靠 opacity:0 是不行的：display 还是 flex、铺满全屏，
+   整页的鼠标事件会全被这层看不见的遮罩吃掉，点哪都没反应 */
+.yr-dlg[hidden] {
+  display: none;
+}
+
 .yr-dlg.is-bare .yr-dlg__panel {
   pointer-events: auto;
 }

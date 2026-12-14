@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `src\container\tree.js` / `tree.css`：树。异步子节点（`loadChildren` 首次展开才取，取回缓存）、复选半选（子推父 `_rollup`，父勾整枝落值）、拖拽改层级（上 / 中 / 下三档落点，`beforemove` 可拦）、`role=tree/treeitem/group` 与全键盘（`↑↓` 走可见行、`←` 先跳上层再收起、`→` 展开或进子层、`Home` / `End`、空格勾选、`Enter` 激活）。实测 9.38 / 1.84，预算按实测记 9.5 / 2.2。
+- **修复 `dialog` 遮罩不吃事件的 bug**：关掉的对话框只写了 `opacity: 0`，`display` 仍是 `flex`、铺满全屏，整页鼠标事件全被这层看不见的遮罩吃掉。补 `.yr-dlg[hidden] { display: none; }`。这个 bug 让拖拽类交互永远失效，光看截图发现不了。
+- `dev\container-test.html`：新增树区块与 8 项断言，自检 42 项全过；`?treedemo=1` 供截图；`docs\img\tree-light.png` / `tree-dark.png` 两图。
 - `src\container\layout.js` / `layout.css`：分栏布局。可拖分隔条（热区比视觉宽一倍，两块最小宽度都拖不破）、面板可折叠成竖标题窄轨、容器窄于断点自动改上下堆叠（`ResizeObserver` 看宿主自身宽度，不用全局媒体查询，同页面里宽窄两档可并存）；分隔条可聚焦，`←→` / `↑↓` 调 16px、按住 `Shift` 调 40px；折叠改内联 `flex` 前先存 `dataset.flex`，否则拖过的面板折不动。实测 6.59 / 2.70，预算按实测记 6.8 / 3.0。
 - `src\container\tabs.js` / `tabs.css`：标签页。可关闭（`beforeclose` 可拦）、可拖拽排序（`pointerdown` 记位置，动过 8px 才算拖，`elementFromPoint` 找目标并按左右半区决定插前插后，抬手回写 `items` 并发 `reorder`）；`role="tablist"` / `role="tab"` / `role="tabpanel"` 与 `aria-selected`、`aria-controls` 齐全；`←→` 自动激活切换、`Home` / `End` 到头尾、`Delete` 关当前；标签溢出横向滚动不换行（换行会让内容区上下跳，点第二行容易错位）。实测 6.16 / 1.61，预算按实测记 6.5 / 2.0。
 - `dev\container-test.html`：新增标签页与布局两个区块；自检 33 项全过（含布局 7 项：分隔条、拖拽改宽、超界被最小宽挡住、折叠与展开复原、`aria-expanded`、窄容器堆叠、`flex-direction`）；`?collapse=nav` 供截图。新增 `docs\img\tabs-light.png` / `tabs-dark.png` / `layout-light.png` / `layout-dark.png` / `layout-collapse.png` 五图。

@@ -85,6 +85,12 @@
 
 ![YRUI 分栏布局：折叠成窄轨](docs/img/layout-collapse.png)
 
+树 `tree`——异步子节点、复选半选、拖拽改层级、全键盘（`↑↓` 走行、`←` 上跳或收起、`→` 展开或进子层、空格勾选）：
+
+![YRUI 树](docs/img/tree-light.png)
+
+![YRUI 树：深色主题](docs/img/tree-dark.png)
+
 ---
 
 ## 这是什么
