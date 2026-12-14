@@ -1,0 +1,154 @@
+/*!
+ * yrui · check
+ * @control     check
+ * @name        复选与单选样式
+ * @group       表单
+ * @dep         core,skin
+ * @size-budget 0 3.5
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yr-space-2) var(--yr-space-4);
+  align-items: center;
+}
+
+.yr-check--checkbox,
+.yr-check--radio {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--yr-space-2);
+}
+
+/* 整行可点：原生 input 藏起来但仍然在，(label for) 与键盘都还认它 */
+.yr-check__opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  min-block-size: var(--yr-space-6);
+  cursor: pointer;
+  color: var(--yr-color-fg);
+}
+
+.yr-check__el {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 自绘标记：勾选框 / 圆点两种，靠父级类切换 */
+.yr-check__mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--yr-space-4);
+  block-size: var(--yr-space-4);
+  border: 1px solid var(--yr-color-line-strong);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-accent-fg);
+  transition: background var(--yr-motion-fast) var(--yr-motion-ease),
+    border-color var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-check--radio .yr-check__mark {
+  border-radius: var(--yr-radius-pill);
+}
+
+/* 勾与点都用伪元素画，不塞 SVG，省体积 */
+.yr-check__mark::after {
+  content: '';
+  inline-size: var(--yr-space-2);
+  block-size: var(--yr-space-2);
+  border-radius: inherit;
+  background: currentColor;
+  transform: scale(0);
+  transition: transform var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-check--checkbox .yr-check__mark::after {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 0 currentColor;
+}
+
+.yr-check__el:checked + .yr-check__mark {
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-accent);
+}
+
+.yr-check__el:checked + .yr-check__mark::after {
+  transform: scale(1);
+}
+
+/* 勾选框画个 L 形的勾：两条边线，不用图标 */
+.yr-check--checkbox .yr-check__el:checked + .yr-check__mark::after {
+  inline-size: var(--yr-space-3);
+  block-size: var(--yr-space-2);
+  border-inline-start: 1px solid var(--yr-color-accent-fg);
+  border-block-end: 1px solid var(--yr-color-accent-fg);
+  background: transparent;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.yr-check__el:focus-visible + .yr-check__mark {
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-check__text {
+  font-size: var(--yr-font-size-base);
+  line-height: var(--yr-line-height);
+}
+
+/* 开关：轨道 + 滑块，命中区仍靠整行 */
+.yr-check--switch .yr-check__mark {
+  position: relative;
+  inline-size: calc(var(--yr-space-6) + var(--yr-space-2));
+  block-size: var(--yr-space-4);
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-surface-2);
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-check--switch .yr-check__mark::after {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(var(--yr-space-1) / 2);
+  inset-inline-start: calc(var(--yr-space-1) / 2);
+  inline-size: var(--yr-space-3);
+  block-size: var(--yr-space-3);
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-surface);
+  box-shadow: var(--yr-shadow-1);
+  transform: none;
+  transition: transform var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+.yr-check--switch .yr-check__el:checked + .yr-check__mark {
+  background: var(--yr-color-accent);
+  border-color: var(--yr-color-accent);
+}
+
+.yr-check--switch .yr-check__el:checked + .yr-check__mark::after {
+  transform: translateX(calc(var(--yr-space-4) - var(--yr-space-1) / 2));
+}
+
+.yr-check__el:disabled + .yr-check__mark {
+  background: var(--yr-color-surface-2);
+  border-color: var(--yr-color-line);
+}
+
+.yr-check__el:disabled ~ .yr-check__text,
+.yr-check.is-disabled .yr-check__text {
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-check.is-disabled .yr-check__opt {
+  cursor: not-allowed;
+}

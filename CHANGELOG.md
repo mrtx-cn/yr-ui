@@ -35,7 +35,8 @@
 - `src\form\input.js`：表单组第一个控件。文本 / 密码 / 搜索 / 数字四类一套实现；`getValue` / `setValue` / `validate` / `reset` / `setDisabled` / `focus` 六件套接口（后面五件表单控件按同一套写）；事件 `input` / `beforechange`（可拦）/ `change`。外层 `.yr-input` 负责边框与焦点环、原生 input 只负责打字；搜索类带清除按钮，空值自动收起；`maxlength` 既显示字数，粘贴超长就地截断并给 2 秒提示——不让浏览器默默吞掉后半截。压缩后 5.69 KB JS（预算 6.0）。
 - `src\form\input.css`：外层框体、焦点环、禁用态、清除按钮、字数、悬浮提示条（绝对定位，不撑高度）。压缩后 2.11 KB CSS（预算 2.5）。
 - `dev\form-test.html`：六种形态实机页，`?selftest=1` 跑 7 项交互断言 + 框架自检（15 项全过）。
-- `packs\pack.form.json`：表单最小包（内核 + input），预算 25 KB。
+- `packs\pack.form.json`：表单最小包（内核 + input + check），预算 25 KB，实测 10.89 KB gzip。
+- `src\form\check.js` / `check.css`：复选、单选、开关三形态一套实现。原生 `<input>` 保留（键盘、无障碍、表单提交都靠它），视觉交给自绘的 `.yr-check__mark`，靠父级类切勾选框 / 圆点 / 开关轨道；单选没给 `name` 时按实例自动生成，避免两个 radio 各选各的；`beforechange` 被拦时把界面回滚到上一个值，不让界面和值各说各话。`getValue` / `setValue` / `validate`（支持「至少选 N 项」）/ `reset` / `setDisabled` / `focus` 与 `input` 同款接口。实测 5.02 / 3.27，预算按实测记 **5.5 / 3.5**——CSS 比原估的 1.2 大，是因为三形态共用一套标记元素、开关还要单独画滑块，按政策不为省体积砍掉开关形态。
 - `docs\img\form-input.png`：输入框预览图，README 双语版都已引用。
 
 ### Fixed

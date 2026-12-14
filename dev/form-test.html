@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../src/core/core.css">
 <link rel="stylesheet" href="../src/skin/skin.css">
 <link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/check.css">
 <style>
   body {
     margin: 0;
@@ -31,6 +32,10 @@
   h1 {
     font-size: var(--yr-font-size-lg);
     margin-block: 0 var(--yr-space-4);
+  }
+  h2 {
+    font-size: var(--yr-font-size-base);
+    margin-block: var(--yr-space-6) var(--yr-space-3);
   }
   .grid {
     display: grid;
@@ -102,12 +107,30 @@
   </label>
 </div>
 
+<h2>复选与单选（check）</h2>
+
+<div class="grid">
+  <div class="cell">
+    <span>复选（可多选）</span>
+    <div id="c-check"></div>
+  </div>
+  <div class="cell">
+    <span>单选（互斥）</span>
+    <div id="c-radio"></div>
+  </div>
+  <div class="cell">
+    <span>开关</span>
+    <div id="c-switch"></div>
+  </div>
+</div>
+
 <div id="chk"></div>
 
 <script src="../src/core/core.js"></script>
 <script src="../src/core/util.js"></script>
 <script src="../src/skin/skin.js"></script>
 <script src="../src/form/input.js"></script>
+<script src="../src/form/check.js"></script>
 <script>
   (function () {
     'use strict';
@@ -127,7 +150,34 @@
       var num = new UI.input('#c-number', { type: 'number', placeholder: '0.00' });
       var limit = new UI.input('#c-limit', { maxlength: 12, placeholder: '最多 12 字' });
       var off = new UI.input('#c-off', { value: '只读态', disabled: true });
-      window.__form = { text: text, pass: pass, search: search, num: num, limit: limit, off: off };
+      var box = new UI.check('#c-check', {
+        mode: 'checkbox',
+        name: 'dept',
+        value: ['a'],
+        options: [
+          { value: 'a', label: '销售部' },
+          { value: 'b', label: '仓储部' },
+          { value: 'c', label: '财务部', disabled: true }
+        ]
+      });
+      var radio = new UI.check('#c-radio', {
+        mode: 'radio',
+        name: 'pay',
+        value: 'cash',
+        options: [
+          { value: 'cash', label: '现金' },
+          { value: 'bank', label: '转账' }
+        ]
+      });
+      var sw = new UI.check('#c-switch', {
+        mode: 'switch',
+        value: true,
+        options: [{ value: 1, label: '自动打印小票' }]
+      });
+      window.__form = {
+        text: text, pass: pass, search: search, num: num, limit: limit, off: off,
+        box: box, radio: radio, sw: sw
+      };
 
       if (qs.get('selftest') === '1') {
         setTimeout(function () {
@@ -179,6 +229,26 @@
       one('禁用态真的禁用', function () {
         return document.querySelector('#c-off input').disabled;
       }, 'true');
+      one('复选初值带进来', function () {
+        return f.box.getValue().join(',');
+      }, 'a');
+      one('复选可多选', function () {
+        f.box.setValue(['a', 'b']);
+        return f.box.getValue().join(',');
+      }, 'a,b');
+      one('单选互斥只留一个', function () {
+        var els = document.querySelectorAll('#c-radio .yr-check__el');
+        els[1].checked = true;
+        els[1].dispatchEvent(new Event('change'));
+        return f.radio.getValue() + '/' + document.querySelectorAll('#c-radio .yr-check__el:checked').length;
+      }, 'bank/1');
+      one('开关是可用的 switch 角色', function () {
+        return document.querySelector('#c-switch .yr-check__el').getAttribute('role');
+      }, 'switch');
+      one('开关取值是布尔', function () {
+        f.sw.setValue(false);
+        return String(f.sw.getValue());
+      }, 'false');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {
