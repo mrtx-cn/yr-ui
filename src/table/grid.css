@@ -4,7 +4,7 @@
  * @name        数据表格样式
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 0 5.3
+ * @size-budget 0 7
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -293,6 +293,70 @@
   margin: 0;
   accent-color: var(--yr-color-accent);
   cursor: pointer;
+}
+
+/* 序号列：数字右贴齐，等宽字形，滚起来不左右跳；抓手常驻不显眼，按下去就拖 */
+.yr-grid__td.is-no {
+  justify-content: flex-end;
+  gap: var(--yr-space-1);
+  padding: 0 var(--yr-space-1);
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-grid__rn {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-grid__grip {
+  flex: none;
+  width: var(--yr-size-icon);
+  text-align: center;
+  color: var(--yr-color-fg-weak);
+  opacity: 0.35;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-grid__grip::before {
+  content: '⋮⋮';
+  letter-spacing: calc(var(--yr-space-1) * -1);
+}
+
+.yr-grid__row:hover .yr-grid__grip {
+  opacity: 0.9;
+}
+
+.yr-grid__grip:active {
+  cursor: grabbing;
+}
+
+/* 表头列字母：压在标题前，另起一行等于白吃十来像素 */
+.yr-grid__hl {
+  flex: none;
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-sm);
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+/* 重复键：同一列出现多次的值标出来，不用自己再对一遍 */
+.yr-grid__tv.is-dup {
+  color: var(--yr-color-danger);
+}
+
+/* 弹窗编辑：格子里塞不下的长文本挪到弹层，宽度铺满 */
+.yr-grid__pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--yr-space-2);
+  padding: var(--yr-space-3);
+}
+
+.yr-grid__pop > * {
+  width: 100%;
 }
 
 /* 树形展开箭头：与 tree 控件同一套手感，旋转 90° 表示展开 */

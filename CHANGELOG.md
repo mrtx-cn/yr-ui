@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- `src\table\grid.js` / `grid.css`：**对齐 Tabulator 那套表格语义**（参照件是 `E:\2026\V30` 的 `yr-grid.js`，内核本来就是 Tabulator 6.3.1）。新增序号列（`rowNo`，默认开，跨页连续、配 `⋮⋮` 抓手按住即拖）、表头列字母（`colLetter`，压在标题前不另起一行）、重复键标红（`dupKey`，`_process` 里一次计数 `Map`，不每格全表扫）、弹窗编辑（列上 `editorPopup`，编辑器构造抽成 `_makeEditor` 供格内与弹窗共用，`beforechange` 拦得住就不关弹层，没装 `dialog` 时自动退回格内）、`moveUp` / `moveDown`（只改本层兄弟数组）、`setSelectable('cbx')`（点单元格不动选择，只认勾选框）；兼容 API `getRows` / `getSelected` / `selectRow` / `deselectRow` / `getColumn` / `redraw` 可直接顶替旧调用名。
+- `dev\table-test.html`：新增「序号 · 抓手 · 重复键 · 弹窗编辑」一块小表与 11 项断言（序号列位置、跨页连续、列字母、重复键计数、抓手拖行、`cbx` 语义、弹窗写回、上下移、兼容 API），自检 43 → **53 项全过**（亮 / 暗 + ios / dm 两套都过）；`?only=extra` 供截图；新增 `docs\img\grid-more.png`。
 - `src\table\grid.js` / `grid.css`：**拖列换位**——表头按住过 5px 阈值才进拖拽（否则点排序会被吃掉），落点半边决定插前插后并画竖条提示；只允许同组内、同类列（都固定或都不固定）之间换，跨组会打烂分组表头跨度、固定与非固定混排会让 sticky 偏移算不出来，两种情况都忽略并 `console.warn`；换完发 `yr:colmove`。
 - `src\table\grid.js` / `grid.css`：**拖行重排**（`rowDrag: true`，默认关）——竖向过 6px 才算拖，行淡出 + 行缝一条落点线，贴边自动滚；只动本层兄弟数组，跨层不接；排序态直接不接（拖完会被排序覆盖）；落定前 `yr:beforemove` 可拦，落定后发 `yr:rowmove`。
 - `dev\table-test.html`：新增 5 项断言（编辑中滚动不丢值、表头拖拽换列序、跨组拖列被拒、拖行换位、排序态不接拖行），自检 26 → 43 项全过；新增 `?pose=edit|row` 摆姿势参数供文档截图；新增 `docs\img\grid-edit.png` / `grid-drag.png` 两图。
@@ -94,6 +96,7 @@
 - `src\table\grid.css`：`.yr-grid__state{display:flex}` 会盖过 `hidden` 的默认 `display:none`，有数据时"没有数据"浮层仍挂在那儿；补 `[hidden]` 规则——与 `dialog` 遮罩同一个坑。
 
 ### Changed
+- `grid` 预算按实测重订：**31 / 6.0 → 36 / 7.0**（实测 34.82 / 6.66）。补齐序号列、列字母、重复键、弹窗编辑、上下移与兼容 API 后超了 4.5 KB，按既定政策改预算、不砍功能；全量包 gzip 46.70 → **48.45 KB**（门禁 300 KB，余量 84%），`控件清单与规格.md` 第二节与 README 双语体积表同步。
 - **正文字号回到 14**：表格单元格与表头、分页条、菜单项、树节点、分栏标题、任务栏、窗口标题、日历日格全部从 `sm`（12）改回 `--yr-font-size-base`（14）。12 只留给附属信息（字数计数、输入提示、角标、日历星期缩写）。表格行高仍是 32，字号大了反而更清楚。
 - `grid`：过滤行去掉上下内边距（输入框自己有高度，再包一层就是白吃一行像素），筛选带 35 → 27。
 - `dev\table-test.html`：树形块改用 `height: 'auto'` 按内容撑开——几行就多高，不留白也不出滚动条，展开子节点时自己长。- **密度收紧（定版规矩）**：屏幕空间按稀缺资源处理，`皮肤与令牌.md` 第二节新增「密度规矩」——密集面垂直留白只到 `space-1`、横向 `space-2`；行高取 `--yr-size-ctl-h`；分级表头不等高；视觉尺寸可以小，但触控热区必须用伪元素补回 `ctl-h`。

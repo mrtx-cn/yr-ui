@@ -108,7 +108,7 @@ Pager `pagebar` — a small standalone control; the grid can ship with or withou
 
 ![YRUI pager](docs/img/pagebar-light.png)
 
-Data grid `grid` — virtual scrolling (10,000 rows keep a dozen DOM rows), frozen columns on both sides, two-level grouped headers, per-column filters and global search, `shift` multi-column sort, four editors, row selection with an indeterminate header, tree rows with lazy children, and empty / error / loading states:
+Data grid `grid` — virtual scrolling (10,000 rows keep a dozen DOM rows), frozen columns on both sides, two-level grouped headers, per-column filters and global search, `shift` multi-column sort, four editors, row selection with an indeterminate header, tree rows with lazy children, and empty / error / loading states. The common Tabulator call names (`getRows` / `getSelected` / `selectRow` / `deselectRow` / `getColumn` / `redraw`) work as-is, so code written against Tabulator moves over with little rewriting:
 
 ![YRUI data grid](docs/img/grid-light.png)
 
@@ -123,6 +123,10 @@ Double-click to edit — the editor lives on a canvas-level layer, so scrolling 
 ![YRUI grid cell editing](docs/img/grid-edit.png)
 
 ![YRUI grid row drag](docs/img/grid-drag.png)
+
+Row numbers (continuous across pages) with a `⋮⋮` grab handle, column letters, duplicate keys marked red, and popup editing for long text — set `editorPopup: true` on the column:
+
+![YRUI grid row numbers and duplicate keys](docs/img/grid-more.png)
 
 ---
 
@@ -139,9 +143,9 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 19 controls (measured) | 46.70 KB |
+| Full bundle, all 19 controls (measured) | 48.45 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
-| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 85% headroom |
+| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 84% headroom |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 

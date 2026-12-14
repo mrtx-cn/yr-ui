@@ -103,7 +103,7 @@
 
 ![YRUI 提示：深色主题](docs/img/tip-dark.png)
 
-数据表格 `grid`——虚拟滚动（一万行 DOM 里只留十几行）、左右固定列、两层分组表头、列内过滤与全局搜索、`shift` 多列排序、四种编辑器、行选择含半选、树形行异步子节点、空 / 错 / 载三态：
+数据表格 `grid`——虚拟滚动（一万行 DOM 里只留十几行）、左右固定列、两层分组表头、列内过滤与全局搜索、`shift` 多列排序、四种编辑器、行选择含半选、树形行异步子节点、空 / 错 / 载三态。Tabulator 那套常用调用名（`getRows` / `getSelected` / `selectRow` / `deselectRow` / `getColumn` / `redraw`）原样可用，照着 Tabulator 写的代码基本不用改：
 
 ![YRUI 数据表格](docs/img/grid-light.png)
 
@@ -118,6 +118,10 @@
 ![YRUI 表格编辑](docs/img/grid-edit.png)
 
 ![YRUI 表格拖行重排](docs/img/grid-drag.png)
+
+序号列（跨页连续）配 `⋮⋮` 抓手按住即拖、表头列字母、重复键标红、长文本弹窗编辑；列上给 `editorPopup: true` 就行：
+
+![YRUI 表格序号列与重复键](docs/img/grid-more.png)
 
 分页器 `pagebar`——独立小控件，表格装不装它都行：
 
@@ -138,7 +142,7 @@ YRUI 不是重写，是从一个已经在跑的多窗口桌面壳里抽离出来
 
 | | 体积（gzip） |
 |---|---|
-| 全量 19 个控件（实测） | 46.70 KB |
+| 全量 19 个控件（实测） | 48.45 KB |
 | 轻量入口（引导/登录页） | 7.6 KB（门禁 30 KB）|
 | 全量入口（桌面） | 门禁 300 KB，余量 84% |
 

@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 31 6
+ * @size-budget 36 7
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -61,6 +61,9 @@
       resizable: true,
       reorder: true,
       rowDrag: false,
+      rowNo: true,
+      colLetter: false,
+      dupKey: '',
       flex: true,
       storageKey: '',
       maxRender: 300,
@@ -167,6 +170,20 @@
       var sel = { field: '\u0001sel', title: '', width: SELW, frozen: 'left', _sel: true, sortable: false };
       leaves.unshift(sel);
       this.head.unshift({ title: '', depth: 0, span: 1, leaf: true, col: sel });
+    }
+    // 序号列在最前：跨页连续编号，开了行拖拽时右边挂一个抓手
+    if (this.o.rowNo) {
+      var no = {
+        field: '\u0001no',
+        title: '#',
+        width: this.o.rowDrag ? 58 : 42,
+        frozen: 'left',
+        _no: true,
+        sortable: false,
+        resizable: false
+      };
+      leaves.unshift(no);
+      this.head.unshift({ title: '#', depth: 0, span: 1, leaf: true, col: no });
     }
     this.cols = leaves;
     this.cols.forEach(function (c, i) {
@@ -282,6 +299,16 @@
       cell.appendChild(this._selCk);
       return;
     }
+    if (col._no) {
+      cell.classList.add('is-no');
+      cell.appendChild(UI.el('span', { class: 'yr-grid__ht', text: col.title || '#' }));
+      return;
+    }
+    // 列字母按 Excel 习惯排（序号列与勾选列不算一个字），字小一点压在标题前头，
+    // 不另起一行——两行表头等于白吃十来像素
+    if (o.colLetter) {
+      cell.appendChild(UI.el('span', { class: 'yr-grid__hl', text: this._letter(col) }));
+    }
     cell.appendChild(UI.el('span', { class: 'yr-grid__ht', text: col.title || '' }));
     if (col.sortable !== false && o.sortable) {
       cell.classList.add('is-sortable');
@@ -316,6 +343,26 @@
   };
 
   /**
+   * 列字母：数据列从 A 排起，序号列与勾选列不占字。
+   * @param {Object} col 列
+   * @returns {string} 字母
+   */
+  Grid.prototype._letter = function (col) {
+    var n = 0;
+    for (var i = 0; i < this.cols.length; i++) {
+      var c = this.cols[i];
+      if (c._sel || c._no) {
+        continue;
+      }
+      if (c === col) {
+        return String.fromCharCode(65 + (n % 26));
+      }
+      n += 1;
+    }
+    return '';
+  };
+
+  /**
    * 画列内过滤行（`filterRow: true` 才有）。
    * @returns {void}
    */
@@ -328,7 +375,7 @@
       if (col.frozen) {
         cell.classList.add('is-frozen');
       }
-      if (col._sel) {
+      if (col._sel || col._no) {
         cell.classList.add('is-empty');
       } else {
         var inp = UI.el('input', {
@@ -408,7 +455,12 @@
         return;
       }
       self._cursor = node;
-      self.render(true);
+      // single / multi：点单元格就是选行（Tabulator 的语义）；cbx 只认勾选框
+      if (self.o.selectable === 'single' || self.o.selectable === 'multi') {
+        self._pick(node, e.shiftKey);
+      } else {
+        self.render(true);
+      }
       emit(self, 'rowclick', { row: node.row, field: td.dataset.f });
     });
     this.host.addEventListener('dblclick', function (e) {
@@ -677,6 +729,16 @@
     };
 
     var list = this.rows;
+    // 重复键统计：只算一次，渲染时直接查表，别每格都全表扫
+    if (this.o.dupKey) {
+      var key = this.o.dupKey;
+      var cnt = new Map();
+      list.forEach(function (r) {
+        var v = String(r[key]);
+        cnt.set(v, (cnt.get(v) || 0) + 1);
+      });
+      this._dup = cnt;
+    }
     if (this._sort.length) {
       this._sortRows(list);
     }
@@ -1141,6 +1203,21 @@
       if (col.align) {
         td.classList.add('is-' + col.align);
       }
+      if (col._no) {
+        td.classList.add('is-no');
+        td.appendChild(UI.el('span', { class: 'yr-grid__rn', text: String(self._rowNo(node)) }));
+        if (self.o.rowDrag) {
+          var grip = UI.el('span', { class: 'yr-grid__grip', 'aria-hidden': 'true' });
+          grip.addEventListener('pointerdown', function (e) {
+            // 抓手自己的按下别再冒到行上，否则两次拖拽绑一套监听
+            e.stopPropagation();
+            self._startRowDrag(e, el, node, true);
+          });
+          td.appendChild(grip);
+        }
+        el.appendChild(td);
+        return;
+      }
       if (col._sel) {
         var ck = UI.el('input', { type: 'checkbox', class: 'yr-grid__ck', 'aria-label': '选择本行' });
         ck.checked = self._sel.has(node.k);
@@ -1157,9 +1234,36 @@
         tw.setAttribute('aria-hidden', 'true');
         td.appendChild(tw);
       }
-      td.appendChild(UI.el('span', { class: 'yr-grid__tv', text: self._text(col, row, node) }));
+      td.appendChild(UI.el('span', {
+        class: 'yr-grid__tv' + (self._isDup(col, row) ? ' is-dup' : ''),
+        text: self._text(col, row, node)
+      }));
       el.appendChild(td);
     });
+  };
+
+  /**
+   * 这一格要不要标"重复"（`dupKey` 指的列，值在全表里出现多次）。
+   * @param {Object} col 列
+   * @param {Object} row 行
+   * @returns {boolean} 重复返回 true
+   */
+  Grid.prototype._isDup = function (col, row) {
+    var k = this.o.dupKey;
+    if (!k || col.field !== k || !this._dup) {
+      return false;
+    }
+    return (this._dup.get(String(row[k])) || 0) > 1;
+  };
+
+  /**
+   * 序号：跨页连续，不每页从 1 重数。
+   * @param {Object} node 可视行
+   * @returns {number} 序号
+   */
+  Grid.prototype._rowNo = function (node) {
+    var off = this._size ? (this._page - 1) * this._size : 0;
+    return off + node.index + 1;
   };
 
   /**
@@ -1193,20 +1297,27 @@
   };
 
   /**
-   * 树形缩进挂哪一列（`column.tree: true`，没标就第一列）。
+   * 树形缩进挂哪一列（`column.tree: true`，没标就第一列数据列——序号/勾选这两列不算）。
    * @returns {Object} 列
    */
   Grid.prototype._treeCol = function () {
-    for (var i = 0; i < this.cols.length; i++) {
+    var i;
+    for (i = 0; i < this.cols.length; i++) {
       if (this.cols[i].tree) {
         return this.cols[i];
       }
     }
-    return this.cols[this.o.selectable !== 'none' ? 1 : 0] || this.cols[0];
+    for (i = 0; i < this.cols.length; i++) {
+      if (!this.cols[i]._sel && !this.cols[i]._no) {
+        return this.cols[i];
+      }
+    }
+    return this.cols[0];
   };
 
   /**
-   * 行选择。`single` 直接换，`multi` 点一下切、按住 `shift` 连选一屏。
+   * 行选择。`single` 直接换；`multi` 点一下切、按住 `shift` 连选一屏；
+   * `cbx` 只认勾选框，点单元格不动选择（与 Tabulator 的 multibycheckbox 一致）。
    * @param {Object} node 可视行
    * @param {boolean} [range] 是否连选
    * @returns {void}
@@ -1219,7 +1330,7 @@
     if (mode === 'single') {
       this._sel.clear();
       this._sel.add(node.k);
-    } else if (range && this._cursor) {
+    } else if (mode === 'multi' && range && this._cursor) {
       var a = this.flat.indexOf(this._cursor);
       var b = this.flat.indexOf(node);
       this.flat.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (n) {
@@ -1405,28 +1516,13 @@
   };
 
   /**
-   * 开始编辑一格。编辑器复用表单控件（input / combo / date），不另写。
-   * @param {Object} node 可视行
+   * 按列定义造一个编辑器。格内编辑与弹窗编辑共用，免得两套逻辑慢慢长歪。
+   * @param {Element} box 容器
+   * @param {*} v 原值
    * @param {Object} col 列
-   * @returns {void}
+   * @returns {Object|null} 控件
    */
-  Grid.prototype.edit = function (node, col) {
-    var self = this;
-    this.cancel();
-    var idx = this.flat.indexOf(node);
-    var el = this._pool[idx - this._start];
-    if (!el || idx < 0) {
-      return;
-    }
-    var td = el.querySelector('.yr-grid__td[data-f="' + col.field + '"]');
-    if (!td) {
-      return;
-    }
-    // 编辑框不挂在格子里：虚拟滚动的行池会把这个格子连同编辑框一起回收，
-    // 用户刚敲的字就白打了。挂到画布坐标系的浮层上，跟着内容走，滚多远都还在。
-    var box = UI.el('div', { class: 'yr-grid__ed' });
-    this._edLayer().appendChild(box);
-    var v = node.row[col.field];
+  Grid.prototype._makeEditor = function (box, v, col) {
     var kind = col.editor === true ? 'text' : col.editor;
     var ctl = null;
     try {
@@ -1449,6 +1545,119 @@
     } catch (err) {
       ctl = null;
     }
+    return ctl ? ctl : null;
+  };
+
+  /**
+   * 提交前的值归整：数字转 `Number`，原来是时间戳的照样存时间戳，最后过一遍列的 `parse`。
+   * @param {*} val 编辑器的值
+   * @param {Object} col 列
+   * @param {*} was 原值
+   * @returns {*} 归整后的值
+   */
+  Grid.prototype._norm = function (val, col, was) {
+    if (col.editor === 'number' || col.type === 'num') {
+      val = val === '' || val === null ? null : Number(val);
+    } else if (typeof was === 'number' && util.parseUTC) {
+      val = util.parseUTC(val);
+    }
+    if (col.parse) {
+      val = col.parse(val);
+    }
+    return val;
+  };
+
+  /**
+   * 弹窗编辑（`column.editorPopup`）：长文本在格子里挤成一条缝，挪到弹层里改。
+   * @param {Object} node 可视行
+   * @param {Object} col 列
+   * @returns {void}
+   */
+  Grid.prototype._editPopup = function (node, col) {
+    var self = this;
+    var box = UI.el('div', { class: 'yr-grid__pop' });
+    var ctl = this._makeEditor(box, node.row[col.field], col);
+    if (!ctl) {
+      return;
+    }
+    var dlg = new UI.dialog({
+      title: (col.title || col.field) + ' · 编辑',
+      content: box,
+      width: 420,
+      buttons: [
+        { text: '取消', value: null },
+        {
+          text: '确定',
+          type: 'primary',
+          onClick: function () {
+            return self._popOk();
+          }
+        }
+      ]
+    });
+    this._pop = { node: node, col: col, ctl: ctl, dlg: dlg, was: node.row[col.field] };
+    dlg.el.addEventListener('yr:close', function () {
+      var p = self._pop;
+      self._pop = null;
+      if (p) {
+        if (p.ctl.destroy) {
+          p.ctl.destroy();
+        }
+        p.dlg.el.remove();
+      }
+    });
+    dlg.open();
+  };
+
+  /**
+   * 弹窗编辑点"确定"：`beforechange` 拦得住就留在弹层里，别把用户填的东西一起关掉。
+   * @returns {boolean} 可以关返回 true
+   */
+  Grid.prototype._popOk = function () {
+    var p = this._pop;
+    if (!p) {
+      return true;
+    }
+    var col = p.col;
+    var val = this._norm(p.ctl.getValue(), col, p.was);
+    if (!emit(this, 'beforechange', { row: p.node.row, field: col.field, value: val }, true)) {
+      return false;
+    }
+    p.node.row[col.field] = val;
+    this.render(true);
+    emit(this, 'change', { row: p.node.row, field: col.field, value: val, index: p.node.index });
+    return true;
+  };
+
+  /**
+   * 开始编辑一格。编辑器复用表单控件（input / combo / date），不另写。
+   * @param {Object} node 可视行
+   * @param {Object} col 列
+   * @returns {void}
+   */
+  Grid.prototype.edit = function (node, col) {
+    var self = this;
+    this.cancel();
+    if (col.editorPopup && UI.dialog) {
+      this._editPopup(node, col);
+      return;
+    }
+    var idx = this.flat.indexOf(node);
+    var el = this._pool[idx - this._start];
+    if (!el || idx < 0) {
+      return;
+    }
+    var td = el.querySelector('.yr-grid__td[data-f="' + col.field + '"]');
+    if (!td) {
+      return;
+    }
+    // 编辑框不挂在格子里：虚拟滚动的行池会把这个格子连同编辑框一起回收，
+    // 用户刚敲的字就白打了。挂到画布坐标系的浮层上，跟着内容走，滚多远都还在。
+    var box = UI.el('div', { class: 'yr-grid__ed' });
+    this._edLayer().appendChild(box);
+    var v = node.row[col.field];
+    var kind = col.editor === true ? 'text' : col.editor;
+    var ctl = this._makeEditor(box, v, col);
     if (!ctl) {
       box.remove();
       return;
@@ -1487,16 +1696,7 @@
       return;
     }
     var col = ctx.col;
-    var val = ctx.ctl.getValue();
-    if (col.editor === 'number' || col.type === 'num') {
-      val = val === '' || val === null ? null : Number(val);
-    } else if (typeof ctx.was === 'number' && util.parseUTC) {
-      // 原来存时间戳的，改完照样存时间戳，别把一列数据类型搞成两半
-      val = util.parseUTC(val);
-    }
-    if (col.parse) {
-      val = col.parse(val);
-    }
+    var val = this._norm(ctx.ctl.getValue(), col, ctx.was);
     this._ed = null;
     ctx.box.remove();
     this._dropLayer();
@@ -1718,7 +1918,7 @@
    * @param {Object} node 可视行
    * @returns {void}
    */
-  Grid.prototype._startRowDrag = function (e, el, node) {
+  Grid.prototype._startRowDrag = function (e, el, node, ready) {
     var self = this;
     var idx0 = this.flat.indexOf(node);
     if (idx0 < 0) {
@@ -1732,22 +1932,31 @@
       return;
     }
     var y0 = e.clientY;
-    var on = false;
+    var on = !!ready;
     var to = -1;
+    var begin = function () {
+      on = true;
+      el.classList.add('is-drag');
+      self._dropLine = UI.el('div', { class: 'yr-grid__dropline' });
+      self.canvasEl.appendChild(self._dropLine);
+    };
+    if (on) {
+      // 按的是抓手：不用过阈值，按住就算在拖
+      begin();
+    }
     var move = function (ev) {
       if (!on) {
         if (Math.abs(ev.clientY - y0) < 6) {
           return;
         }
-        on = true;
-        el.classList.add('is-drag');
-        self._dropLine = UI.el('div', { class: 'yr-grid__dropline' });
-        self.canvasEl.appendChild(self._dropLine);
+        begin();
       }
       to = self._rowAt(ev.clientY);
       self._dropLine.style.transform = 'translateY(' + (to * self.o.rowHeight) + 'px)';
       self._dragScroll(ev.clientY);
-      ev.preventDefault();
+      if (on) {
+        ev.preventDefault();
+      }
     };
     var up = function () {
       document.removeEventListener('pointermove', move);
@@ -1958,6 +2167,225 @@
   };
 
   /**
+   * 上移一行（同一层内换到前一个位置），跟拖动共用落库逻辑。
+   * @param {Object} row 行数据
+   * @returns {Grid} this
+   */
+  Grid.prototype.moveUp = function (row) {
+    return this._moveBy(row, -1);
+  };
+
+  /**
+   * 下移一行。
+   * @param {Object} row 行数据
+   * @returns {Grid} this
+   */
+  Grid.prototype.moveDown = function (row) {
+    return this._moveBy(row, 1);
+  };
+
+  /**
+   * 按方向挪一行。到头上就不动，不绕回去。
+   * @param {Object} row 行数据
+   * @param {number} dir -1 上移 / 1 下移
+   * @returns {Grid} this
+   */
+  Grid.prototype._moveBy = function (row, dir) {
+    var a = this._sibArr(row);
+    if (!a) {
+      return this;
+    }
+    var j = a.i + dir;
+    if (j < 0 || j >= a.list.length) {
+      return this;
+    }
+    if (!emit(this, 'beforemove', { row: row, from: a.i, to: j }, true)) {
+      return this;
+    }
+    a.list.splice(a.i, 1);
+    a.list.splice(j, 0, row);
+    this._process();
+    emit(this, 'rowmove', { row: row, from: a.i, to: j });
+    return this;
+  };
+
+  /**
+   * 换选择模式。`_sel` 列的进出只重建表头与行，不 destroy 整表（重建会闪一帧）。
+   * @param {string} mode none / single / multi / cbx
+   * @returns {Grid} this
+   */
+  Grid.prototype.setSelectable = function (mode) {
+    if (['none', 'single', 'multi', 'cbx'].indexOf(mode) < 0 || mode === this.o.selectable) {
+      return this;
+    }
+    var keep = {};
+    this.cols.forEach(function (c) {
+      keep[c.field] = c._w;
+    });
+    this.o.selectable = mode;
+    this._sel.clear();
+    this._selVer += 1;
+    this._buildCols();
+    this.cols.forEach(function (c) {
+      if (keep[c.field]) {
+        c._w = keep[c.field];
+      }
+    });
+    this._renderHead();
+    if (this.filterEl) {
+      this._renderFilter();
+    }
+    this._applyWidths();
+    this.render(true);
+    return this;
+  };
+
+  /**
+   * 取行包装件（对齐 Tabulator 的 RowComponent 常用面），方便旧代码平移过来。
+   * @returns {Array<Object>} 行包装件
+   */
+  Grid.prototype.getRows = function () {
+    var self = this;
+    return this.flat.map(function (n) {
+      return self._rc(n);
+    });
+  };
+
+  /**
+   * 造一个行包装件。
+   * @param {Object} node 可视行
+   * @returns {Object} 包装件
+   */
+  Grid.prototype._rc = function (node) {
+    var self = this;
+    var rc = {
+      getData: function () {
+        return node.row;
+      },
+      getIndex: function () {
+        return node.k;
+      },
+      getPosition: function () {
+        return node.index + 1;
+      },
+      isSelected: function () {
+        return self._sel.has(node.k);
+      },
+      select: function () {
+        self._selSet(node, true);
+        return rc;
+      },
+      deselect: function () {
+        self._selSet(node, false);
+        return rc;
+      },
+      toggleSelect: function () {
+        self._selSet(node, !self._sel.has(node.k));
+        return rc;
+      }
+    };
+    return rc;
+  };
+
+  /**
+   * 直接改某行选中态，不管选择模式（给 API 用）。
+   * @param {Object} node 可视行
+   * @param {boolean} on 选中 / 取消
+   * @returns {void}
+   */
+  Grid.prototype._selSet = function (node, on) {
+    if (on) {
+      this._sel.add(node.k);
+    } else {
+      this._sel.delete(node.k);
+    }
+    this._selVer += 1;
+    this.render(true);
+    emit(this, 'select', { rows: this.getSelected() });
+  };
+
+  /**
+   * 按主键 / 行对象 / 序号找可视行。
+   * @param {*} v 主键、行对象或序号
+   * @returns {Object|null} 可视行
+   */
+  Grid.prototype._findNode = function (v) {
+    for (var i = 0; i < this.flat.length; i++) {
+      var n = this.flat[i];
+      if (n.row === v || n.k === String(v) || (typeof v === 'number' && n.index === v)) {
+        return n;
+      }
+    }
+    return null;
+  };
+
+  /**
+   * 选中一行（Tabulator 同名 API）。
+   * @param {*} v 主键 / 行对象 / 序号
+   * @returns {Grid} this
+   */
+  Grid.prototype.selectRow = function (v) {
+    var n = this._findNode(v);
+    if (n) {
+      this._selSet(n, true);
+    }
+    return this;
+  };
+
+  /**
+   * 取消一行选中。
+   * @param {*} v 主键 / 行对象 / 序号
+   * @returns {Grid} this
+   */
+  Grid.prototype.deselectRow = function (v) {
+    var n = this._findNode(v);
+    if (n) {
+      this._selSet(n, false);
+    }
+    return this;
+  };
+
+  /**
+   * 取列包装件（`getDefinition` / `getWidth` / `setWidth`），对齐 Tabulator 的常用面。
+   * @param {string} f 字段名
+   * @returns {Object|null} 列包装件
+   */
+  Grid.prototype.getColumn = function (f) {
+    var self = this;
+    var col = this._col(f);
+    if (!col) {
+      return null;
+    }
+    return {
+      getDefinition: function () {
+        return col;
+      },
+      getField: function () {
+        return col.field;
+      },
+      getWidth: function () {
+        return col._rw;
+      },
+      setWidth: function (w) {
+        col._w = Math.max(col.minWidth || MINW, Number(w) || col._w);
+        self._applyWidths();
+        self._renderRows(true);
+        return this;
+      }
+    };
+  };
+
+  /**
+   * 重画（对齐 Tabulator 的 `redraw()`）。
+   * @param {boolean} [full] 是否强制重填单元格
+   * @returns {Grid} this
+   */
+  Grid.prototype.redraw = function (full) {
+    this.render(!!full);
+    return this;
+  };
+
+  /**
    * 滚到第几行（按可视行序号）。
    * @param {number} i 行序号
    * @returns {Grid} this
@@ -2011,6 +2439,9 @@
       { name: 'filterRow', type: 'boolean', required: false, desc: '列内过滤行，默认关' },
       { name: 'reorder', type: 'boolean', required: false, desc: '表头拖拽换列序，默认开；只支持同组内换' },
       { name: 'rowDrag', type: 'boolean', required: false, desc: '拖行重排，默认关；排序态下不接' },
+      { name: 'rowNo', type: 'boolean', required: false, desc: '序号列（跨页连续），默认开' },
+      { name: 'colLetter', type: 'boolean', required: false, desc: '表头列字母 A/B/C，默认关' },
+      { name: 'dupKey', type: 'string', required: false, desc: '标重复的字段名，值出现多次就标红' },
       { name: 'storageKey', type: 'string', required: false, desc: '列宽持久化键名，默认关' }
     ];
   };

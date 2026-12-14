@@ -118,6 +118,12 @@
   <div id="c-grid"></div>
 </div>
 
+<h2 id="h-extra">序号 · 抓手 · 重复键 · 弹窗编辑</h2>
+
+<div class="box" id="b-extra">
+  <div id="c-extra"></div>
+</div>
+
 <h2 id="h-tree">树形表格（异步子节点）</h2>
 
 <div class="box" id="b-tree">
@@ -149,6 +155,7 @@
 <script src="../src/form/combo.js"></script>
 <script src="../src/form/date.js"></script>
 <script src="../src/table/pagebar.js"></script>
+<script src="../src/container/dialog.js"></script>
 <script src="../src/table/grid.js"></script>
 <script>
   (function () {
@@ -375,14 +382,37 @@
       pb.on('change', function (e) {
         say('翻页：第 ' + e.detail.page + ' 页，每页 ' + e.detail.size + ' 条');
       });
-      window.__t = { pb: pb, g: g, gt: gt, gr: gr, ROWS: ROWS };
+
+      var gxRows = [
+        { id: 'x1', batch: 'A1', name: '来料检验记录', note: '二号仓' },
+        { id: 'x2', batch: 'A1', name: '首件确认单', note: '一号仓' },
+        { id: 'x3', batch: 'A2', name: '过程巡检表', note: '三号仓' },
+        { id: 'x4', batch: 'B1', name: '成品出库单', note: '二号仓' },
+        { id: 'x5', batch: 'B1', name: '退货验收单', note: '四号仓' },
+        { id: 'x6', batch: 'C1', name: '月度盘点表', note: '一号仓' }
+      ];
+      var gx = new UI.grid('#c-extra', {
+        columns: [
+          { field: 'batch', title: '批次', width: 100, frozen: 'left' },
+          { field: 'name', title: '名称', minWidth: 200, editor: 'text', editorPopup: true },
+          { field: 'note', title: '库位', minWidth: 140 }
+        ],
+        rowKey: 'id',
+        rowNo: true,
+        colLetter: true,
+        rowDrag: true,
+        dupKey: 'batch',
+        rowHeight: 32,
+        data: gxRows
+      });
+      window.__t = { pb: pb, g: g, gt: gt, gr: gr, gx: gx, ROWS: ROWS };
 
       if (qs.get('selftest') === '1') {
         setTimeout(runChecks, 1800);
       }
       // 截图用：?only=tree 只留一块（headless 只截视口原点），?expand=1 展开树形第一枝
       if (qs.get('only')) {
-        ['h-grid', 'h-tree', 'h-remote', 'h-page', 'r-tool', 'b-grid', 'b-tree', 'b-remote', 'b-page'].forEach(function (id) {
+        ['h-grid', 'h-extra', 'h-tree', 'h-remote', 'h-page', 'r-tool', 'b-grid', 'b-extra', 'b-tree', 'b-remote', 'b-page'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el && id.indexOf(qs.get('only')) < 0) {
             el.hidden = true;
@@ -457,7 +487,7 @@
         var hs = document.querySelectorAll('#c-grid .yr-grid__hc');
         var group = document.querySelectorAll('#c-grid .yr-grid__hc.is-group');
         return hs.length + '/' + group.length;
-      }, '9/2');
+      }, '10/2');
       one('固定列走 sticky 吸附', function () {
         var td = document.querySelector('#c-grid .yr-grid__td.is-frozen');
         return getComputedStyle(td).position;
@@ -657,7 +687,7 @@
         document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: ra.left - 60, clientY: ra.top + 10 }));
         document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: rb.left + 4, clientY: rb.top + 10 }));
         document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rb.left + 4, clientY: rb.top + 10 }));
-        return g.cols.map(function (c) { return c.field; }).slice(1, 5).join(',');
+        return g.cols.map(function (c) { return c.field; }).slice(2, 6).join(',');
       }, 'code,name,price,qty');
       one('跨组拖列被拒绝，列序不动', function () {
         var a = document.querySelector('#c-grid .yr-grid__hc[data-f="name"]');
@@ -699,6 +729,88 @@
         document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r0.left + 60, clientY: r2.top + 6 }));
         return g.flat[0].row.code === first0;
       }, 'true');
+
+      var gx = t.gx;
+      one('序号列排在勾选列前面', function () {
+        var tds = document.querySelectorAll('#c-grid .yr-grid__row .yr-grid__td');
+        return tds[0].classList.contains('is-no') + '/' + !!tds[1].querySelector('.yr-grid__ck');
+      }, 'true/true');
+      one('序号跨页连续（第 3 页从 41 起）', function () {
+        var grp = t.gr;
+        grp.setPage(3);
+        var n = grp._rowNo(grp.flat[0]);
+        grp.setPage(1);
+        return n;
+      }, '41');
+      one('表头有列字母 A/B/C', function () {
+        return Array.prototype.map.call(
+          document.querySelectorAll('#c-extra .yr-grid__hc .yr-grid__hl'),
+          function (s) {
+            return s.textContent;
+          }
+        ).join('');
+      }, 'ABC');
+      one('重复键的值标红（A1×2 + B1×2）', function () {
+        return document.querySelectorAll('#c-extra .yr-grid__tv.is-dup').length;
+      }, '4');
+      one('按抓手直接拖行，不用过阈值', function () {
+        var els = document.querySelectorAll('#c-extra .yr-grid__row');
+        var code0 = gx.flat[Number(els[0].dataset.i)].row.id;
+        var r0 = els[0].getBoundingClientRect();
+        var r2 = els[2].getBoundingClientRect();
+        els[0].querySelector('.yr-grid__grip').dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, clientX: r0.left + 20, clientY: r0.top + 10 })
+        );
+        document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r0.left + 20, clientY: r2.top + 6 }));
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r0.left + 20, clientY: r2.top + 6 }));
+        return gx.flat[0].row.id !== code0;
+      }, 'true');
+      await sleep(360);
+      one('cbx 模式点单元格不动选择，勾选框才管用', function () {
+        gx.setSelectable('cbx');
+        document.querySelector('#c-extra .yr-grid__row .yr-grid__td[data-f="note"]')
+          .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        var n0 = gx.getSelected().length;
+        document.querySelector('#c-extra .yr-grid__row .yr-grid__ck').click();
+        var n1 = gx.getSelected().length;
+        gx.setSelectable('multi');
+        gx.clearSelection();
+        return n0 + '/' + n1;
+      }, '0/1');
+      one('弹窗编辑能把长文本写回', function () {
+        var td = document.querySelector('#c-extra .yr-grid__row .yr-grid__td[data-f="name"]');
+        var row = gx.flat[Number(td.parentElement.dataset.i)].row;
+        td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        var inp = document.querySelector('.yr-dlg__body input');
+        if (!inp) {
+          return '没弹层';
+        }
+        inp.value = '弹窗改过的值';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        var ok = Array.prototype.filter.call(document.querySelectorAll('.yr-dlg__btn'), function (b) {
+          return b.textContent === '确定';
+        })[0];
+        ok.click();
+        return row.name + '/' + !document.querySelector('.yr-dlg');
+      }, '弹窗改过的值/true');
+      one('下移一行会真的换位', function () {
+        var first = gx.rows[0];
+        gx.moveDown(first);
+        var moved = gx.rows[1] === first;
+        gx.moveUp(first);
+        return moved + '/' + (gx.rows[0] === first);
+      }, 'true/true');
+      one('Tabulator 那套旧调用名能直接用', function () {
+        g.clearSelection();
+        var n = g.getRows().length;
+        var f = g.getColumn('name').getDefinition().field;
+        g.selectRow('RK-20260000');
+        var s1 = g.getSelected().length;
+        g.deselectRow('RK-20260000');
+        var s2 = g.getSelected().length;
+        g.redraw();
+        return n + '/' + f + '/' + s1 + '/' + s2;
+      }, '10000/name/1/0');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {
