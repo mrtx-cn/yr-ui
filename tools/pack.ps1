@@ -244,7 +244,8 @@ if ($ExportControls) {
         }) | Out-Null
     }
     $outFile = Join-Path $root 'tools\packer\controls.json'
-    Write-Text $outFile (ConvertTo-Json -InputObject @($list) -Depth 5)
+    # 必须 .ToArray()：PowerShell 5.1 里 @($list) 包一层 List 会抛 "Argument types do not match"
+    Write-Text $outFile (ConvertTo-Json -InputObject $list.ToArray() -Depth 5)
     Say "已派生控件清单：tools\packer\controls.json（$($list.Count) 项）" 'Green'
     exit 0
 }

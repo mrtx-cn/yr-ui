@@ -34,6 +34,8 @@
 - `dev\desk-test.html` 内置现场体检（`?selftest=1`）：9 项交互断言（图标格数、列数变量、任务栏按钮数、分屏换页换整屏图标、点图标开窗、窗体标题、任务栏收起/前置交接、再点恢复）外加框架自身登记的全部自检项，结果摊在右上角。
 
 ### Fixed
+- `tools\pack.ps1 -ExportControls` 一跑就抛 `Argument types do not match`：PowerShell 5.1 里 `ConvertTo-Json -InputObject @($list)` 对「List 里装 OrderedDictionary」会炸，改 `$list.ToArray()` 才对。已派生 `tools\packer\controls.json`（7 项，全部来自源文件头）。
+- `tools\packer\packer.html` 体积不再全是估算：能读到同目录 `controls.json` 就用实测预算覆盖，并在行上标「已实现」；读不到（`file://` 双击）仍按估算跑，不报错。依赖表也按真实 `@dep` 重建，取消主控件时的连带取消才不会算漏。
 - `src\shell\icons.js` 两处真 bug（实浏览器里跑出来的）：`render()` 原来只在格子数变化时重建 DOM，`move()` 换了状态却没换画面——排序看着没反应；现在每次都重建，自检也改成同时核对 `ids()` 与 DOM 顺序。另一处是拖拽抬手后紧接着的 `click` 会再发一次 `pick`，等于每排一次序就顺手开个窗；加了一次性抑制标记。
 
 ### Changed

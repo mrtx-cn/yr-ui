@@ -67,6 +67,7 @@
   }
   .tag.auto{background:#fff4e2; color:#9a6410}
   .tag.must{background:#e7f0ff; color:#1b4ea8}
+.tag.done{background:#e6f7ec; color:#1a7f43}
   .row.lock{cursor:not-allowed; background:#f7f9ff}
   .row.lock:hover{background:#f7f9ff}
   .row.lock .nm::after{content:"";}
@@ -158,7 +159,7 @@
 </main>
 
 <footer>
-  体积为估算值，真实数字以 <code>tools\pack.ps1</code> 实测的 <code>manifest.json</code> 为准。
+  <span id="dataNote">体积为估算值，真实数字以 <code>tools\pack.ps1</code> 实测的 <code>manifest.json</code> 为准。</span>
   本页只产出清单与命令，实际打包在本地执行。
 </footer>
 
@@ -291,6 +292,7 @@ function renderList(){
       var tags = '';
       if(isMust) tags += '<span class="tag must" title="' + MUST_REASON[c.id] + '">必选</span>';
       if(isAuto) tags += '<span class="tag auto" title="被已选控件依赖，自动带入">依赖</span>';
+      if(c.done) tags += '<span class="tag done" title="源码已落地，体积取 pack.ps1 实测预算">已实现</span>';
       if(c.dep.length) tags += '<span class="tag">依赖 ' + c.dep.join(',') + '</span>';
       mid.innerHTML = '<div><span class="nm">' + c.name + '</span><span class="id">' + c.id + '</span>' + tags + '</div>'
         + '<div class="ds">' + (isMust ? MUST_REASON[c.id] : c.desc) + '</div>';
@@ -477,7 +479,38 @@ document.getElementById('btnDlJson').addEventListener('click', function(){
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
 });
 
+/* ===== 实测数据：controls.json 由 tools\pack.ps1 -ExportControls 从 src\ 派生 =====
+   读到了就把预算换成实测值并标「已实现」；读不到（file:// 双击打开）就用上面的估算，不影响出清单 */
+function mergeReal(){
+  return fetch('controls.json').then(function(r){ return r.ok ? r.json() : null; }).then(function(list){
+    if(!list || !list.length) return false;
+    var hit = 0;
+    list.forEach(function(real){
+      var c = BY_ID[real.id];
+      if(!c) return;
+      hit += 1;
+      c.done = true;
+      if(typeof real.budgetJs === 'number' && real.budgetJs > 0) c.gz = real.budgetJs;
+      if(typeof real.budgetCss === 'number' && real.budgetCss > 0) c.css = real.budgetCss;
+      if(real.dep && real.dep.length) c.dep = real.dep.slice();
+    });
+    return hit > 0;
+  }).catch(function(){ return false; });
+}
+
 renderAll();
+mergeReal().then(function(realRead){
+  if(realRead){
+    // 依赖表按真实依赖重建，否则取消主控件时连带取消会算错
+    REV = {};
+    CONTROLS.forEach(function(c){
+      c.dep.forEach(function(d){ (REV[d] = REV[d] || []).push(c.id); });
+    });
+    var note = document.getElementById('dataNote');
+    if(note) note.textContent = '体积为 tools\\pack.ps1 实测预算（已实现控件），未实现控件仍为估算值';
+    renderAll();
+  }
+});
 </script>
 </body>
 </html>
