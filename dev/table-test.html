@@ -283,6 +283,7 @@
         rowKey: 'code',
         selectable: 'multi',
         filterRow: true,
+        rowDrag: true,
         rowHeight: 32,
         data: ROWS
       });
@@ -399,6 +400,34 @@
           window.scrollTo(0, Number(qs.get('y')) || 0);
         }, 600);
       }
+      // 摆姿势专用：给文档截图用，别在自检里用（会改状态）
+      var pose = qs.get('pose');
+      if (pose) {
+        setTimeout(function () {
+          var g2 = document.querySelector('#c-grid .yr-grid__row');
+          if (!g2) {
+            return;
+          }
+          if (pose === 'edit') {
+            var td = document.querySelector('#c-grid .yr-grid__row .yr-grid__td[data-f="name"]');
+            td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+            return;
+          }
+          if (pose === 'row') {
+            var els = document.querySelectorAll('#c-grid .yr-grid__row');
+            var e0 = els[1];
+            var e3 = els[4];
+            var r0 = e0.getBoundingClientRect();
+            var r3 = e3.getBoundingClientRect();
+            e0.dispatchEvent(new PointerEvent('pointerdown', {
+              bubbles: true, clientX: r0.left + 80, clientY: r0.top + 12
+            }));
+            document.dispatchEvent(new PointerEvent('pointermove', {
+              bubbles: true, clientX: r0.left + 80, clientY: r3.top + 4
+            }));
+          }
+        }, 900);
+      }
     });
 
     /**
@@ -478,7 +507,7 @@
         var td = document.querySelector('#c-grid .yr-grid__row .yr-grid__td[data-f="qty"]');
         var row = g.flat[Number(td.parentElement.dataset.i)].row;
         td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        var ed = td.querySelector('.yr-grid__ed input');
+        var ed = document.querySelector('#c-grid .yr-grid__ed input');
         if (!ed) {
           return '没有编辑器';
         }
@@ -486,6 +515,23 @@
         ed.dispatchEvent(new Event('change', { bubbles: true }));
         return row.qty;
       }, '777');
+      one('编辑中滚动，编辑器还在、值不丢', function () {
+        var td = document.querySelector('#c-grid .yr-grid__row .yr-grid__td[data-f="name"]');
+        var row = g.flat[Number(td.parentElement.dataset.i)].row;
+        td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        var inp = document.querySelector('#c-grid .yr-grid__ed input');
+        if (!inp) {
+          return '没有编辑器';
+        }
+        inp.value = '滚完还在';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        var before = document.querySelectorAll('#c-grid .yr-grid__ed').length;
+        g.scrollEl.scrollTop += 320;
+        g._renderRows();
+        var after = document.querySelectorAll('#c-grid .yr-grid__ed').length;
+        g.commit();
+        return before + '/' + after + '/' + (row.name === '滚完还在');
+      }, '1/1/true');
       one('滚到最后一行还在池子里，DOM 不涨', function () {
         g.sort('code', 'asc');
         g.scrollTo(9999);
@@ -598,6 +644,61 @@
         host.remove();
         return n;
       }, '40');
+
+      one('表头拖拽能换列序（同组内）', function () {
+        var a = document.querySelector('#c-grid .yr-grid__hc[data-f="price"]');
+        var b = document.querySelector('#c-grid .yr-grid__hc[data-f="qty"]');
+        if (!a || !b) {
+          return '没有表头';
+        }
+        var ra = a.getBoundingClientRect();
+        var rb = b.getBoundingClientRect();
+        a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: ra.left + 8, clientY: ra.top + 10 }));
+        document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: ra.left - 60, clientY: ra.top + 10 }));
+        document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: rb.left + 4, clientY: rb.top + 10 }));
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rb.left + 4, clientY: rb.top + 10 }));
+        return g.cols.map(function (c) { return c.field; }).slice(1, 5).join(',');
+      }, 'code,name,price,qty');
+      one('跨组拖列被拒绝，列序不动', function () {
+        var a = document.querySelector('#c-grid .yr-grid__hc[data-f="name"]');
+        var b = document.querySelector('#c-grid .yr-grid__hc[data-f="qty"]');
+        var order0 = g.cols.map(function (c) { return c.field; }).join(',');
+        var ra = a.getBoundingClientRect();
+        var rb = b.getBoundingClientRect();
+        a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: ra.left + 8, clientY: ra.top + 10 }));
+        document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: rb.left + 4, clientY: rb.top + 10 }));
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rb.left + 4, clientY: rb.top + 10 }));
+        return g.cols.map(function (c) { return c.field; }).join(',') === order0;
+      }, 'true');
+      one('拖行能把同一层的两行换位', function () {
+        g.sort('code');
+        g.sort('code');
+        var els = document.querySelectorAll('#c-grid .yr-grid__row');
+        var e0 = els[0];
+        var e2 = els[2];
+        var i0 = Number(e0.dataset.i);
+        var i2 = Number(e2.dataset.i);
+        var code0 = g.flat[i0].row.code;
+        var r0 = e0.getBoundingClientRect();
+        var r2 = e2.getBoundingClientRect();
+        e0.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r0.left + 60, clientY: r0.top + 10 }));
+        document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r0.left + 60, clientY: r2.top + 6 }));
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r0.left + 60, clientY: r2.top + 6 }));
+        return g.flat[i2 - 1].row.code === code0;
+      }, 'true');
+      one('排序状态下拖行不接（拖了也被排序盖掉）', function () {
+        g.sort('qty', 'asc');
+        var els = document.querySelectorAll('#c-grid .yr-grid__row');
+        var e0 = els[0];
+        var e2 = els[2];
+        var first0 = g.flat[0].row.code;
+        var r0 = e0.getBoundingClientRect();
+        var r2 = e2.getBoundingClientRect();
+        e0.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r0.left + 60, clientY: r0.top + 10 }));
+        document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r0.left + 60, clientY: r2.top + 6 }));
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r0.left + 60, clientY: r2.top + 6 }));
+        return g.flat[0].row.code === first0;
+      }, 'true');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

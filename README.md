@@ -118,6 +118,12 @@ Tree rows inside the grid (indented, children fetched on demand):
 
 ![YRUI grid tree rows](docs/img/grid-tree.png)
 
+Double-click to edit — the editor lives on a canvas-level layer, so scrolling never loses what you typed. Columns can be dragged to reorder, rows can be dragged to move (with a drop line):
+
+![YRUI grid cell editing](docs/img/grid-edit.png)
+
+![YRUI grid row drag](docs/img/grid-drag.png)
+
 ---
 
 ## What it is
@@ -133,7 +139,7 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 21 controls (measured) | 44.12 KB |
+| Full bundle, all 19 controls (measured) | 46.70 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
 | Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 85% headroom |
 

@@ -56,6 +56,7 @@
 }
 
 .yr-grid__hc {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--yr-space-1);
@@ -138,6 +139,46 @@
 }
 
 .yr-grid__rs:hover {
+  background: var(--yr-color-accent-weak);
+}
+
+/* 拖列换位：被拖的表头淡下去，落点画一条竖条，松手前就能看清插哪儿 */
+.yr-grid__hc.is-moving {
+  opacity: 0.5;
+}
+
+.yr-grid__hc.is-drop-a::after,
+.yr-grid__hc.is-drop-b::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--yr-space-1);
+  background: var(--yr-color-accent);
+}
+
+.yr-grid__hc.is-drop-b::after {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+/* 拖行重排：落点线画在行缝上，一条就够，别铺整行背景 */
+.yr-grid__dropline {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 100%;
+  height: 0;
+  z-index: 4;
+  border-block-start: 1px solid var(--yr-color-accent);
+  pointer-events: none;
+}
+
+.yr-grid__row.is-drag {
+  opacity: 0.5;
+}
+
+.yr-grid__row.is-drag .yr-grid__td {
   background: var(--yr-color-accent-weak);
 }
 
@@ -274,18 +315,27 @@
   transform: rotate(90deg);
 }
 
-/* 编辑中的格子：编辑器就地铺满这一格，下沉面板由控件自己挂 body，不怕裁 */
-.yr-grid__td.is-editing {
-  position: relative;
-  z-index: 3;
-  padding: 0;
+/* 编辑中的格子：编辑器不挂在格子里，虚拟滚动回收行池时不会把人打的字一起回收。
+   浮层铺在画布坐标系上，跟着内容滚，固定列靠脚本算偏移 */
+.yr-grid__edlayer {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  pointer-events: none;
 }
 
 .yr-grid__ed {
   position: absolute;
-  inset: 0;
+  top: 0;
+  inset-inline-start: 0;
   display: flex;
   align-items: center;
+  height: var(--g-rh);
+  z-index: 5;
+  pointer-events: auto;
+  background: var(--yr-color-surface);
+  box-shadow: inset 0 0 0 1px var(--yr-color-accent);
 }
 
 .yr-grid__ed .yr-input,

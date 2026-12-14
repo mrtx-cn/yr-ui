@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 24.5 5.3
+ * @size-budget 31 6
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -59,6 +59,8 @@
       filterRow: false,
       sortable: true,
       resizable: true,
+      reorder: true,
+      rowDrag: false,
       flex: true,
       storageKey: '',
       maxRender: 300,
@@ -300,8 +302,17 @@
       if (col.sortable === false || !o.sortable) {
         return;
       }
+      // 拖列刚落手那一下会跟着来一个 click，别把排序一起点出来
+      if (Date.now() < (self._noSortUntil || 0)) {
+        return;
+      }
       self.sort(col.field, null, e.shiftKey);
     });
+    if (!col._sel && col.reorder !== false && o.reorder) {
+      cell.addEventListener('pointerdown', function (e) {
+        self._startColDrag(e, cell, col);
+      });
+    }
   };
 
   /**
@@ -376,6 +387,10 @@
         self.reload();
         return;
       }
+      // 刚拖完行手一松会跟一个 click，别顺手把点击行也做了
+      if (Date.now() < (self._noClickUntil || 0)) {
+        return;
+      }
       var td = e.target.closest('.yr-grid__td');
       if (!td) {
         return;
@@ -407,6 +422,23 @@
         if (emit(self, 'beforeedit', { row: node.row, field: col.field }, true)) {
           self.edit(node, col);
         }
+      }
+    });
+    this.host.addEventListener('pointerdown', function (e) {
+      if (!self.o.rowDrag || (e.button !== undefined && e.button !== 0)) {
+        return;
+      }
+      // 命中这些控件时拖的是控件不是行：勾选框、树箭头、编辑器、输入框、按钮
+      if (e.target.closest('.yr-grid__ed, .yr-grid__ck, .yr-grid__tw, input, button, a, .yr-grid__rs')) {
+        return;
+      }
+      var el = e.target.closest('.yr-grid__row');
+      if (!el || el.dataset.i === undefined) {
+        return;
+      }
+      var node = self.flat[Number(el.dataset.i)];
+      if (node) {
+        self._startRowDrag(e, el, node);
       }
     });
     this.host.addEventListener('keydown', function (e) {
@@ -898,6 +930,7 @@
       if (self._st === 'ready' && self.flat.length) {
         self._renderRows();
         self._layFrozen();
+        self._placeEd();
       }
       emit(self, 'scroll', { top: self.scrollEl.scrollTop });
     });
@@ -917,6 +950,7 @@
       return;
     }
     if (this._st === 'error') {
+      this._dropEd();
       this.canvasEl.replaceChildren();
       this._pool = [];
       this.canvasEl.style.height = '0px';
@@ -924,6 +958,7 @@
       return;
     }
     if (!this.flat.length) {
+      this._dropEd();
       this.canvasEl.replaceChildren();
       this._pool = [];
       this.canvasEl.style.height = '0px';
@@ -1074,6 +1109,7 @@
     if (this._selCk) {
       this._paintSelAll();
     }
+    this._placeEd();
   };
 
   /**
@@ -1311,6 +1347,64 @@
   };
 
   /**
+   * 取编辑浮层，没有就建一个。浮层挂在画布上，行池增删不碰它。
+   * @returns {Element} 浮层
+   */
+  Grid.prototype._edLayer = function () {
+    if (!this.edEl) {
+      this.edEl = UI.el('div', { class: 'yr-grid__edlayer' });
+      this.canvasEl.appendChild(this.edEl);
+    }
+    return this.edEl;
+  };
+
+  /**
+   * 把编辑框摆到目标格的位置上。走滚动容器坐标算，固定列与横向滚动都能对上。
+   * @returns {void}
+   */
+  Grid.prototype._placeEd = function () {
+    var ctx = this._ed;
+    if (!ctx) {
+      return;
+    }
+    var idx = this.flat.indexOf(ctx.node);
+    var el = idx < 0 ? null : this._pool[idx - this._start];
+    var td = el ? el.querySelector('.yr-grid__td[data-f="' + ctx.col.field + '"]') : null;
+    if (!td) {
+      // 这一行滚出了渲染窗口，编辑框先收起来，滚回来再摆出来
+      ctx.box.style.visibility = 'hidden';
+      return;
+    }
+    var cr = this.canvasEl.getBoundingClientRect();
+    var tr = td.getBoundingClientRect();
+    // 直接吃画布坐标：表头、过滤行、固定列、横向滚动的账都不用自己算
+    ctx.box.style.visibility = '';
+    ctx.box.style.width = Math.round(tr.width) + 'px';
+    ctx.box.style.transform = 'translate(' + Math.round(tr.left - cr.left) + 'px,' +
+      Math.round(tr.top - cr.top) + 'px)';
+  };
+
+  /**
+   * 清画布前先收编辑浮层：画布子节点被换掉，浮层跟着走，别留个野引用。
+   * @returns {void}
+   */
+  Grid.prototype._dropEd = function () {
+    this.cancel();
+    this.edEl = null;
+  };
+
+  /**
+   * 收浮层。编辑结束就把浮层摘掉，画布里除了行不留别的东西（`:last-child` 还得是行）。
+   * @returns {void}
+   */
+  Grid.prototype._dropLayer = function () {
+    if (this.edEl) {
+      this.edEl.remove();
+      this.edEl = null;
+    }
+  };
+
+  /**
    * 开始编辑一格。编辑器复用表单控件（input / combo / date），不另写。
    * @param {Object} node 可视行
    * @param {Object} col 列
@@ -1328,9 +1422,10 @@
     if (!td) {
       return;
     }
+    // 编辑框不挂在格子里：虚拟滚动的行池会把这个格子连同编辑框一起回收，
+    // 用户刚敲的字就白打了。挂到画布坐标系的浮层上，跟着内容走，滚多远都还在。
     var box = UI.el('div', { class: 'yr-grid__ed' });
-    td.classList.add('is-editing');
-    td.appendChild(box);
+    this._edLayer().appendChild(box);
     var v = node.row[col.field];
     var kind = col.editor === true ? 'text' : col.editor;
     var ctl = null;
@@ -1355,11 +1450,11 @@
       ctl = null;
     }
     if (!ctl) {
-      td.classList.remove('is-editing');
       box.remove();
       return;
     }
     this._ed = { node: node, col: col, ctl: ctl, td: td, box: box, was: v };
+    this._placeEd();
     box.addEventListener('yr:change', function (e) {
       e.stopPropagation();
       self.commit();
@@ -1403,8 +1498,8 @@
       val = col.parse(val);
     }
     this._ed = null;
-    ctx.td.classList.remove('is-editing');
     ctx.box.remove();
+    this._dropLayer();
     if (ctx.ctl.destroy) {
       ctx.ctl.destroy();
     }
@@ -1426,11 +1521,338 @@
       return;
     }
     this._ed = null;
-    ctx.td.classList.remove('is-editing');
     ctx.box.remove();
+    this._dropLayer();
     if (ctx.ctl.destroy) {
       ctx.ctl.destroy();
     }
+  };
+
+  /**
+   * 表头按下：过 5px 阈值才算拖列，没动就还是点排序。
+   * @param {PointerEvent} e 事件
+   * @param {Element} cell 表头格
+   * @param {Object} col 列
+   * @returns {void}
+   */
+  Grid.prototype._startColDrag = function (e, cell, col) {
+    var self = this;
+    if (e.button !== undefined && e.button !== 0) {
+      return;
+    }
+    var x0 = e.clientX;
+    var y0 = e.clientY;
+    var on = false;
+    var move = function (ev) {
+      if (!on) {
+        if (Math.abs(ev.clientX - x0) < 5 && Math.abs(ev.clientY - y0) < 5) {
+          return;
+        }
+        on = true;
+        cell.classList.add('is-moving');
+      }
+      self._markCol(ev, col);
+    };
+    var up = function (ev) {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      cell.classList.remove('is-moving');
+      var t = self._colDrop;
+      self._colDrop = null;
+      self._clearColMark();
+      if (!on) {
+        return;
+      }
+      // 拖完这一下浏览器还会补一个 click，短时间把排序压住
+      self._noSortUntil = Date.now() + 300;
+      self._dropCol(col, t);
+      ev.preventDefault();
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  };
+
+  /**
+   * 拖列途中标落点：落点列左半边插前面，右半边插后面。
+   * @param {PointerEvent} ev 事件
+   * @param {Object} col 正在拖的列
+   * @returns {void}
+   */
+  Grid.prototype._markCol = function (ev, col) {
+    this._clearColMark();
+    this._colDrop = null;
+    var hit = document.elementFromPoint(ev.clientX, ev.clientY);
+    var cell = hit && hit.closest ? hit.closest('.yr-grid__hc') : null;
+    if (!cell || !cell.dataset.f || cell.dataset.f === col.field) {
+      return;
+    }
+    var other = this._col(cell.dataset.f);
+    if (!other || other._sel) {
+      return;
+    }
+    var r = cell.getBoundingClientRect();
+    var after = ev.clientX > r.left + r.width / 2;
+    cell.classList.add(after ? 'is-drop-b' : 'is-drop-a');
+    this._colDrop = { col: other, after: after };
+  };
+
+  /**
+   * 清落点标记。
+   * @returns {void}
+   */
+  Grid.prototype._clearColMark = function () {
+    UI.$$('.yr-grid__hc.is-drop-a, .yr-grid__hc.is-drop-b', this.innerEl).forEach(function (c) {
+      c.classList.remove('is-drop-a', 'is-drop-b');
+    });
+  };
+
+  /**
+   * 找列在表头树里的节点。
+   * @param {Object} col 列
+   * @returns {Object|null} 表头节点
+   */
+  Grid.prototype._hnode = function (col) {
+    var hit = null;
+    var walk = function (nodes) {
+      nodes.forEach(function (n) {
+        if (hit) {
+          return;
+        }
+        if (n.leaf && n.col === col) {
+          hit = n;
+        } else if (!n.leaf) {
+          walk(n.kids);
+        }
+      });
+    };
+    walk(this.head);
+    return hit;
+  };
+
+  /**
+   * 列所在的那层兄弟数组（分组表头就是组内的 kids）。
+   * @param {Object} col 列
+   * @returns {Array|null} 兄弟数组
+   */
+  Grid.prototype._sibs = function (col) {
+    var node = this._hnode(col);
+    var hit = null;
+    var walk = function (nodes) {
+      if (hit) {
+        return;
+      }
+      if (nodes.indexOf(node) >= 0) {
+        hit = nodes;
+        return;
+      }
+      nodes.forEach(function (n) {
+        if (!n.leaf && !hit) {
+          walk(n.kids);
+        }
+      });
+    };
+    if (node) {
+      walk(this.head);
+    }
+    return hit;
+  };
+
+  /**
+   * 按表头顺序重排叶子列：宽度、固定偏移、每行格子的顺序都吃这个数组。
+   * @returns {void}
+   */
+  Grid.prototype._reindexCols = function () {
+    var leaves = [];
+    var walk = function (nodes) {
+      nodes.forEach(function (n) {
+        if (n.leaf) {
+          n.col._i = leaves.length;
+          leaves.push(n.col);
+        } else {
+          walk(n.kids);
+        }
+      });
+    };
+    walk(this.head);
+    this.cols = leaves;
+  };
+
+  /**
+   * 松手换位。只允许同组内换，跨组会把分组表头的跨度打烂。
+   * @param {Object} col 拖的列
+   * @param {Object} t 落点 {col, after}
+   * @returns {void}
+   */
+  Grid.prototype._dropCol = function (col, t) {
+    if (!t || !t.col || t.col === col) {
+      return;
+    }
+    var src = this._hnode(col);
+    var dst = this._hnode(t.col);
+    var sibs = this._sibs(col);
+    // 固定列跟非固定列混着排，sticky 吸附就没法算偏移了，直接不许换
+    if (!src || !dst || !sibs || this._sibs(t.col) !== sibs || !!col.frozen !== !!t.col.frozen) {
+      if (!this._rgWarned && global.console) {
+        this._rgWarned = true;
+        global.console.warn('[YRUI] grid：列拖拽只支持同组内、同类列（固定/非固定）之间换位，已忽略');
+      }
+      return;
+    }
+    sibs.splice(sibs.indexOf(src), 1);
+    var at = sibs.indexOf(dst) + (t.after ? 1 : 0);
+    sibs.splice(at, 0, src);
+    this._reindexCols();
+    this._renderHead();
+    if (this.filterEl) {
+      this._renderFilter();
+    }
+    this._applyWidths();
+    this.render(true);
+    emit(this, 'colmove', { field: col.field, to: at });
+  };
+
+  /**
+   * 行按下：竖着过 6px 才算拖行。排序开着就不接（拖完会被排序覆盖，白拖）。
+   * @param {PointerEvent} e 事件
+   * @param {Element} el 行元素
+   * @param {Object} node 可视行
+   * @returns {void}
+   */
+  Grid.prototype._startRowDrag = function (e, el, node) {
+    var self = this;
+    var idx0 = this.flat.indexOf(node);
+    if (idx0 < 0) {
+      return;
+    }
+    if (this._sort.length) {
+      if (!this._rdWarned && global.console) {
+        this._rdWarned = true;
+        global.console.warn('[YRUI] grid：有排序时不允许拖行，顺序会被排序覆盖，先取消排序再拖');
+      }
+      return;
+    }
+    var y0 = e.clientY;
+    var on = false;
+    var to = -1;
+    var move = function (ev) {
+      if (!on) {
+        if (Math.abs(ev.clientY - y0) < 6) {
+          return;
+        }
+        on = true;
+        el.classList.add('is-drag');
+        self._dropLine = UI.el('div', { class: 'yr-grid__dropline' });
+        self.canvasEl.appendChild(self._dropLine);
+      }
+      to = self._rowAt(ev.clientY);
+      self._dropLine.style.transform = 'translateY(' + (to * self.o.rowHeight) + 'px)';
+      self._dragScroll(ev.clientY);
+      ev.preventDefault();
+    };
+    var up = function () {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      el.classList.remove('is-drag');
+      if (self._dropLine) {
+        self._dropLine.remove();
+        self._dropLine = null;
+      }
+      if (!on) {
+        return;
+      }
+      // 松手后还会补一个 click，短时间压住，别顺手把点击行也做了
+      self._noClickUntil = Date.now() + 300;
+      self._moveRow(idx0, to);
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  };
+
+  /**
+   * 指针落在第几行（取到 `flat.length` 表示插到末尾）。
+   * @param {number} clientY 指针 Y
+   * @returns {number} 行序号
+   */
+  Grid.prototype._rowAt = function (clientY) {
+    var cr = this.canvasEl.getBoundingClientRect();
+    var i = Math.round((clientY - cr.top) / this.o.rowHeight);
+    return Math.max(0, Math.min(this.flat.length, i));
+  };
+
+  /**
+   * 拖到上下边缘自动滚，不滚的话长表根本拖不到远处。
+   * @param {number} clientY 指针 Y
+   * @returns {void}
+   */
+  Grid.prototype._dragScroll = function (clientY) {
+    var r = this.scrollEl.getBoundingClientRect();
+    var top = r.top + this._hHead() + 32;
+    if (clientY < top) {
+      this.scrollEl.scrollTop -= this.o.rowHeight;
+    } else if (clientY > r.bottom - 32) {
+      this.scrollEl.scrollTop += this.o.rowHeight;
+    }
+  };
+
+  /**
+   * 找一行所在的兄弟数组（树形行按 children 逐层找）。
+   * @param {Object} row 行数据
+   * @returns {Object|null} {list, i}
+   */
+  Grid.prototype._sibArr = function (row) {
+    var cf = this.o.tree ? (this.o.tree.children || 'children') : '';
+    var walk = function (arr) {
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i] === row) {
+          return { list: arr, i: i };
+        }
+        if (cf && arr[i][cf] && arr[i][cf].length) {
+          var hit = walk(arr[i][cf]);
+          if (hit) {
+            return hit;
+          }
+        }
+      }
+      return null;
+    };
+    return walk(this.rows);
+  };
+
+  /**
+   * 落到新位置。只动本层的兄弟数组，跨层等于把行塞进别人的孩子里，层级会烂。
+   * @param {number} from 源行序号
+   * @param {number} to 落点行序号
+   * @returns {void}
+   */
+  Grid.prototype._moveRow = function (from, to) {
+    var node = this.flat[from];
+    if (!node || to < 0) {
+      return;
+    }
+    var a = this._sibArr(node.row);
+    if (!a) {
+      return;
+    }
+    var anchor = to < this.flat.length ? this.flat[to] : null;
+    var b = anchor ? this._sibArr(anchor.row) : null;
+    if (b && b.list !== a.list) {
+      if (!this._rdWarned2 && global.console) {
+        this._rdWarned2 = true;
+        global.console.warn('[YRUI] grid：行拖拽只支持同一层内换位，跨层的父子关系没有拖拽定义，已忽略');
+      }
+      return;
+    }
+    var at = b ? b.i : a.list.length;
+    if (at === a.i || at === a.i + 1) {
+      return;
+    }
+    if (!emit(this, 'beforemove', { row: node.row, from: a.i, to: at }, true)) {
+      return;
+    }
+    a.list.splice(a.i, 1);
+    a.list.splice(at > a.i ? at - 1 : at, 0, node.row);
+    this._process();
+    emit(this, 'rowmove', { row: node.row, from: from, to: to });
   };
 
   /**
@@ -1587,6 +2009,8 @@
       { name: 'data', type: 'object', required: false, desc: '{load(params)} 走服务端；也可直接给数组' },
       { name: 'tree', type: 'object', required: false, desc: '{children, hasChildren, load(row)}' },
       { name: 'filterRow', type: 'boolean', required: false, desc: '列内过滤行，默认关' },
+      { name: 'reorder', type: 'boolean', required: false, desc: '表头拖拽换列序，默认开；只支持同组内换' },
+      { name: 'rowDrag', type: 'boolean', required: false, desc: '拖行重排，默认关；排序态下不接' },
       { name: 'storageKey', type: 'string', required: false, desc: '列宽持久化键名，默认关' }
     ];
   };

@@ -113,6 +113,12 @@
 
 ![YRUI 表格树形行](docs/img/grid-tree.png)
 
+双击进编辑，编辑框挂在画布浮层上，滚多远都不丢字；表头可拖拽换列序，行可拖拽重排（落点线提示）：
+
+![YRUI 表格编辑](docs/img/grid-edit.png)
+
+![YRUI 表格拖行重排](docs/img/grid-drag.png)
+
 分页器 `pagebar`——独立小控件，表格装不装它都行：
 
 ![YRUI 分页器](docs/img/pagebar-light.png)
@@ -132,9 +138,9 @@ YRUI 不是重写，是从一个已经在跑的多窗口桌面壳里抽离出来
 
 | | 体积（gzip） |
 |---|---|
-| 全量 21 个控件（实测） | 44.12 KB |
+| 全量 19 个控件（实测） | 46.70 KB |
 | 轻量入口（引导/登录页） | 7.6 KB（门禁 30 KB）|
-| 全量入口（桌面） | 门禁 300 KB，余量 85% |
+| 全量入口（桌面） | 门禁 300 KB，余量 84% |
 
 对照：本项目替代的 XUI，`xui-all.js` gzip 410 KB；借观感的 Framework7，光 CSS 就 74.5 KB；弃用的 Tabulator 98.8 KB。
 
