@@ -47,11 +47,15 @@
 
 ![YRUI 桌面：ios 展示主题，暗色](docs/img/desk-ios-dark.png)
 
-表单头两个控件 `input` 与 `check`——四类输入形态、搜索带清除、实时字数、粘贴超长就地截断（不默默吞字）。亮暗两套主题同一批令牌出图：
+表单三件 `input` / `check` / `combo`——四类输入形态、搜索带清除、实时字数、粘贴超长就地截断（不默默吞字）；下拉框单选与多选一套实现，带键入筛选、禁用项、键盘上下与 Esc。亮暗两套主题同一批令牌出图：
 
 ![YRUI 输入框](docs/img/form-input.png)
 
 ![YRUI 表单控件：深色主题](docs/img/form-dark.png)
+
+![YRUI 下拉框：展开态](docs/img/form-combo.png)
+
+![YRUI 下拉框：深色展开态](docs/img/form-combo-dark.png)
 
 ---
 

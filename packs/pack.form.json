@@ -1,8 +1,19 @@
 {
   "id": "form",
-  "title": "表单最小包（内核 + 输入框 + 复选单选）",
+  "title": "表单最小包（内核 + 输入框 + 复选单选 + 下拉框）",
   "out": "yrui.form",
-  "mandatory": ["core", "util", "skin"],
-  "controls": ["core", "util", "skin", "input", "check"],
+  "mandatory": [
+    "core",
+    "util",
+    "skin"
+  ],
+  "controls": [
+    "core",
+    "util",
+    "skin",
+    "input",
+    "check",
+    "combo"
+  ],
   "budgetKB": 25
 }

@@ -48,11 +48,15 @@ The same desktop under the `ios` showcase theme — rounder squircle tiles, glas
 
 ![YRUI desktop, ios showcase theme, dark](docs/img/desk-ios-dark.png)
 
-First form controls, `input` and `check` — four input types, clear button on search, live character count, paste that truncates instead of silently dropping. Both themes ship from the same tokens:
+The form trio, `input` / `check` / `combo` — four input types, clear button on search, live character count, paste that truncates instead of silently dropping; the select handles single and multi selection in one implementation, with type-to-filter, disabled options and keyboard `↑` `↓` / `Esc`. Both themes ship from the same tokens:
 
 ![YRUI input control](docs/img/form-input.png)
 
 ![YRUI form controls, dark theme](docs/img/form-dark.png)
+
+![YRUI select, expanded](docs/img/form-combo.png)
+
+![YRUI select, expanded, dark theme](docs/img/form-combo-dark.png)
 
 ---
 

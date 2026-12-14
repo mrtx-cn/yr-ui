@@ -1,0 +1,191 @@
+/*!
+ * yrui · combo
+ * @control     combo
+ * @name        下拉框样式
+ * @group       表单
+ * @dep         core,util,skin
+ * @size-budget 0 3.4
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 触发器长得跟输入框一致：边框、焦点环、各态都同源，表单里并排才看不出两套风格 */
+.yr-combo__ctl {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  min-height: var(--yr-size-ctl-h);
+  padding: 0 var(--yr-space-2) 0 var(--yr-space-3);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-fg);
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--yr-motion-fast) var(--yr-motion-ease),
+    box-shadow var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-combo__ctl:hover {
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-combo__ctl:focus-visible,
+.yr-combo.is-open .yr-combo__ctl {
+  border-color: var(--yr-color-accent);
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-combo.is-disabled .yr-combo__ctl {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg-weak);
+  cursor: not-allowed;
+}
+
+/* 内容区横向可滚：多选标签多了不换行，换行会把触发器撑高，表单行高就乱了 */
+.yr-combo__view {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--yr-space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.yr-combo__view::-webkit-scrollbar {
+  display: none;
+}
+
+.yr-combo__view > * {
+  flex: none;
+}
+
+.yr-combo__ph {
+  color: var(--yr-color-fg-weak);
+  white-space: nowrap;
+}
+
+.yr-combo__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yr-combo__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  padding: 0 var(--yr-space-1) 0 var(--yr-space-2);
+  background: var(--yr-color-accent-weak);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-accent);
+  font-size: var(--yr-font-size-sm);
+  line-height: var(--yr-line-height);
+  white-space: nowrap;
+}
+
+.yr-combo__tag-x {
+  padding: 0 var(--yr-space-1);
+  border-radius: var(--yr-radius-sm);
+  cursor: pointer;
+  font-style: normal;
+}
+
+.yr-combo__tag-x:hover {
+  background: var(--yr-color-mask);
+}
+
+.yr-combo__arrow {
+  display: flex;
+  align-items: center;
+  color: var(--yr-color-fg-weak);
+  transition: transform var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+/* 8×8 的折角：只给右边和下边描边，转 45° 就是向下箭头 */
+.yr-combo__arrow::before {
+  width: var(--yr-space-2);
+  height: var(--yr-space-2);
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  content: '';
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.yr-combo.is-open .yr-combo__arrow {
+  transform: rotate(180deg);
+}
+
+/* 浮层挂 body、position:fixed：窗口有 overflow:hidden，放宿主里一定被裁 */
+.yr-combo__panel {
+  position: fixed;
+  z-index: var(--yr-z-menu);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--yr-size-ctl-h) * 8);
+  padding: var(--yr-space-1);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  box-shadow: var(--yr-shadow-2);
+  color: var(--yr-color-fg);
+}
+
+.yr-combo__search {
+  margin: var(--yr-space-1);
+  padding: 0 var(--yr-space-2);
+  height: var(--yr-size-ctl-h-sm);
+  background: var(--yr-color-surface-2);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.yr-combo__search:focus {
+  border-color: var(--yr-color-accent);
+}
+
+.yr-combo__list {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.yr-combo__opt {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  padding: 0 var(--yr-space-2);
+  height: var(--yr-size-ctl-h);
+  border-radius: var(--yr-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* 键盘光标而不是 :hover —— 鼠标移开、键盘还停在那行时，两层高亮不能同时亮 */
+.yr-combo__opt.is-cur {
+  background: var(--yr-color-surface-2);
+}
+
+.yr-combo__opt.is-on {
+  color: var(--yr-color-accent);
+  font-weight: 600;
+}
+
+.yr-combo__opt.is-on::after {
+  margin-inline-start: auto;
+  content: '✓';
+}
+
+.yr-combo__opt.is-off {
+  color: var(--yr-color-fg-weak);
+  cursor: not-allowed;
+}
+
+.yr-combo__none {
+  padding: var(--yr-space-3) var(--yr-space-2);
+  color: var(--yr-color-fg-weak);
+  text-align: center;
+}

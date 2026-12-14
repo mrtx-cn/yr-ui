@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `src\form\combo.js` / `combo.css`：下拉框。单选与多选一套实现，`items` 本地数组或 `adapter(query, done)` 远程取数（带 180ms 防抖）；`filter` 开键入筛选，本地筛选保留全量副本，删完关键字能退回完整列表；多选把已选项画成标签，标签上的 × 摘除单项；浮层 `position:fixed` 挂 body（窗口自带 `overflow:hidden`，放宿主里必被裁），下沿不够就翻到上方，页面滚动与窗口缩放时重摆；键盘收起态 `↑↓`/`Enter`/空格 打开，展开态移动跳过禁用项、`Enter` 选、`Esc` 关并回焦、`Tab` 直接收；接口与 `input` 对齐（`getValue` / `setValue` / `validate` / `reset` / `setDisabled` / `focus` / `destroy`），事件 `input` / `beforechange` / `change` / `open` / `close`；`a11y` 走 `role=combobox/listbox/option` 与 `aria-activedescendant`。实测 10.75 / 3.23，预算按实测登记 11.5 / 3.4。
+- `dev\form-test.html`：新增下拉框三形态（可筛选单选、多选标签、含禁用项）与 4 项交互断言，自检 26 项全过；另加 `?open=combo`（截图时自动展开）与 `?scroll=<id>`（headless 下 `#hash` 滚动不可靠）。
+- `docs\img\form-combo.png` / `form-combo-dark.png`：下拉框展开态亮暗两图。
 - `src\core\core.js`：内核。九扩展点注册表（`_def` / `ext` / `extend`）、DOM 三件（`$` / `$$` / `el`）、事件（`on` / `off` / `offAll`，基于 `AbortController` 一次性回收）、`ready` / `nextTick` / `raf` 合帧、`token()` 令牌读取带缓存与 `token.clear()`、控件注册 `define` / `get` / `instanceOf` / `scan`（`data-yr-options` 只吃 JSON，绝不 eval）、`require` 分批加载器（并发 4、失败重试一次、CSS 先于 JS、路径只认 `manifest.chunks`）、`selfTest` 与 `selfTest.extend`。
 - `src\core\util.js`：工具与九个扩展点的默认实现。时间三件（`fmtUTC` / `parseUTC` / `rel`）全部走 `getUTC*`，裸串直接判非法；`fmtNum` 走 `Intl`；`clamp` / `px` / `num`、`esc`、`isPlain` / `deepMerge`、`uid`、`debounce` / `throttle`（带 `cancel`）；10 个内置 24×24 SVG 图标与 `iconEl`；`UI._defLoad` 双通路（`file://` 下给可操作提示而不是空等）。
 - `src\core\core.css`：CSS 第一层。盒模型重置、滚动条与焦点环基线、结构工具类（含唯一允许的 `!important`：`.yr-hide`）。
