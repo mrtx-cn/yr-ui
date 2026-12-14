@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `src\table\grid.js` / `grid.css`：**拖行改为整行跟手**——按下后把行克隆一份挂到 `body`（`position: fixed` + `transform` 跟随指针，不改 `top` 免得每帧重排），原行留原位淡成占位；克隆时摘掉固定列的 sticky 与内联偏移，否则拖影里几列会挤在一处。落点判定改用"已渲染的行当尺子"反推，不再猜表头高——之前 canvas 的 rect 跟数据区顶差小半行，落点线比指针偏一行，看着就不跟手。自动滚也从"数据区顶 + 表头高"改成"指针真出数据区"，早先那算法把表头算了两遍，指针还在表里表格就自己滚一行，落点跟着飘。
+- `src\table\grid.js`：新增 `clearSort()`（Tabulator 同名 API），清空排序并重排；排序态下拖行本来就不接，以前只能点表头点到三态才算清干净。
+- `dev\table-test.html`：新增「拖行时被拖的行挂在指针上跟手走，松手才散」断言（按 `_ghost` 的 top 与指针位移比对、松手后必须消失），自检 66 → **67 项**；「拖行换位」改用 `clearSort()` 不再依赖前序排序状态；「重复键」改按数据层计数 + DOM 确认有标红（浏览器视口外那几行本来就不渲染，数 DOM 会误判）。`docs\img\grid-drag.png` 重截，能看见被拎起来的那一行。
 - `src\table\grid.js` / `grid.css`：**键盘录入**——整表用一个可聚焦整体（宿主 `tabindex=0`），不给每格加 `tabindex`（万行等于给浏览器塞一万个台阶）。`方向键` 走格（夹范围、跟着滚、光标格 `is-cur` 带 accent 底与内描边、`:focus-within` 一离开就撤）、`Tab` / `Shift+Tab` 顺次跳格（行尾绕到下一行首格，**走到首末格放行**，不把键盘用户困在表里）、`Home` / `End` 到行首行尾、`Enter` / `F2` 开编辑、空格切换选择、`Esc` 收光标；`Ctrl/Meta/Alt` 组合一律放行不抢。编辑器里 `Enter` 提交、`Tab` 先提交再挪格（校验没过就原地不动）。
 - `src\table\grid.js` / `grid.css`：**校验钩子**——列上给 `validate(val, row)` 函数、`required: true`，或 Tabulator 那套 `validator: [{ type: 'required'|'integer'|'number'|'min'|'max'|'minLength'|'maxLength'|'string', parameters }]`（`parameters` 或 `value` 都认）。`commit()` 与弹窗「确定」都先过一遍：没过就**原地留着**——编辑框不关、标红 `is-invalid`、`aria-invalid`、焦点退回并全选、发 `yr:invalid`（带 `message`），不写数据也不发 `beforechange`；弹层另在正文下方补一行文案。`commit()` 返回值改为 boolean，`false` 也按"格式不对"处理。
 - `dev\table-test.html`：新增 12 项键盘 / 校验断言（方向键下移右移、`Tab` 跳格与行尾绕行、`Shift+Tab` 回退、`Home`、`End`、`Enter` 开编辑、`Esc` 收编辑、校验拦负数不写回、必填拦空值、通过才写回），自检 53 → **65 项全过**（暗 dm + 亮 ios 各一遍）；`#c-extra` 表加 `qty` 列（`editor:'number'` + `required` + `min: 0`），列字母期望改 `ABCD`；新增 `?pose=nav|invalid` 摆姿势；新增 `docs\img\grid-nav.png` / `grid-invalid.png`。
@@ -99,6 +102,7 @@
 - `src\table\grid.css`：`.yr-grid__state{display:flex}` 会盖过 `hidden` 的默认 `display:none`，有数据时"没有数据"浮层仍挂在那儿；补 `[hidden]` 规则——与 `dialog` 遮罩同一个坑。
 
 ### Changed
+- `grid` 预算再按实测重订：**41 / 7.6 → 42 / 8**（实测 **40.36 / 7.73**）。拖影、落点尺子、`clearSort` 加起来 JS 涨 1.1 KB、CSS 涨 0.36 KB，照旧改预算不砍功能；全量 gzip 50.20 KB（门禁 300 KB，余量 83%），`控件清单与规格.md` 第二节与第八节、README 双语体积表同步。
 - `grid` 列字母改回**参照件那套两行表头**：上行列字母、下行标题，字母换等宽字体（`ui-monospace` / `Consolas`）、`line-height: 1`、字距 1px、`fg-weak` 六五成不透明度；列定义 `align: right` 时两行一起靠右，不出现「标题靠右、字母贴左」像两列的样子。两行总高仍压在 `--g-hh` 里，表头不因加字母长高（`yr-grid__hbox` 竖排 + `__ht` 行高 1.15）。自检 65 → **66 项**（新增「列字母在标题上一行」）。预算 CSS 7.4 → **7.6**（实测 39.24 / 7.37），全量 **49.92 KB**。
 - `grid` 预算再按实测重订：**36 / 7.0 → 41 / 7.4**（实测 **39.18 / 7.06**）。键盘录入与校验钩子落地后 JS 涨 4.36 KB、CSS 涨 0.40 KB，按既定政策改预算、不砍功能；全量包 gzip 48.45 → **49.83 KB**（门禁 300 KB，余量 83%），`控件清单与规格.md` 第二节与第八节、README 双语体积表同步。
 - `grid` 预算按实测重订：**31 / 6.0 → 36 / 7.0**（实测 34.82 / 6.66）。补齐序号列、列字母、重复键、弹窗编辑、上下移与兼容 API 后超了 4.5 KB，按既定政策改预算、不砍功能；全量包 gzip 46.70 → **48.45 KB**（门禁 300 KB，余量 84%），`控件清单与规格.md` 第二节与 README 双语体积表同步。

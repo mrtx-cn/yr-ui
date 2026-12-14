@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 41 7.6
+ * @size-budget 42 8
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -1050,6 +1050,26 @@
    */
   Grid.prototype.getSort = function () {
     return this._sort.slice();
+  };
+
+  /**
+   * 清掉全部排序，回到数据本来的顺序（拖行前必须先清，排序态下拖行会被排序盖回去）。
+   * @returns {Object} 实例，可链式
+   */
+  Grid.prototype.clearSort = function () {
+    if (!this._sort.length) {
+      return this;
+    }
+    this._sort = [];
+    this._paintSort();
+    if (this.o.data && this.o.data.load) {
+      this._page = 1;
+      this.reload();
+    } else {
+      this._process();
+    }
+    emit(this, 'sort', { sort: [] });
+    return this;
   };
 
   /**
@@ -2291,9 +2311,32 @@
     var y0 = e.clientY;
     var on = !!ready;
     var to = -1;
+    var dy = e.clientY - el.getBoundingClientRect().top;
     var begin = function () {
       on = true;
       el.classList.add('is-drag');
+      // 拖影：把这一行原样克隆一份挂到 body 上跟着指针走。
+      // 行本体留在原位淡着当占位——只淡出不动，指针一走就不知道手里抓的是哪行
+      var cr = el.getBoundingClientRect();
+      var cp = el.cloneNode(true);
+      cp.classList.remove('is-drag', 'is-cur');
+      cp.style.transform = '';
+      var fz = cp.querySelectorAll('.yr-grid__td.is-frozen');
+      for (var i = 0; i < fz.length; i++) {
+        fz[i].classList.remove('is-frozen');
+        fz[i].style.insetInlineStart = '';
+        fz[i].style.insetInlineEnd = '';
+      }
+      var gh = UI.el('div', { class: 'yr-grid__ghost', 'aria-hidden': 'true' });
+      gh.style.top = cr.top + 'px';
+      gh.style.left = cr.left + 'px';
+      gh.style.width = Math.min(cr.width, document.documentElement.clientWidth - cr.left) + 'px';
+      gh.style.height = cr.height + 'px';
+      gh.appendChild(cp);
+      document.body.appendChild(gh);
+      self._ghost = gh;
+      // ghost 的 top 已经落在行顶上了，后续位移从行顶起算
+      self._ghostY = cr.top;
       self._dropLine = UI.el('div', { class: 'yr-grid__dropline' });
       self.canvasEl.appendChild(self._dropLine);
     };
@@ -2301,6 +2344,12 @@
       // 按的是抓手：不用过阈值，按住就算在拖
       begin();
     }
+    // 拖影跟着指针，改 transform 不改 top，别让每一帧都重排
+    var follow = function (cy) {
+      if (self._ghost) {
+        self._ghost.style.transform = 'translateY(' + (cy - dy - self._ghostY) + 'px)';
+      }
+    };
     var move = function (ev) {
       if (!on) {
         if (Math.abs(ev.clientY - y0) < 6) {
@@ -2308,9 +2357,11 @@
         }
         begin();
       }
+      self._dragScroll(ev.clientY);
+      // 自动滚会把行挪走，落点得在滚之后重算，否则线画在旧位置上
       to = self._rowAt(ev.clientY);
       self._dropLine.style.transform = 'translateY(' + (to * self.o.rowHeight) + 'px)';
-      self._dragScroll(ev.clientY);
+      follow(ev.clientY);
       if (on) {
         ev.preventDefault();
       }
@@ -2319,6 +2370,10 @@
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
       el.classList.remove('is-drag');
+      if (self._ghost) {
+        self._ghost.remove();
+        self._ghost = null;
+      }
       if (self._dropLine) {
         self._dropLine.remove();
         self._dropLine = null;
@@ -2340,8 +2395,18 @@
    * @returns {number} 行序号
    */
   Grid.prototype._rowAt = function (clientY) {
-    var cr = this.canvasEl.getBoundingClientRect();
-    var i = Math.round((clientY - cr.top) / this.o.rowHeight);
+    // 拿一条已经渲染出来的行当尺子：行顶减掉它自己的序号，就是"第 0 行的顶"。
+    // 表头高、过滤行高、canvas 偏移这些都不用猜，猜哪种都会偏小半行，落点线就不跟手了
+    var i;
+    var el = this.canvasEl.querySelector('.yr-grid__row[data-i]');
+    if (el && el.dataset.i !== undefined) {
+      var i0 = Number(el.dataset.i);
+      var top = el.getBoundingClientRect().top - i0 * this.o.rowHeight;
+      i = Math.round((clientY - top) / this.o.rowHeight);
+    } else {
+      var r = this.scrollEl.getBoundingClientRect();
+      i = Math.round((clientY - r.top) / this.o.rowHeight);
+    }
     return Math.max(0, Math.min(this.flat.length, i));
   };
 
@@ -2352,10 +2417,11 @@
    */
   Grid.prototype._dragScroll = function (clientY) {
     var r = this.scrollEl.getBoundingClientRect();
-    var top = r.top + this._hHead() + 32;
-    if (clientY < top) {
+    // scrollEl 就是数据区本身（表头在它外面），指针出了这个框才滚。
+    // 早先按"框顶 + 表头高"算，等于把表头算了两遍，指针还在数据区里表格就自己滚一行，落点跟着飘
+    if (clientY < r.top) {
       this.scrollEl.scrollTop -= this.o.rowHeight;
-    } else if (clientY > r.bottom - 32) {
+    } else if (clientY > r.bottom) {
       this.scrollEl.scrollTop += this.o.rowHeight;
     }
   };

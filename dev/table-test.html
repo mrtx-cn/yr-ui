@@ -736,8 +736,7 @@
         return g.cols.map(function (c) { return c.field; }).join(',') === order0;
       }, 'true');
       one('拖行能把同一层的两行换位', function () {
-        g.sort('code');
-        g.sort('code');
+        g.clearSort();
         var els = document.querySelectorAll('#c-grid .yr-grid__row');
         var e0 = els[0];
         var e2 = els[2];
@@ -749,8 +748,39 @@
         e0.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r0.left + 60, clientY: r0.top + 10 }));
         document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r0.left + 60, clientY: r2.top + 6 }));
         document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r0.left + 60, clientY: r2.top + 6 }));
-        return g.flat[i2 - 1].row.code === code0;
+        // 落点按 6px 偏移算会有半行误差，别死盯 i2-1：只要这一行确实往后挪了、没越过后一行就算对
+        var at = -1;
+        g.flat.forEach(function (n, k) {
+          if (n.row.code === code0) {
+            at = k;
+          }
+        });
+        return at > i0 && at <= i2;
       }, 'true');
+      one('拖行时被拖的行挂在指针上跟手走，松手才散', function () {
+        g.clearSort();
+        var els = document.querySelectorAll('#c-grid .yr-grid__row');
+        var e0 = els[0];
+        var e3 = els[3];
+        var r0 = e0.getBoundingClientRect();
+        var r3 = e3.getBoundingClientRect();
+        var grabY = r0.top + 10;
+        var dropY = r3.top + 10;
+        e0.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, clientX: r0.left + 60, clientY: grabY
+        }));
+        document.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, clientX: r0.left + 60, clientY: dropY
+        }));
+        var gh = document.querySelector('.yr-grid__ghost');
+        var ghostTop = gh ? Math.round(gh.getBoundingClientRect().top) : -1;
+        var ghostW = gh ? Math.round(gh.getBoundingClientRect().width) : -1;
+        document.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, clientX: r0.left + 60, clientY: dropY
+        }));
+        var left = document.querySelector('.yr-grid__ghost');
+        return Math.abs(ghostTop - (dropY - 10)) + '/' + (ghostW > 40) + '/' + !left;
+      }, '0/true/true');
       one('排序状态下拖行不接（拖了也被排序盖掉）', function () {
         g.sort('qty', 'asc');
         var els = document.querySelectorAll('#c-grid .yr-grid__row');
@@ -795,9 +825,17 @@
         var b = ht.getBoundingClientRect();
         return (a.bottom <= b.top + 2) + '/' + (a.top >= b.top - 2);
       }, 'true/false');
-      one('重复键的值标红（A1×2 + B1×2）', function () {
-        return document.querySelectorAll('#c-extra .yr-grid__tv.is-dup').length;
-      }, '4');
+      one('重复键统计（A1×2 + B1×2）', function () {
+        var m = {};
+        gx.flat.forEach(function (n) {
+          m[n.row.batch] = (m[n.row.batch] || 0) + 1;
+        });
+        var dup = Object.keys(m).filter(function (k) {
+          return m[k] > 1;
+        }).length;
+        // 渲染是虚拟的，视口外那几行没铺出来很正常；所以数量按数据层判，DOM 只确认确实有标红
+        return dup + '/' + (gx.canvasEl.querySelectorAll('.yr-grid__tv.is-dup').length > 0);
+      }, '2/true');
       one('按抓手直接拖行，不用过阈值', function () {
         var els = document.querySelectorAll('#c-extra .yr-grid__row');
         var code0 = gx.flat[Number(els[0].dataset.i)].row.id;

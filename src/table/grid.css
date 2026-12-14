@@ -4,7 +4,7 @@
  * @name        数据表格样式
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 0 7.6
+ * @size-budget 0 8
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -181,6 +181,29 @@
 
 .yr-grid__row.is-drag .yr-grid__td {
   background: var(--yr-color-accent-weak);
+}
+
+/* 拖影：克隆出来那一行挂在 body 上跟手走，看着像把行拎起来了 */
+.yr-grid__ghost {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--yr-color-surface);
+  border-radius: var(--yr-radius-sm);
+  box-shadow: 0 var(--yr-space-1) var(--yr-space-3) var(--yr-color-mask),
+    inset 0 0 0 1px var(--yr-color-accent);
+  /* 描边走 inset 阴影而不是 border：border 要占高度，拖影里那行会被挤得露出下一行 */
+  pointer-events: none;
+}
+
+.yr-grid__ghost .yr-grid__row {
+  position: static;
+  width: 100%;
+}
+
+.yr-grid__ghost .yr-grid__grip {
+  opacity: 1;
 }
 
 /* 过滤行的上下留白不要：输入框自己有高度，包一层 padding 就是白吃一行像素 */
