@@ -1,5 +1,14 @@
 # YRUI　前端框架
 
+<p>
+  <a href="LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-3da639.svg"></a>
+  <a href="https://github.com/mrtx-cn/yr-ui/releases"><img alt="版本" src="https://img.shields.io/badge/version-v0.1.0%20pre--alpha-orange.svg"></a>
+  <img alt="全量体积：≤300 KB gzip" src="https://img.shields.io/badge/bundle-%E2%89%A4300%20KB%20gzip-blue.svg">
+  <img alt="第三方依赖：0" src="https://img.shields.io/badge/dependencies-0-brightgreen.svg">
+  <img alt="浏览器：ES2022" src="https://img.shields.io/badge/browsers-ES2022-brightgreen.svg">
+  <img alt="语言：zh-CN | en" src="https://img.shields.io/badge/lang-zh--CN%20%7C%20en-lightgrey.svg">
+</p>
+
 > 同一套代码，PC 上是桌面，手机上是 App。不用再为会员端单独做一套后台。
 
 **当前状态：pre-alpha。** 设计已在 `docs\` 定稿，源码 `src\` 尚未开始。本仓库目前是规范基线。

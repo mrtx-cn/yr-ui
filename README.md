@@ -1,5 +1,14 @@
 # YRUI
 
+<p>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3da639.svg"></a>
+  <a href="https://github.com/mrtx-cn/yr-ui/releases"><img alt="Version" src="https://img.shields.io/badge/version-v0.1.0%20pre--alpha-orange.svg"></a>
+  <img alt="Bundle: <= 300 KB gzip" src="https://img.shields.io/badge/bundle-%E2%89%A4300%20KB%20gzip-blue.svg">
+  <img alt="Dependencies: 0" src="https://img.shields.io/badge/dependencies-0-brightgreen.svg">
+  <img alt="Browsers: ES2022" src="https://img.shields.io/badge/browsers-ES2022-brightgreen.svg">
+  <img alt="Languages: zh-CN | en" src="https://img.shields.io/badge/lang-zh--CN%20%7C%20en-lightgrey.svg">
+</p>
+
 > A front-end UI framework that runs the same code on PC and mobile.
 > Same source, one desktop, no separate admin for mobile users.
 
