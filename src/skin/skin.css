@@ -1,0 +1,136 @@
+/*
+ * yrui · skin
+ * 第二层：皮肤令牌。整份 YRUI 只有这里允许出现颜色字面量与基础 px——
+ * 它就是令牌的定义处，别处一律 var(--yr-*)。规格见 docs\皮肤与令牌.md 第三节。
+ */
+
+/* ---------- 亮色（默认） ---------- */
+:root {
+  color-scheme: light;
+
+  --yr-color-bg: #f5f6f8;
+  --yr-color-surface: #ffffff;
+  --yr-color-surface-2: #fcfdfe;
+  --yr-color-fg: #1d2330;
+  --yr-color-fg-weak: #5b6577;
+  --yr-color-fg-invert: #ffffff;
+  --yr-color-line: #e3e6eb;
+  --yr-color-line-strong: #c3cbd9;
+  --yr-color-accent: #2f6bff;
+  --yr-color-accent-weak: #eaf0ff;
+  --yr-color-accent-fg: #ffffff;
+  --yr-color-ok: #12a150;
+  --yr-color-ok-weak: #e8f7ee;
+  --yr-color-warn: #d98216;
+  --yr-color-warn-weak: #fff4e2;
+  --yr-color-danger: #d93b3b;
+  --yr-color-danger-weak: #ffe9e9;
+  --yr-color-mask: rgba(15, 22, 32, 0.45);
+
+  /* 尺寸：全部由 --fscale 派生，不设第二套缩放变量 */
+  --fscale: 1;
+  --yr-size-ctl-h: calc(32px * var(--fscale));
+  --yr-size-ctl-h-sm: calc(26px * var(--fscale));
+  --yr-size-icon: calc(16px * var(--fscale));
+  --yr-space-1: calc(4px * var(--fscale));
+  --yr-space-2: calc(8px * var(--fscale));
+  --yr-space-3: calc(12px * var(--fscale));
+  --yr-space-4: calc(16px * var(--fscale));
+  --yr-space-5: calc(24px * var(--fscale));
+  --yr-space-6: calc(32px * var(--fscale));
+  --yr-radius-sm: 4px;
+  --yr-radius-md: 8px;
+  --yr-radius-lg: 12px;
+  --yr-radius-pill: 999px;
+
+  /* 字体：行高与字号同步乘 --fscale，否则放大字会挤行 */
+  --yr-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans SC",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --yr-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --yr-font-size-sm: calc(12px * var(--fscale));
+  --yr-font-size-base: calc(14px * var(--fscale));
+  --yr-font-size-lg: calc(16px * var(--fscale));
+  --yr-font-size-xl: calc(18px * var(--fscale));
+  --yr-font-size-title: calc(20px * var(--fscale));
+  --yr-line-height: 1.5;
+
+  --yr-shadow-1: 0 1px 2px rgba(15, 22, 32, 0.06);
+  --yr-shadow-2: 0 4px 16px rgba(15, 22, 32, 0.1);
+  --yr-shadow-3: 0 12px 32px rgba(15, 22, 32, 0.18);
+
+  --yr-z-win: 1000;
+  --yr-z-menu: 2000;
+  --yr-z-dialog: 3000;
+  --yr-z-tip: 4000;
+
+  --yr-motion-fast: 120ms;
+  --yr-motion-base: 200ms;
+  --yr-motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --yr-focus-ring: 0 0 0 3px var(--yr-color-accent-weak);
+
+  /* RTL 预留：本期不做，方向敏感的图标用 scaleX(var(--yr-dir)) 即可跟上 */
+  --yr-dir: 1;
+}
+
+/* ---------- 暗色 ---------- */
+[data-yr-theme="dark"] {
+  color-scheme: dark;
+
+  --yr-color-bg: #14181f;
+  --yr-color-surface: #1d2330;
+  --yr-color-surface-2: #232b3a;
+  --yr-color-fg: #e6ebf3;
+  --yr-color-fg-weak: #9aa6b8;
+  --yr-color-fg-invert: #0f1620;
+  --yr-color-line: #2c3546;
+  --yr-color-line-strong: #3a4558;
+  --yr-color-accent: #4d84ff;
+  --yr-color-accent-weak: #1e2a45;
+  --yr-color-ok: #35c46f;
+  --yr-color-ok-weak: #16301f;
+  --yr-color-warn: #e8a33c;
+  --yr-color-warn-weak: #33260f;
+  --yr-color-danger: #ef5b5b;
+  --yr-color-danger-weak: #3a1a1a;
+  --yr-color-mask: rgba(0, 0, 0, 0.6);
+
+  --yr-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --yr-shadow-2: 0 4px 16px rgba(0, 0, 0, 0.48);
+  --yr-shadow-3: 0 12px 32px rgba(0, 0, 0, 0.56);
+  --yr-focus-ring: 0 0 0 3px var(--yr-color-accent);
+}
+
+/* ---------- 尺寸联动：只提供四档，超出布局会挤爆 ---------- */
+[data-yr-fscale="110"] {
+  --fscale: 1.1;
+}
+
+[data-yr-fscale="120"] {
+  --fscale: 1.2;
+}
+
+[data-yr-fscale="130"] {
+  --fscale: 1.3;
+}
+
+/* 触控优先的设备把控件抬高到 36px（手机档），仍乘 --fscale */
+@media (pointer: coarse) {
+  :root {
+    --yr-size-ctl-h: calc(36px * var(--fscale));
+  }
+}
+
+/* 高对比偏好：只加粗边框，不换配色，避免状态色失去语义 */
+@media (prefers-contrast: more) {
+  :root {
+    --yr-color-line: var(--yr-color-line-strong);
+  }
+}
+
+/* 动效偏好：只压动效，不动布局与颜色 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --yr-motion-fast: 1ms;
+    --yr-motion-base: 1ms;
+  }
+}

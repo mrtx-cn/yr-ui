@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 内核自检 — core / util / skin</title>
+<!-- 首帧防闪：唯一允许的内联脚本（皮肤与令牌.md 第四节） -->
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  /* 自检页自己的样式，不算控件 CSS，可以写死一点 */
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+  }
+  h1 {
+    font-size: var(--yr-font-size-title);
+    margin: 0 0 4px;
+  }
+  .sub {
+    color: var(--yr-color-fg-weak);
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  button {
+    height: var(--yr-size-ctl-h);
+    padding-inline: 16px;
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    color: var(--yr-color-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+  li {
+    margin-block: 2px;
+  }
+  .ok {
+    color: var(--yr-color-ok);
+  }
+  .bad {
+    color: var(--yr-color-danger);
+    font-weight: 600;
+  }
+  .sum {
+    font-weight: 600;
+  }
+  code {
+    font-family: var(--yr-font-mono);
+    background: var(--yr-color-surface-2);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    padding: 0 4px;
+  }
+</style>
+</head>
+<body>
+
+<h1>YRUI 内核自检</h1>
+<p class="sub">覆盖 core / util / skin 三件。全部数据为页内静态 JSON，不发任何请求（测试与数据.md）。</p>
+
+<div class="card">
+  <div class="row">
+    <button id="btnTheme" type="button">切换主题</button>
+    <button id="btnFs100" type="button">100%</button>
+    <button id="btnFs120" type="button">120%</button>
+    <button id="btnRed" type="button">把时间替换成红色实现</button>
+    <button id="btnReset" type="button">恢复默认时间实现</button>
+  </div>
+  <p class="sub" id="skinInfo" style="margin:8px 0 0">—</p>
+</div>
+
+<div class="card">
+  <p class="sum" id="summary">正在自检…</p>
+  <ul id="results"></ul>
+</div>
+
+<div class="card">
+  <p class="sum">固定样本（来自页内 JSON）</p>
+  <ul id="fixtures"></ul>
+</div>
+
+<!-- 静态 JSON：自检用的固定样本。没有服务器，也不 fetch -->
+<script type="application/json" id="fixtures">
+{
+  "time": [
+    { "ms": 1797079408000, "expect": "2026-12-12 12:43:28 UTC", "note": "UTC 原样输出，不带本机时区" },
+    { "ms": 0, "expect": "1970-01-01 00:00:00 UTC", "note": "纪元零点" }
+  ],
+  "parse": [
+    { "input": "2026-12-11T20:43:28Z", "valid": true },
+    { "input": "2026-12-11T20:43:28+08:00", "valid": true },
+    { "input": "2026-12-11 20:43:28", "valid": false, "note": "裸串不猜时区" }
+  ],
+  "esc": [
+    { "input": "<b>&\"'</b>", "expect": "&lt;b&gt;&amp;&quot;&#39;&lt;/b&gt;" }
+  ],
+  "num": [
+    { "input": 1234567.891, "expect": "1,234,567.891", "lang": "en-US" }
+  ]
+}
+</script>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var util = UI.util;
+    var fx = JSON.parse(document.getElementById('fixtures').textContent);
+
+    var resultsEl = document.getElementById('results');
+    var fixturesEl = document.getElementById('fixtures');
+    var summaryEl = document.getElementById('summary');
+
+    function line(list, ok, text) {
+      var li = document.createElement('li');
+      li.className = ok ? 'ok' : 'bad';
+      li.textContent = (ok ? '✓ ' : '✗ ') + text;
+      list.appendChild(li);
+    }
+
+    // 1. 框架自带自检
+    var r = UI.selfTest();
+    r.items.forEach(function (it) {
+      line(resultsEl, it.ok, it.name + (it.ok ? '' : ' → ' + it.error));
+    });
+    summaryEl.textContent = (r.pass ? '自检通过' : '自检失败') + '：' + r.items.length + ' 项';
+    summaryEl.className = 'sum ' + (r.pass ? 'ok' : 'bad');
+
+    // 2. JSON 固定样本
+    fx.time.forEach(function (c) {
+      var got = UI.ext('time.fmt@1')(c.ms);
+      line(fixturesEl, got === c.expect, 'fmtUTC(' + c.ms + ') = ' + got);
+    });
+    fx.parse.forEach(function (c) {
+      var got = UI.ext('time.parse@1')(c.input);
+      line(fixturesEl, (c.valid === !isNaN(got)), 'parseUTC(' + c.input + ') = ' + got);
+    });
+    fx.esc.forEach(function (c) {
+      var got = util.esc(c.input);
+      line(fixturesEl, got === c.expect, 'esc 输出 ' + got);
+    });
+    fx.num.forEach(function (c) {
+      var got = UI.ext('num.fmt@1')(c.input, { lang: c.lang });
+      line(fixturesEl, got === c.expect, 'fmtNum(' + c.input + ') = ' + got);
+    });
+
+    // 3. 令牌读取（读不到说明 skin.css 没生效）
+    var accent = UI.token('color-accent');
+    line(fixturesEl, /^#|rgb/.test(accent), '令牌 --yr-color-accent = ' + accent);
+
+    // 4. 声明式初始化：控件未加载时应 warn 而不是崩
+    var probe = UI.el('div', { 'data-yr': 'grid', 'data-yr-options': '{"height":"100%"}' });
+    document.body.appendChild(probe);
+    var n = UI.scan(probe.parentNode);
+    line(fixturesEl, n === 0, '未加载的声明式节点被跳过（scan 返回 ' + n + '）');
+    probe.remove();
+
+    // 5. 交互区
+    var infoEl = document.getElementById('skinInfo');
+    function info() {
+      infoEl.textContent = '主题 ' + UI.skin.theme() + '（偏好 ' + UI.skin.fscale() + '% 缩放档）';
+    }
+    info();
+    document.getElementById('btnTheme').addEventListener('click', function () {
+      UI.skin.toggle();
+      info();
+    });
+    document.getElementById('btnFs100').addEventListener('click', function () {
+      UI.skin.setFScale(100);
+      info();
+    });
+    document.getElementById('btnFs120').addEventListener('click', function () {
+      UI.skin.setFScale(120);
+      info();
+    });
+    document.getElementById('btnRed').addEventListener('click', function () {
+      // 业务方替换时间实现的示范：加偏移后用 getUTC*，不碰 get*
+      UI.extend('time.fmt@1', function (ms) {
+        return util.fmtUTC(ms + 8 * 3600e3).replace(' UTC', '') + ' UTC+8';
+      });
+      infoEl.textContent = '时间实现已替换为 UTC+8';
+    });
+    document.getElementById('btnReset').addEventListener('click', function () {
+      UI.extend('time.fmt@1', null);
+      infoEl.textContent = '时间实现已恢复默认（UTC）';
+    });
+  })();
+</script>
+</body>
+</html>

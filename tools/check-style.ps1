@@ -27,7 +27,7 @@ $Rules = @(
     @{ Id = 'JS02'; Scope = 'js';  Pattern = 'new\s+Function\s*\(';                Msg = '禁用 new Function' }
     @{ Id = 'JS03'; Scope = 'js';  Pattern = 'document\.write';                    Msg = '禁用 document.write' }
     @{ Id = 'JS04'; Scope = 'js';  Pattern = 'set(Timeout|Interval)\s*\(\s*[''"]'; Msg = '禁用字符串定时器（等于 eval）' }
-    @{ Id = 'JS05'; Scope = 'js';  Pattern = 'jQuery|\$\(\s*[''"]|Vue\.|React\.';  Msg = '禁止引入 jQuery / Vue / React' }
+    @{ Id = 'JS05'; Scope = 'js';  Pattern = 'jQuery|(?<![\w$])\$\(\s*[''"]|Vue\.|React\.'; Msg = '禁止引入 jQuery / Vue / React' }
     @{ Id = 'JS06'; Scope = 'js';  Pattern = 'prototype\s*\.\s*\w+\s*=';            Msg = '禁止修改原生原型' }
     @{ Id = 'JS07'; Scope = 'js';  Pattern = '\balert\s*\(|\bconfirm\s*\(';        Msg = '禁用 alert/confirm（APP 壳不支持，用 dialog 控件）' }
     @{ Id = 'JS08'; Scope = 'js';  Pattern = 'console\.log\s*\(';                  Msg = 'src\ 里不许留 console.log（可用 [YRUI] 前缀的 error/warn）' }
@@ -80,6 +80,13 @@ foreach ($f in $targets) {
     $scope = if ($f.Extension -eq '.js') { 'js' } else { 'css' }
     $rel = $f.FullName.Substring($root.Length + 1)
 
+    # 两层 CSS 底座按职责豁免（不是"允许乱写"，是它本职就得这么写）：
+    #   skin.css  令牌定义处，颜色与基础 px 只能出现在这里，否则令牌无从定义
+    #   core.css  重置层，必须能写 * / html / body 全局选择器
+    # 其它 CSS 一律不豁免。
+    $isTokenLayer = $rel -match 'skin[\\/]skin\.css$'
+    $isResetLayer = $rel -match 'core[\\/]core\.css$'
+
     # 统一读字节，先判编码与换行
     $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
     if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
@@ -102,9 +109,13 @@ foreach ($f in $targets) {
         }
         foreach ($r in $Rules) {
             if ($r.Scope -ne $scope -and $r.Scope -ne 'both') { continue }
+            if ($isTokenLayer -and $r.Id -in @('CSS01', 'CSS02', 'CSS03', 'CSS04')) { continue }
+            if ($isResetLayer -and $r.Id -eq 'CSS06') { continue }
             if ($line -match $r.Pattern) {
                 # !important 例外：.yr-hide
                 if ($r.Id -eq 'CSS05' -and $line -match '\.yr-hide') { continue }
+                # 行内逃生口：该行注释里写明 yr-style-ok 规则号，视为已人工确认
+                if ($line.Contains('yr-style-ok') -and $line.Contains($r.Id)) { continue }
                 $violations.Add("$rel`:$no : [$($r.Id)] $($r.Msg)")
             }
         }

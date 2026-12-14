@@ -1,0 +1,469 @@
+/*!
+ * yrui · util
+ * @control     util
+ * @name        工具库
+ * @group       内核
+ * @dep         core
+ * @size-budget 8 0.4
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+(function (global) {
+  'use strict';
+
+  var YR = global.YR || (global.YR = {});
+  var UI = YR.UI || (YR.UI = {});
+  var util = UI.util || (UI.util = {});
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  // ---------------------------------------------------------------------
+  // 一、时间（全球化约定.md：只认 UTC，零时区机制）
+  // 全部走 getUTC*，一旦用了 getHours() 就会把本机时区叠进来，
+  // 海外机器上直接错——这是唯一的技术要点，换实现的人也照这条抄。
+  // ---------------------------------------------------------------------
+
+  /**
+   * 时间戳格式化为 UTC 字符串。
+   * @param {number} ts 毫秒时间戳
+   * @param {string} [pattern] 格式串，支持 YYYY MM DD HH mm ss SSS
+   * @returns {string} 默认 '2026-12-11 12:43:28 UTC'
+   * @example
+   * util.fmtUTC(Date.UTC(2026, 11, 11, 12, 43, 28)); // '2026-12-11 12:43:28 UTC'
+   */
+  util.fmtUTC = function (ts, pattern) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) {
+      return '';
+    }
+    if (!pattern) {
+      return util.fmtUTC(ts, 'YYYY-MM-DD HH:mm:ss') + ' UTC';
+    }
+    var map = {
+      YYYY: String(d.getUTCFullYear()),
+      MM: pad2(d.getUTCMonth() + 1),
+      DD: pad2(d.getUTCDate()),
+      HH: pad2(d.getUTCHours()),
+      mm: pad2(d.getUTCMinutes()),
+      ss: pad2(d.getUTCSeconds()),
+      SSS: ('00' + d.getUTCMilliseconds()).slice(-3)
+    };
+    return pattern.replace(/YYYY|SSS|MM|DD|HH|mm|ss/g, function (tok) {
+      return map[tok];
+    });
+  };
+
+  /**
+   * 字符串转时间戳，按 UTC 解释。
+   * 只认带 Z 或带偏移量的 ISO 串；裸串 '2026-12-11 20:43:28' 返回 NaN，
+   * 因为"裸串算哪个时区"是业务决策，框架不猜（见 扩展接口约定.md 第三节）。
+   * @param {string|number} s 时间字符串或时间戳
+   * @returns {number} 毫秒时间戳，无法解析返回 NaN
+   */
+  util.parseUTC = function (s) {
+    if (typeof s === 'number') {
+      return s;
+    }
+    if (typeof s !== 'string' || !/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) {
+      return NaN;
+    }
+    return Date.parse(s);
+  };
+
+  /**
+   * 相对时间。
+   * @param {number} deltaMs 差值（毫秒，正数表示过去）
+   * @param {string} [lang] 语言，默认文档语言
+   * @returns {string} 如 '3 小时前'
+   */
+  util.rel = function (deltaMs, lang) {
+    var zh = !lang || lang.indexOf('zh') === 0;
+    var abs = Math.abs(deltaMs);
+    var sec = Math.floor(abs / 1000);
+    var units = zh
+      ? [[60, '秒'], [60, '分钟'], [24, '小时'], [30, '天'], [12, '个月'], [Infinity, '年']]
+      : [[60, 'second'], [60, 'minute'], [24, 'hour'], [30, 'day'], [12, 'month'], [Infinity, 'year']];
+    var val = sec;
+    var name = units[0][1];
+    for (var i = 0; i < units.length; i++) {
+      name = units[i][1];
+      if (val < units[i][0]) {
+        break;
+      }
+      val = Math.floor(val / units[i][0]);
+    }
+    if (sec < 60) {
+      val = sec;
+      name = zh ? '秒' : 'second';
+    }
+    var suffix = zh ? '前' : ' ago';
+    var unitText = zh ? name : name + (val > 1 ? 's' : '');
+    return Math.round(val) + ' ' + unitText + suffix;
+  };
+
+  // ---------------------------------------------------------------------
+  // 二、数字
+  // ---------------------------------------------------------------------
+
+  /**
+   * 数字格式化，默认走 Intl.NumberFormat（不自己写千分位）。
+   * @param {number} n 数字
+   * @param {Object} [opts] Intl.NumberFormat 选项，另支持 opts.lang
+   * @returns {string}
+   */
+  util.fmtNum = function (n, opts) {
+    var o = opts || {};
+    var lang = o.lang || (global.document ? document.documentElement.lang : '') || 'zh-CN';
+    var intlOpts = {};
+    var key;
+    for (key in o) {
+      if (Object.prototype.hasOwnProperty.call(o, key) && key !== 'lang') {
+        intlOpts[key] = o[key];
+      }
+    }
+    try {
+      return new Intl.NumberFormat(lang, intlOpts).format(n);
+    } catch (err) {
+      return String(n);
+    }
+  };
+
+  /**
+   * 限幅。
+   * @param {number} v 值
+   * @param {number} min 下界
+   * @param {number} max 上界
+   * @returns {number}
+   */
+  util.clamp = function (v, min, max) {
+    return v < min ? min : (v > max ? max : v);
+  };
+
+  /**
+   * '12px' → 12。
+   * @param {string|number} v 带单位的值
+   * @returns {number} 数值，无法解析返回 0
+   */
+  util.px = function (v) {
+    var n = parseFloat(v);
+    return isNaN(n) ? 0 : n;
+  };
+
+  /**
+   * 宽松转数字。
+   * @param {*} v 任意值
+   * @param {number} [def] 兜底值
+   * @returns {number}
+   */
+  util.num = function (v, def) {
+    var n = parseFloat(v);
+    return isNaN(n) ? (def === undefined ? 0 : def) : n;
+  };
+
+  // ---------------------------------------------------------------------
+  // 三、字符串与对象
+  // ---------------------------------------------------------------------
+
+  var ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+  /**
+   * HTML 转义。框架的默认输出路径：任何要进 HTML 的外部数据先过它。
+   * @param {*} s 任意值
+   * @returns {string} 转义后的字符串
+   */
+  util.esc = function (s) {
+    if (s === null || s === undefined) {
+      return '';
+    }
+    return String(s).replace(/[&<>"']/g, function (ch) {
+      return ESC_MAP[ch];
+    });
+  };
+
+  /**
+   * 判断是否纯对象（不含数组、Date、类实例）。
+   * @param {*} v 任意值
+   * @returns {boolean}
+   */
+  util.isPlain = function (v) {
+    if (!v || typeof v !== 'object') {
+      return false;
+    }
+    var proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  };
+
+  /**
+   * 深合并。只合并纯对象，数组整体替换；不碰原型链。
+   * @param {Object} target 目标（会被改）
+   * @param {Object} source 来源
+   * @returns {Object} target
+   */
+  util.deepMerge = function (target, source) {
+    if (!util.isPlain(source)) {
+      return target;
+    }
+    var key;
+    for (key in source) {
+      if (!Object.prototype.hasOwnProperty.call(source, key)) {
+        continue;
+      }
+      var sv = source[key];
+      if (util.isPlain(sv) && util.isPlain(target[key])) {
+        util.deepMerge(target[key], sv);
+      } else if (Array.isArray(sv)) {
+        target[key] = sv.slice();
+      } else {
+        target[key] = sv;
+      }
+    }
+    return target;
+  };
+
+  var seq = 0;
+
+  /**
+   * 递增 id，给 aria-* 关联用（不用随机数：同一页面里可预测更好排查）。
+   * @param {string} [prefix] 前缀
+   * @returns {string} 如 'yr-7'
+   */
+  util.uid = function (prefix) {
+    seq++;
+    return (prefix || 'yr') + '-' + seq;
+  };
+
+  // ---------------------------------------------------------------------
+  // 四、节奏控制
+  // ---------------------------------------------------------------------
+
+  /**
+   * 防抖。
+   * @param {Function} fn 回调
+   * @param {number} [wait] 等待毫秒，默认 200
+   * @returns {Function} 包装后的函数，带 cancel() / flush()
+   */
+  util.debounce = function (fn, wait) {
+    var timer = null;
+    var lastArgs = null;
+    var delay = wait === undefined ? 200 : wait;
+    function wrapped() {
+      lastArgs = arguments;
+      if (timer) {
+        clearTimeout(timer);
+      }
+      timer = setTimeout(function () {
+        timer = null;
+        fn.apply(null, lastArgs);
+      }, delay);
+    }
+    wrapped.cancel = function () {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    wrapped.flush = function () {
+      wrapped.cancel();
+      if (lastArgs) {
+        fn.apply(null, lastArgs);
+      }
+    };
+    return wrapped;
+  };
+
+  /**
+   * 节流（尾部补一次，保证最后一次输入不丢）。
+   * @param {Function} fn 回调
+   * @param {number} [wait] 间隔毫秒，默认 100
+   * @returns {Function} 包装后的函数，带 cancel()
+   */
+  util.throttle = function (fn, wait) {
+    var last = 0;
+    var timer = null;
+    var delay = wait === undefined ? 100 : wait;
+    function wrapped() {
+      var args = arguments;
+      var now = Date.now();
+      var left = delay - (now - last);
+      if (left <= 0) {
+        last = now;
+        fn.apply(null, args);
+        return;
+      }
+      if (!timer) {
+        timer = setTimeout(function () {
+          timer = null;
+          last = Date.now();
+          fn.apply(null, args);
+        }, left);
+      }
+    }
+    wrapped.cancel = function () {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    return wrapped;
+  };
+
+  // ---------------------------------------------------------------------
+  // 五、图标（内置 sprite，换图标集请替换 icon.get@1）
+  // ---------------------------------------------------------------------
+  var ICONS = {
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    check: '<path d="M4 12l5 5L20 6"/>',
+    chevron: '<path d="M6 9l6 6 6-6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/>',
+    warn: '<path d="M12 3l9 17H3z"/><path d="M12 9v5M12 17h.01"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    edit: '<path d="M4 20h4L20 8l-4-4L4 16z"/>'
+  };
+
+  /**
+   * 取图标 SVG 内容（24×24，描边走 currentColor）。
+   * @param {string} name 图标名
+   * @returns {string} SVG 内部片段；未知名返回空串
+   */
+  util.icon = function (name) {
+    return ICONS[name] || '';
+  };
+
+  /**
+   * 造一个完整 svg 元素，供控件直接用。
+   * @param {string} name 图标名
+   * @param {string} [cls] 类名
+   * @returns {SVGElement}
+   */
+  util.iconEl = function (name, cls) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('aria-hidden', 'true');
+    if (cls) {
+      svg.setAttribute('class', cls);
+    }
+    // 内置图标是常量字符串，不是外部数据，这里的 innerHTML 安全（安全基线 2.1）
+    svg.innerHTML = ICONS[name] || ''; // yr-style-ok JS10 常量表，无外部数据
+    return svg;
+  };
+
+  // ---------------------------------------------------------------------
+  // 六、九扩展点默认实现（扩展接口约定.md 第二节）
+  // 这里是唯一允许直接引用具体函数的表。
+  // ---------------------------------------------------------------------
+
+  UI._def('time.fmt@1', function (ms, opts) {
+    return util.fmtUTC(ms, opts && opts.pattern);
+  });
+
+  UI._def('time.parse@1', function (s) {
+    return util.parseUTC(s);
+  });
+
+  UI._def('time.rel@1', function (deltaMs, lang) {
+    return util.rel(deltaMs, lang);
+  });
+
+  UI._def('num.fmt@1', function (n, opts) {
+    return util.fmtNum(n, opts);
+  });
+
+  UI._def('i18n.load@1', function (lang) {
+    if (global.__YRU_I18N__ && global.__YRU_I18N__[lang]) {
+      return Promise.resolve(global.__YRU_I18N__[lang]);
+    }
+    var base = util.i18nBase || 'i18n/';
+    return UI._defLoad(base + lang + '.json');
+  });
+
+  UI._def('i18n.miss@1', function (key) {
+    return key;
+  });
+
+  UI._def('data.load@1', function (url) {
+    return UI._defLoad(url);
+  });
+
+  UI._def('icon.get@1', function (name) {
+    return util.icon(name);
+  });
+
+  UI._def('log@1', function (level, msg, data) {
+    var text = '[YRUI] ' + msg;
+    if (level === 'error' || level === 'warn') {
+      var fn = console[level] || console.error;
+      fn.call(console, text, data === undefined ? '' : data);
+      return;
+    }
+    if (UI.debug) {
+      console.debug(text, data === undefined ? '' : data);
+    }
+  });
+
+  /**
+   * 统一取 JSON。file:// 下 fetch 不可用，直接给出可操作的提示，
+   * 而不是抛一个看不懂的 CORS 错误。
+   * @param {string} url 地址
+   * @returns {Promise<Object>} 解析后的 JSON
+   */
+  UI._defLoad = function (url) {
+    if (global.location && global.location.protocol === 'file:') {
+      return Promise.reject(new Error('[YRUI] file:// 下取不到 ' + url
+        + '，请注入 __YRU_DATA__ 或替换 data.load@1'));
+    }
+    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
+      if (!res.ok) {
+        var err = new Error('[YRUI] HTTP ' + res.status + '：' + url);
+        err.status = res.status;
+        err.url = url;
+        throw err;
+      }
+      return res.json();
+    });
+  };
+
+  // ---------------------------------------------------------------------
+  // 七、自检
+  // ---------------------------------------------------------------------
+
+  UI.selfTest.extend('util: fmtUTC 固定样本（2026-12-11 12:43:28 UTC）', function () {
+    var got = UI.ext('time.fmt@1')(Date.UTC(2026, 11, 11, 12, 43, 28));
+    if (got !== '2026-12-11 12:43:28 UTC') {
+      throw new Error('得到 ' + got);
+    }
+  });
+
+  UI.selfTest.extend('util: parseUTC 拒绝裸串', function () {
+    if (!isNaN(UI.ext('time.parse@1')('2026-12-11 20:43:28'))) {
+      throw new Error('裸串被当成了合法时间，时区归属不该由框架猜');
+    }
+  });
+
+  UI.selfTest.extend('util: esc 转义五个字符', function () {
+    if (UI.util.esc('<a href="x">&\'</a>') !== '&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;') {
+      throw new Error('转义结果不对');
+    }
+  });
+
+  UI.selfTest.extend('util: 扩展点替换与恢复', function () {
+    var before = UI.ext('time.fmt@1')(0);
+    UI.extend('time.fmt@1', function () {
+      return 'X';
+    });
+    if (UI.ext('time.fmt@1')(0) !== 'X') {
+      throw new Error('替换未生效');
+    }
+    UI.extend('time.fmt@1', null);
+    if (UI.ext('time.fmt@1')(0) !== before) {
+      throw new Error('恢复默认失败');
+    }
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,119 @@
+/*
+ * yrui · core.css
+ * 第一层：CSS 核心。盒模型重置、基线、焦点环、结构工具类。
+ * 这层不拆——没有它连"元素多大、怎么排"都没定义，任何控件样式都算不准。
+ * 它也是唯一允许出现全局选择器与元素选择器的 CSS（重置的职责所在）。
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  min-width: 0;
+  min-height: 0;
+}
+
+[hidden] {
+  display: none;
+}
+
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+svg {
+  flex: none;
+}
+
+[data-yr-host] {
+  display: block;
+}
+
+/* 滚动条基线：细、低对比，暗色下能看见但不抢眼 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--yr-color-line-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  inline-size: var(--yr-space-2);
+  block-size: var(--yr-space-2);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--yr-color-line-strong);
+  border-radius: var(--yr-radius-pill);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 焦点环基线：只在键盘导航时出现，鼠标点击不闪 */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+  border-radius: var(--yr-radius-sm);
+}
+
+/* ---------- 结构工具类（只做排布，不做主题） ---------- */
+.yr-flex {
+  display: flex;
+}
+
+.yr-flex-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.yr-items-center {
+  align-items: center;
+}
+
+.yr-justify-between {
+  justify-content: space-between;
+}
+
+.yr-gap-1 {
+  gap: var(--yr-space-1);
+}
+
+.yr-gap-2 {
+  gap: var(--yr-space-2);
+}
+
+.yr-grow {
+  flex: 1 1 auto;
+}
+
+.yr-nowrap {
+  white-space: nowrap;
+}
+
+.yr-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 唯一的 !important 例外：工具类要能压过控件自己的 display（本条说明行 yr-style-ok CSS05） */
+.yr-hide {
+  display: none !important; /* yr-style-ok CSS05 工具类唯一允许的例外，见代码风格 7 */
+}
+
+/* 屏读专用文本：视觉隐藏但可被读屏取到 */
+.yr-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

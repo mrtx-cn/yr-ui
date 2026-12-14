@@ -1,0 +1,670 @@
+/*!
+ * yrui · core
+ * @control     core
+ * @name        内核
+ * @group       内核
+ * @dep
+ * @size-budget 12 3
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+(function (global) {
+  'use strict';
+
+  var YR = global.YR || (global.YR = {});
+  var UI = YR.UI || (YR.UI = {});
+
+  UI.version = '0.1.0';
+
+  // ---------------------------------------------------------------------
+  // 一、扩展点（扩展接口约定.md 第一节）
+  // 默认实现由 util.js 用 UI._def() 注入，本文件不写任何具体实现，
+  // 这样"框架内部只能经 ext() 取实现"这条纪律在源码层面就成立。
+  // ---------------------------------------------------------------------
+  var DEF = Object.create(null);
+  var OVR = new Map();
+
+  /**
+   * 注册默认实现。仅框架内部使用（util.js / 未来的控件）。
+   * @param {string} id 扩展点 id，含 @n 版本后缀
+   * @param {Function} fn 默认实现
+   */
+  UI._def = function (id, fn) {
+    DEF[id] = fn;
+  };
+
+  /**
+   * 替换或恢复扩展点实现。
+   * @param {string} id 白名单内的扩展点 id
+   * @param {Function|null} fn 替换实现；传 null 恢复默认
+   * @returns {Object} YR.UI，便于链式调用
+   * @throws {Error} id 不在白名单时抛错，不静默失效
+   * @example
+   * YR.UI.extend('time.fmt@1', function (ms) { return new Date(ms).toISOString(); });
+   */
+  UI.extend = function (id, fn) {
+    if (!(id in DEF)) {
+      throw new Error('[YRUI] 未知扩展点：' + id);
+    }
+    if (fn === null || fn === undefined) {
+      OVR.delete(id);
+    } else if (typeof fn === 'function') {
+      OVR.set(id, fn);
+    } else {
+      throw new TypeError('[YRUI] 扩展点实现必须是函数或 null：' + id);
+    }
+    return UI;
+  };
+
+  /**
+   * 取扩展点当前实现。框架内部唯一取用入口，禁止直调默认实现。
+   * @param {string} id 扩展点 id
+   * @returns {Function} 替换实现或默认实现
+   */
+  UI.ext = function (id) {
+    var fn = OVR.get(id) || DEF[id];
+    if (typeof fn !== 'function') {
+      throw new Error('[YRUI] 扩展点未注册：' + id);
+    }
+    return fn;
+  };
+
+  // ---------------------------------------------------------------------
+  // 二、DOM
+  // 不做选择器引擎（不抄 Sizzle），浏览器原生够用。
+  // ---------------------------------------------------------------------
+
+  /**
+   * querySelector 包装。
+   * @param {string} sel CSS 选择器
+   * @param {Element|Document} [root] 查找根，默认 document
+   * @returns {Element|null}
+   */
+  UI.$ = function (sel, root) {
+    return (root || document).querySelector(sel);
+  };
+
+  /**
+   * querySelectorAll 包装，返回真数组（可直接 forEach / map）。
+   * @param {string} sel CSS 选择器
+   * @param {Element|Document} [root] 查找根，默认 document
+   * @returns {Element[]}
+   */
+  UI.$$ = function (sel, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  };
+
+  /**
+   * 建节点。
+   * 文本一律走 textContent，不接受 html 选项——这是安全基线里的默认输出路径，
+   * 想插富文本必须自己去净化，框架不给这个口子。
+   * @param {string} tag 标签名
+   * @param {Object} [attrs] 属性表。class/text/style(对象)/其余走 setAttribute
+   * @param {Array|Node|string} [children] 子节点
+   * @returns {Element}
+   * @example
+   * YR.UI.el('button', { class: 'yr-btn', text: '确定' });
+   */
+  UI.el = function (tag, attrs, children) {
+    var node = document.createElement(tag);
+    var key;
+    if (attrs) {
+      for (key in attrs) {
+        if (!Object.prototype.hasOwnProperty.call(attrs, key)) {
+          continue;
+        }
+        var val = attrs[key];
+        if (val === null || val === undefined || val === false) {
+          continue;
+        }
+        if (key === 'class' || key === 'className') {
+          node.className = val;
+        } else if (key === 'text') {
+          node.textContent = String(val);
+        } else if (key === 'style' && typeof val === 'object') {
+          for (var prop in val) {
+            if (Object.prototype.hasOwnProperty.call(val, prop)) {
+              node.style.setProperty(prop, val[prop]);
+            }
+          }
+        } else {
+          node.setAttribute(key, val === true ? '' : String(val));
+        }
+      }
+    }
+    appendChildren(node, children);
+    return node;
+  };
+
+  /**
+   * 递归追加子节点。字符串按文本处理，不用 innerHTML。
+   * @param {Element} node 父节点
+   * @param {Array|Node|string} [children] 子节点
+   */
+  function appendChildren(node, children) {
+    if (children === null || children === undefined) {
+      return;
+    }
+    if (Array.isArray(children)) {
+      for (var i = 0; i < children.length; i++) {
+        appendChildren(node, children[i]);
+      }
+      return;
+    }
+    if (typeof children === 'string' || typeof children === 'number') {
+      node.appendChild(document.createTextNode(String(children)));
+      return;
+    }
+    if (children.nodeType) {
+      node.appendChild(children);
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // 三、事件
+  // 每个监听配一个 AbortController：解绑只需 abort()，不会漏掉 passive/capture
+  // 组合，也不用记第三个参数到底是什么。
+  // ---------------------------------------------------------------------
+  var EVENTS = new WeakMap();
+
+  /**
+   * 绑定事件。
+   * @param {EventTarget} el 目标
+   * @param {string} type 事件名
+   * @param {Function} fn 处理函数
+   * @param {Object|boolean} [opts] 同 addEventListener 第三参数
+   * @returns {Function} 解绑函数（幂等）
+   */
+  UI.on = function (el, type, fn, opts) {
+    var ctrl = new AbortController();
+    var options = opts && typeof opts === 'object' ? Object.assign({}, opts) : (opts ? { capture: true } : {});
+    options.signal = ctrl.signal;
+    el.addEventListener(type, fn, options);
+
+    var map = EVENTS.get(el);
+    if (!map) {
+      map = new Map();
+      EVENTS.set(el, map);
+    }
+    var key = type + '|' + (options.capture ? '1' : '0');
+    map.set(key, ctrl);
+
+    return function () {
+      ctrl.abort();
+      var m = EVENTS.get(el);
+      if (m) {
+        m.delete(key);
+      }
+    };
+  };
+
+  /**
+   * 解绑事件。
+   * @param {EventTarget} el 目标
+   * @param {string} type 事件名
+   * @param {boolean} [capture] 是否捕获阶段（须与绑定时一致）
+   * @returns {void}
+   */
+  UI.off = function (el, type, capture) {
+    var map = EVENTS.get(el);
+    if (!map) {
+      return;
+    }
+    var key = type + '|' + (capture ? '1' : '0');
+    var ctrl = map.get(key);
+    if (ctrl) {
+      ctrl.abort();
+      map.delete(key);
+    }
+  };
+
+  /**
+   * 解绑某元素上的全部监听。destroy() 里用它一把清干净。
+   * @param {EventTarget} el 目标
+   * @returns {void}
+   */
+  UI.offAll = function (el) {
+    var map = EVENTS.get(el);
+    if (!map) {
+      return;
+    }
+    map.forEach(function (ctrl) {
+      ctrl.abort();
+    });
+    map.clear();
+  };
+
+  // ---------------------------------------------------------------------
+  // 四、时序
+  // ---------------------------------------------------------------------
+
+  /**
+   * DOM 就绪。已就绪时走微任务，保证不会同步回调打乱调用栈。
+   * @param {Function} fn 回调
+   * @returns {void}
+   */
+  UI.ready = function (fn) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        fn();
+      }, { once: true });
+    } else {
+      UI.nextTick(fn);
+    }
+  };
+
+  /**
+   * 微任务。
+   * @param {Function} fn 回调
+   * @returns {Promise<void>}
+   */
+  UI.nextTick = function (fn) {
+    return Promise.resolve().then(fn);
+  };
+
+  var rafQueue = [];
+  var rafPending = false;
+
+  /**
+   * 合帧。同一帧内多次调用只触发一次回调，滚动与拖拽必须用它，
+   * 否则 1000 行表格的滚动会把主线程打满（见 性能基线.md）。
+   * @param {Function} fn 回调，同帧合并
+   * @returns {void}
+   */
+  UI.raf = function (fn) {
+    rafQueue.push(fn);
+    if (rafPending) {
+      return;
+    }
+    rafPending = true;
+    requestAnimationFrame(function () {
+      var list = rafQueue;
+      rafQueue = [];
+      rafPending = false;
+      for (var i = 0; i < list.length; i++) {
+        list[i]();
+      }
+    });
+  };
+
+  // ---------------------------------------------------------------------
+  // 五、令牌读取
+  // 读一次 getComputedStyle 约 0.1ms，但表格每行都读就会爆，所以带缓存。
+  // 主题/缩放变化时由 skin.js 调 UI.token.clear() 失效。
+  // ---------------------------------------------------------------------
+  var tokenCache = new Map();
+
+  /**
+   * 读 `--yr-*` 令牌值。
+   * @param {string} name 令牌名，可写 '--yr-color-accent' 或 'color-accent'
+   * @param {Element} [el] 从哪个元素读，默认 :root
+   * @returns {string} 去空白后的值；未定义返回空串
+   */
+  UI.token = function (name, el) {
+    var key = (name.indexOf('--') === 0 ? name : '--yr-' + name);
+    var cached = tokenCache.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+    var raw = getComputedStyle(el || document.documentElement).getPropertyValue(key);
+    var val = (raw || '').trim();
+    tokenCache.set(key, val);
+    return val;
+  };
+
+  /**
+   * 清空令牌缓存。换主题、改 --fscale 后必须调，否则读到旧值。
+   * @returns {void}
+   */
+  UI.token.clear = function () {
+    tokenCache.clear();
+  };
+
+  // ---------------------------------------------------------------------
+  // 六、控件注册与声明式初始化
+  // ---------------------------------------------------------------------
+  var REGISTRY = new Map();
+  var INSTANCES = new WeakMap();
+
+  /**
+   * 注册控件构造器。控件文件自己调用，core 不反过来依赖控件。
+   * @param {string} id 控件 id，等于文件名
+   * @param {Function} ctor 构造器，建议带静态 describe()
+   * @returns {Function} ctor
+   */
+  UI.define = function (id, ctor) {
+    REGISTRY.set(id, ctor);
+    UI[id] = ctor;
+    return ctor;
+  };
+
+  /**
+   * 取已注册控件。
+   * @param {string} id 控件 id
+   * @returns {Function|undefined}
+   */
+  UI.get = function (id) {
+    return REGISTRY.get(id);
+  };
+
+  /**
+   * 取某元素上挂的控件实例。
+   * @param {Element} el 宿主元素
+   * @returns {Object|undefined}
+   */
+  UI.instanceOf = function (el) {
+    return INSTANCES.get(el);
+  };
+
+  /**
+   * 扫描并初始化 `data-yr` 声明式节点（组包规范 3.3）。
+   * data-yr-options 只接受 JSON 字面量，解析失败记错误并跳过该节点，绝不 eval。
+   * @param {Element|Document} [root] 扫描范围，默认 document
+   * @returns {number} 成功初始化的节点数
+   */
+  UI.scan = function (root) {
+    var nodes = UI.$$('[data-yr]', root || document);
+    var done = 0;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var id = el.getAttribute('data-yr');
+      var ctor = REGISTRY.get(id);
+      if (!ctor) {
+        UI.ext('log@1')('warn', '控件未加载，跳过声明式节点：' + id, el);
+        continue;
+      }
+      var opts = {};
+      var raw = el.getAttribute('data-yr-options');
+      if (raw) {
+        try {
+          opts = JSON.parse(raw);
+        } catch (err) {
+          UI.ext('log@1')('error', 'data-yr-options 不是合法 JSON：' + id, err);
+          continue;
+        }
+      }
+      var inst = new ctor(el, opts);
+      INSTANCES.set(el, inst);
+      done++;
+    }
+    return done;
+  };
+
+  // ---------------------------------------------------------------------
+  // 七、分批加载器（组包规范 13.3 / 13.8）
+  // 只从 manifest.json 读路径，不允许业务直连分片地址。
+  // ---------------------------------------------------------------------
+  var LOADED = new Set();
+  var PENDING = new Map();
+  var INLINED = new Set(['core', 'util', 'skin']);
+  var MANIFEST = null;
+  var CFG = { base: '', manifest: 'manifest.json', concurrency: 4 };
+
+  (function detectBase() {
+    var cur = document.currentScript;
+    if (cur && cur.src) {
+      CFG.base = cur.src.replace(/[^/]*$/, '');
+    }
+  })();
+
+  /**
+   * 读清单。file:// 下读不到 JSON 文件，走注水版（测试与数据.md 双通路）。
+   * @returns {Promise<Object>} manifest 对象
+   */
+  function loadManifest() {
+    if (MANIFEST) {
+      return Promise.resolve(MANIFEST);
+    }
+    if (global.__YRU_MANIFEST__) {
+      MANIFEST = global.__YRU_MANIFEST__;
+      return Promise.resolve(MANIFEST);
+    }
+    return UI.ext('data.load@1')(CFG.base + CFG.manifest).then(function (mf) {
+      MANIFEST = mf;
+      return mf;
+    });
+  }
+
+  /**
+   * 注入一个 <link>。CSS 先到是硬要求：先出裸元素再"跳"成有样式，比慢一点更难看。
+   * @param {string} id 控件 id
+   * @param {Object} chunk 清单里的分片项
+   * @returns {Promise<void>}
+   */
+  function injectCSS(id, chunk) {
+    if (!chunk.css) {
+      return Promise.resolve();
+    }
+    if (document.querySelector('link[data-yrui-ctl="' + id + '"]')) {
+      return Promise.resolve();
+    }
+    return injectOnce('link', {
+      rel: 'stylesheet',
+      href: CFG.base + chunk.css + '?v=' + (chunk.cssVer || '')
+    }, id, 'data-yrui-ctl');
+  }
+
+  /**
+   * 注入一个 <script>。用动态标签而不是 fetch+eval：CSP 允许，file:// 也能用。
+   * @param {string} id 控件 id
+   * @param {Object} chunk 清单里的分片项
+   * @returns {Promise<void>}
+   */
+  function injectJS(id, chunk) {
+    if (!chunk.js) {
+      return Promise.resolve();
+    }
+    return injectOnce('script', {
+      src: CFG.base + chunk.js + '?v=' + (chunk.ver || '')
+    }, id, 'data-yrui-ctl');
+  }
+
+  /**
+   * 注入单个资源，失败重试一次（组包规范 13.3）。
+   * @param {string} tag 标签名
+   * @param {Object} attrs 属性
+   * @param {string} id 归属控件 id
+   * @param {string} markAttr 幂等标记属性名
+   * @returns {Promise<void>}
+   */
+  function injectOnce(tag, attrs, id, markAttr) {
+    var url = attrs.src || attrs.href;
+    function attempt(left) {
+      return new Promise(function (resolve, reject) {
+        var node = document.createElement(tag);
+        var key;
+        for (key in attrs) {
+          if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+            node.setAttribute(key, attrs[key]);
+          }
+        }
+        node.setAttribute(markAttr, id);
+        node.onload = function () {
+          resolve();
+        };
+        node.onerror = function () {
+          node.remove();
+          if (left > 0) {
+            attempt(left - 1).then(resolve, reject);
+            return;
+          }
+          reject(loadError(id, url, tag));
+        };
+        (tag === 'link' ? document.head : document.head).appendChild(node);
+      });
+    }
+    return attempt(1);
+  }
+
+  /**
+   * 造一个带上下文的加载错误。静默吞掉会让用户面对空白桌面（13.7）。
+   * @param {string} id 控件 id
+   * @param {string} url 失败地址
+   * @param {string} kind 资源类型
+   * @returns {Error}
+   */
+  function loadError(id, url, kind) {
+    var err = new Error('[YRUI] ' + kind + ' 加载失败：' + id + ' → ' + url);
+    err.id = id;
+    err.url = url;
+    err.status = 0;
+    return err;
+  }
+
+  /**
+   * 加载单个控件：先补齐依赖，再 CSS，再 JS。
+   * @param {string} id 控件 id
+   * @returns {Promise<void>}
+   */
+  function loadOne(id) {
+    if (LOADED.has(id) || INLINED.has(id)) {
+      LOADED.add(id);
+      return Promise.resolve();
+    }
+    if (PENDING.has(id)) {
+      return PENDING.get(id);
+    }
+    var task = loadManifest().then(function (mf) {
+      var list = mf.chunks || [];
+      var chunk = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === id) {
+          chunk = list[i];
+          break;
+        }
+      }
+      if (!chunk) {
+        throw loadError(id, CFG.manifest, 'manifest');
+      }
+      var deps = chunk.dep || [];
+      return deps.reduce(function (chain, dep) {
+        return chain.then(function () {
+          return loadOne(dep);
+        });
+      }, Promise.resolve()).then(function () {
+        return injectCSS(id, chunk);
+      }).then(function () {
+        return injectJS(id, chunk);
+      });
+    }).then(function () {
+      LOADED.add(id);
+    });
+    PENDING.set(id, task);
+    var cleanup = function () {
+      PENDING.delete(id);
+    };
+    task.then(cleanup, cleanup);
+    return task;
+  }
+
+  /**
+   * 按需加载控件。自动补依赖；已加载的立即 resolve，不发请求。
+   * @param {string|string[]} ids 控件 id 或 id 数组
+   * @returns {Promise<void[]>}
+   * @example
+   * await YR.UI.require('grid');
+   * await YR.UI.require(['grid', 'tree']);
+   */
+  UI.require = function (ids) {
+    var list = Array.isArray(ids) ? ids : [ids];
+    var queue = list.slice();
+    var results = [];
+    // 并发上限 4：再多会跟首屏关键资源抢带宽
+    function next() {
+      if (!queue.length) {
+        return Promise.resolve();
+      }
+      var batch = queue.splice(0, CFG.concurrency);
+      return Promise.all(batch.map(loadOne)).then(function (r) {
+        results = results.concat(r);
+        return next();
+      });
+    }
+    return next().then(function () {
+      return results;
+    });
+  };
+
+  /**
+   * 配置加载器。只在打包产物目录与源码目录不一致时才需要调。
+   * 必须定义在 UI.require 之后——挂属性要求宿主先存在。
+   * @param {{base?: string, manifest?: string}} opts 配置
+   * @returns {void}
+   */
+  UI.require.config = function (opts) {
+    if (opts.base !== undefined) {
+      CFG.base = opts.base;
+    }
+    if (opts.manifest !== undefined) {
+      CFG.manifest = opts.manifest;
+    }
+    MANIFEST = null;
+  };
+
+  /**
+   * 加载清单里的全部分片，等价于引 yrui.all.min.js。
+   * @returns {Promise<void[]>}
+   */
+  UI.require.all = function () {
+    return loadManifest().then(function (mf) {
+      var ids = (mf.chunks || []).map(function (c) {
+        return c.id;
+      });
+      return UI.require(ids);
+    });
+  };
+
+  // ---------------------------------------------------------------------
+  // 八、自检
+  // 任意扩展点替换组合下都要能跑通（扩展接口约定.md 五-4）。
+  // ---------------------------------------------------------------------
+  var TESTS = [];
+
+  /**
+   * 跑自检。先于 extend 定义——extend 要挂在它身上。
+   * @returns {{pass: boolean, items: Array}} 结果
+   */
+  UI.selfTest = function () {
+    var items = [];
+    var pass = true;
+    for (var i = 0; i < TESTS.length; i++) {
+      try {
+        TESTS[i].fn();
+        items.push({ name: TESTS[i].name, ok: true });
+      } catch (err) {
+        pass = false;
+        items.push({ name: TESTS[i].name, ok: false, error: err.message });
+      }
+    }
+    return { pass: pass, items: items };
+  };
+
+  /**
+   * 追加自检项。控件的自检在此登记，不各写各的入口。
+   * @param {string} name 用例名
+   * @param {Function} fn 断言函数，失败请 throw
+   * @returns {void}
+   */
+  UI.selfTest.extend = function (name, fn) {
+    TESTS.push({ name: name, fn: fn });
+  };
+
+  UI.selfTest.extend('core: 未知扩展点必须抛错', function () {
+    var threw = false;
+    try {
+      UI.extend('no.such@1', function () {});
+    } catch (e) {
+      threw = true;
+    }
+    if (!threw) {
+      throw new Error('未知 id 没有抛错，会静默失效');
+    }
+  });
+
+  UI.selfTest.extend('core: el() 的 text 走 textContent', function () {
+    var node = UI.el('div', { text: '<b>x</b>' });
+    if (node.textContent !== '<b>x</b>' || node.children.length !== 0) {
+      throw new Error('文本被当成 HTML 解析了');
+    }
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
