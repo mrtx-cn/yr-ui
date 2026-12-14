@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- `src\table\pagebar.js` / `pagebar.css`：分页器。总条数 / 页码 / 每页条数 / 跳转四件；页码列"首末常在 + 当前页左右各一页 + 省略号"，64 页只画五个数字；跳转框超过 7 页才出现；越界夹住、`setTotal()` 变小自动回落、`total: 0` 算 1 页。实测 4.42 / 1.35，预算按实测记 4.5 / 1.4。
+- `dev\table-test.html`：表格实机页（本轮先落地分页器），11 项断言 + 框架自检共 19 项全过；`docs\img\pagebar-light.png` / `pagebar-dark.png` 两图。
 - `src\container\tip.js` / `tip.css`：提示。悬停 / 聚焦气泡与 `UI.tip.toast()` 提示条同一份代码；气泡全站共用一个元素、位置夹回视口、顶部放不下翻到下方；提示条 `role="status"` + `aria-live="polite"`、最多五条、点一下提前收；`UI.tip.scan()` 一行扫全站 `[data-tip]`。实测 3.46 / 1.31，预算按实测记 3.6 / 1.4。
 - `dev\container-test.html`：新增提示区块与 6 项断言，自检 57 项全过；`?tip=1` 供截图；`docs\img\tip-light.png` / `tip-dark.png` 两图。容器组六件至此全部落地。
 - `src\container\menu.js` / `menu.css`：菜单。右键菜单与下拉菜单同一个类（`openAt(x, y)` / `attach(el)`）；多级子菜单、禁用项、分隔线；位置一律夹回视口、子菜单右侧放不下往左翻；`↑↓` 跳过禁用项、`→` 进子层、`←` 退回上层、`Home` / `End`、`Enter` / 空格选中、`Esc` 连子层一起收；点外面 / 滚动 / 改尺寸自动关。实测 6.41 / 1.32，预算按实测记 6.5 / 1.5。

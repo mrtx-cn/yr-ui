@@ -1,0 +1,86 @@
+/*!
+ * yrui · pagebar
+ * @control     pagebar
+ * @name        分页器样式
+ * @group       表格
+ * @dep         core,util,skin
+ * @size-budget 0 1.4
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-pagebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--yr-space-1);
+  padding: var(--yr-space-2) 0;
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-pagebar__info {
+  margin-inline-end: var(--yr-space-2);
+}
+
+/* 翻页钮、条数选择、跳转框共用一个外形，只差宽度 */
+.yr-pagebar__b,
+.yr-pagebar__size,
+.yr-pagebar__jump {
+  height: var(--yr-size-ctl-h-sm);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-fg);
+  font: inherit;
+}
+
+.yr-pagebar__b {
+  min-width: var(--yr-size-ctl-h-sm);
+  padding: 0 var(--yr-space-2);
+  cursor: pointer;
+}
+
+.yr-pagebar__b:hover:not(:disabled) {
+  border-color: var(--yr-color-accent);
+  color: var(--yr-color-accent);
+}
+
+.yr-pagebar__b.is-on {
+  background: var(--yr-color-accent);
+  border-color: var(--yr-color-accent);
+  color: var(--yr-color-accent-fg);
+}
+
+.yr-pagebar__b:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.yr-pagebar__b:focus-visible,
+.yr-pagebar__size:focus-visible,
+.yr-pagebar__jump:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-pagebar__gap {
+  padding: 0 var(--yr-space-1);
+}
+
+.yr-pagebar__size {
+  margin-inline-start: var(--yr-space-2);
+  padding: 0 var(--yr-space-1);
+}
+
+.yr-pagebar__jumpbox {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+}
+
+.yr-pagebar__jump {
+  width: calc(var(--yr-size-ctl-h-sm) * 1.6);
+  padding: 0 var(--yr-space-1);
+  text-align: center;
+}

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 表格实机页</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/table/pagebar.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  h1 {
+    margin: 0 0 var(--yr-space-3);
+    font-size: var(--yr-font-size-title);
+  }
+  h2 {
+    margin: var(--yr-space-5) 0 var(--yr-space-2);
+    font-size: var(--yr-font-size-lg);
+    color: var(--yr-color-fg-weak);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--yr-space-2);
+    align-items: center;
+  }
+  .demo {
+    height: var(--yr-size-ctl-h);
+    padding: 0 var(--yr-space-3);
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    color: var(--yr-color-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .demo:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+  .box {
+    padding: var(--yr-space-3);
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+  }
+  #log {
+    margin-top: var(--yr-space-3);
+    padding: var(--yr-space-3);
+    min-height: 96px;
+    background: var(--yr-color-surface-2);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    color: var(--yr-color-fg-weak);
+    font-family: var(--yr-font-mono);
+    font-size: var(--yr-font-size-sm);
+    white-space: pre-wrap;
+  }
+  #chk {
+    margin-top: var(--yr-space-4);
+    padding: var(--yr-space-3);
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    font-size: var(--yr-font-size-sm);
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+
+<h1>表格（grid · pagebar）</h1>
+
+<h2>分页器（pagebar）</h2>
+
+<div class="box">
+  <div id="c-page"></div>
+</div>
+
+<h2>事件日志</h2>
+
+<div id="log">（还没有操作）</div>
+
+<div id="chk"></div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/table/pagebar.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var qs = new URLSearchParams(location.search);
+    var log = document.getElementById('log');
+    var lines = [];
+
+    /**
+     * 往日志里追加一行。
+     * @param {string} t 内容
+     * @returns {void}
+     */
+    function say(t) {
+      lines.unshift(UI.util.fmtUTC(Date.now(), 'HH:mm:ss') + '  ' + t);
+      log.textContent = lines.slice(0, 8).join('\n');
+    }
+
+    UI.ready(function () {
+      var want = qs.get('theme');
+      if (want === 'light' || want === 'dark') {
+        UI.skin.setTheme(want);
+      }
+      var pal = qs.get('palette');
+      if (pal === 'ios' || pal === 'dm') {
+        UI.skin.setPalette(pal);
+      }
+
+      var pb = new UI.pagebar('#c-page', { total: 1280, size: 20 });
+      pb.on('change', function (e) {
+        say('翻页：第 ' + e.detail.page + ' 页，每页 ' + e.detail.size + ' 条');
+      });
+      window.__t = { pb: pb };
+
+      if (qs.get('selftest') === '1') {
+        setTimeout(runChecks, 300);
+      }
+    });
+
+    /**
+     * 现场体检：只用公开 API 与 DOM。
+     * @returns {void}
+     */
+    function runChecks() {
+      var rows = [];
+      var one = function (name, fn, want) {
+        var got;
+        try {
+          got = fn();
+          rows.push([name, String(got) === String(want), got + ' / 期望 ' + want]);
+        } catch (e) {
+          rows.push([name, false, (e && e.message) || String(e)]);
+        }
+      };
+
+      var pb = window.__t.pb;
+
+      one('总页数按总条数向上取整', function () {
+        return pb.pages();
+      }, '64');
+      one('长页码列会折成省略号', function () {
+        pb.setPage(30);
+        return Array.prototype.filter.call(pb.host.querySelectorAll('.yr-pagebar__gap'), function (s) {
+          return s.textContent === '…';
+        }).length;
+      }, '2');
+      one('首末页常在，当前页左右各一页', function () {
+        var nums = Array.prototype.map.call(pb.host.querySelectorAll('.yr-pagebar__b'), function (b) {
+          return b.dataset.p;
+        }).slice(1, -1);
+        return nums.join(',');
+      }, '1,29,30,31,64');
+      one('第一页时上一页禁用', function () {
+        pb.setPage(1);
+        return pb.host.querySelector('[aria-label="上一页"]').disabled;
+      }, 'true');
+      one('最后一页时下一页禁用', function () {
+        pb.setPage(64);
+        return pb.host.querySelector('[aria-label="下一页"]').disabled;
+      }, 'true');
+      one('点页码翻页并标 aria-current', function () {
+        pb.setPage(1);
+        var b = pb.host.querySelector('.yr-pagebar__b[data-p="2"]');
+        b.click();
+        var cur = pb.host.querySelector('[aria-current="page"]').dataset.p;
+        return pb.getPage() + '/' + cur;
+      }, '2/2');
+      one('越界自动夹住', function () {
+        pb.setPage(9999);
+        var high = pb.getPage();
+        pb.setPage(-5);
+        return high + '/' + pb.getPage();
+      }, '64/1');
+      one('改每页条数会回到第一页并重算页数', function () {
+        pb.setPage(5);
+        var sel = pb.host.querySelector('.yr-pagebar__size');
+        sel.value = '50';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        return pb.getPage() + '/' + pb.getSize() + '/' + pb.pages();
+      }, '1/50/26');
+      one('跳转框回车能到指定页', function () {
+        var inp = pb.host.querySelector('.yr-pagebar__jump');
+        inp.value = '7';
+        inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        return pb.getPage();
+      }, '7');
+      one('总条数变少时当前页回落', function () {
+        pb.setTotal(30);
+        return pb.getPage() + '/' + pb.pages();
+      }, '1/1');
+      one('一条数据都没有时是 1 页，不出现 0', function () {
+        pb.setTotal(0);
+        return pb.pages() + '/' + pb.getPage();
+      }, '1/1');
+
+      var st = UI.selfTest();
+      st.items.forEach(function (it) {
+        rows.push(['框架自检 · ' + it.name, it.ok, it.error || '']);
+      });
+
+      var box = document.getElementById('chk');
+      var bad = rows.filter(function (r) {
+        return !r[1];
+      });
+      box.textContent = '';
+      var head = document.createElement('div');
+      head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var line = document.createElement('div');
+        line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+        box.appendChild(line);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

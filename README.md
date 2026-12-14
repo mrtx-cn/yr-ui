@@ -104,6 +104,10 @@ Tips `tip` — hover bubbles and toasts from one implementation; bubbles auto-fl
 
 ![YRUI tips, dark theme](docs/img/tip-dark.png)
 
+Pager `pagebar` — a small standalone control; the grid can ship with or without it:
+
+![YRUI pager](docs/img/pagebar-light.png)
+
 ---
 
 ## What it is

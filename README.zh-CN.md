@@ -103,6 +103,10 @@
 
 ![YRUI 提示：深色主题](docs/img/tip-dark.png)
 
+分页器 `pagebar`——独立小控件，表格装不装它都行：
+
+![YRUI 分页器](docs/img/pagebar-light.png)
+
 ---
 
 ## 这是什么
