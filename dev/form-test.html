@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="../src/form/input.css">
 <link rel="stylesheet" href="../src/form/check.css">
 <link rel="stylesheet" href="../src/form/combo.css">
+<link rel="stylesheet" href="../src/form/date.css">
 <style>
   body {
     margin: 0;
@@ -144,6 +145,23 @@
   </div>
 </div>
 
+<h2>日期时间（date）</h2>
+
+<div class="grid">
+  <div class="cell">
+    <span>选日（点标题可钻取到月、年到十年）</span>
+    <div id="c-date"></div>
+  </div>
+  <div class="cell">
+    <span>到分（限 12 月 10 日起）</span>
+    <div id="c-datetime"></div>
+  </div>
+  <div class="cell">
+    <span>区间（点两次定起止）</span>
+    <div id="c-range"></div>
+  </div>
+</div>
+
 <div id="chk"></div>
 
 <script src="../src/core/core.js"></script>
@@ -152,6 +170,7 @@
 <script src="../src/form/input.js"></script>
 <script src="../src/form/check.js"></script>
 <script src="../src/form/combo.js"></script>
+<script src="../src/form/date.js"></script>
 <script>
   (function () {
     'use strict';
@@ -212,9 +231,13 @@
         items: WARE, multiple: true, value: ['a1'], placeholder: '可多选'
       });
       var combo2 = new UI.combo('#c-combo2', { items: WARE, value: 'b1' });
+      var dt1 = new UI.date('#c-date', { value: '2026-12-14' });
+      var dt2 = new UI.date('#c-datetime', { mode: 'datetime', min: '2026-12-10', value: '2026-12-14 09:30' });
+      var dt3 = new UI.date('#c-range', { mode: 'range', value: '2026-12-01', value2: '2026-12-14' });
       window.__form = {
         text: text, pass: pass, search: search, num: num, limit: limit, off: off,
-        box: box, radio: radio, sw: sw, combo: combo, multi: multi, combo2: combo2
+        box: box, radio: radio, sw: sw, combo: combo, multi: multi, combo2: combo2,
+        dt1: dt1, dt2: dt2, dt3: dt3
       };
 
       // ?open=combo 给截图用：headless 里没法点开浮层再截
@@ -222,6 +245,10 @@
       if (op === 'combo') {
         combo.open();
         combo._mark(2);
+      } else if (op === 'date') {
+        dt1.open();
+      } else if (op === 'range') {
+        dt3.open();
       }
 
       // ?scroll=combo 这类锚点参数给截图用，headless 下 #hash 滚动不可靠
@@ -320,6 +347,30 @@
         document.querySelector('#c-multi .yr-combo__tag-x').click();
         return n + '/' + f.multi.getValue().join(',');
       }, '2/c1');
+      one('日期初值与显示一致', function () {
+        return document.querySelector('#c-date .yr-date__view').textContent + '/' + f.dt1.getValue();
+      }, '2026-12-14/2026-12-14');
+      one('日历格数对得上 12 月', function () {
+        f.dt1.open();
+        var n = f.dt1.body.querySelectorAll('.yr-date__cell').length;
+        f.dt1.close();
+        return n;
+      }, '31');
+      one('到分模式取到分钟', function () {
+        f.dt2.setValue('2026-12-20 18:45', null, { silent: true });
+        return f.dt2.getValue();
+      }, '2026-12-20 18:45');
+      one('区间取起止两值', function () {
+        var r = f.dt3.getValue();
+        return r.value + ' ~ ' + r.value2;
+      }, '2026-12-01 ~ 2026-12-14');
+      one('早于下界的日子点不动', function () {
+        f.dt2.open();
+        var first = f.dt2.body.querySelector('.yr-date__cell');
+        var off = first.classList.contains('is-off');
+        f.dt2.close();
+        return off;
+      }, 'true');
       one('禁用项点不动', function () {
         f.combo2.open();
         f.combo2._pick(3, true);

@@ -1,0 +1,232 @@
+/*!
+ * yrui · date
+ * @control     date
+ * @name        日期时间样式
+ * @group       表单
+ * @dep         core,util,skin
+ * @size-budget 0 4.2
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 触发器与 input / combo 同形：边框、焦点环、禁用态都走同一批令牌 */
+.yr-date__ctl {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  min-height: var(--yr-size-ctl-h);
+  padding: 0 var(--yr-space-2) 0 var(--yr-space-3);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-fg);
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--yr-motion-fast) var(--yr-motion-ease),
+    box-shadow var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-date__ctl:hover {
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-date__ctl:focus-visible,
+.yr-date.is-open .yr-date__ctl {
+  border-color: var(--yr-color-accent);
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-date.is-disabled .yr-date__ctl {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg-weak);
+  cursor: not-allowed;
+}
+
+.yr-date__view {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yr-date.is-empty .yr-date__view {
+  color: var(--yr-color-fg-weak);
+}
+
+/* 日历图标直接用 util 内置的 calendar（24×24 描边），不再自己画小方块 */
+.yr-date__ico {
+  flex: none;
+  width: var(--yr-size-icon);
+  height: var(--yr-size-icon);
+  color: var(--yr-color-fg-weak);
+}
+/* 浮层：与 combo 同一个 z 与阴影层级，两个控件并排看着才是一套 */
+.yr-date__panel {
+  position: fixed;
+  z-index: var(--yr-z-menu);
+  padding: var(--yr-space-2);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  box-shadow: var(--yr-shadow-2);
+  color: var(--yr-color-fg);
+}
+
+.yr-date__head {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  margin-bottom: var(--yr-space-2);
+}
+
+.yr-date__nav,
+.yr-date__title {
+  height: var(--yr-size-ctl-h-sm);
+  padding: 0 var(--yr-space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.yr-date__nav {
+  width: var(--yr-size-ctl-h-sm);
+  padding: 0;
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-lg);
+  line-height: 1;
+}
+
+.yr-date__title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.yr-date__nav:hover,
+.yr-date__title:hover {
+  background: var(--yr-color-surface-2);
+}
+
+.yr-date__week,
+.yr-date__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--yr-space-1);
+}
+
+.yr-date__grid.is-month {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.yr-date__week {
+  margin-bottom: var(--yr-space-1);
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-sm);
+  text-align: center;
+}
+
+.yr-date__cell,
+.yr-date__unit {
+  height: var(--yr-size-ctl-h);
+  background: none;
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.yr-date__unit {
+  height: calc(var(--yr-size-ctl-h) + var(--yr-space-1));
+}
+
+.yr-date__cell:hover,
+.yr-date__unit:hover {
+  background: var(--yr-color-surface-2);
+}
+
+/* 今天只画一圈细边、已选才填色：两者同时命中时填色优先，不然焦点和选中会打架 */
+.yr-date__cell.is-today {
+  box-shadow: inset 0 0 0 1px var(--yr-color-accent);
+}
+
+.yr-date__cell.is-on,
+.yr-date__cell.is-start,
+.yr-date__cell.is-end,
+.yr-date__unit.is-on {
+  background: var(--yr-color-accent);
+  color: var(--yr-color-accent-fg);
+  font-weight: 600;
+}
+
+/* 区间中段：浅底不描边，起止两端才是实心，一眼看得出取向 */
+.yr-date__cell.is-mid {
+  background: var(--yr-color-accent-weak);
+  border-radius: 0;
+  color: var(--yr-color-accent);
+}
+
+.yr-date__cell.is-off {
+  color: var(--yr-color-fg-weak);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.yr-date__cell.is-off:hover {
+  background: none;
+}
+
+.yr-date__time {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  margin-top: var(--yr-space-2);
+  padding-top: var(--yr-space-2);
+  border-top: 1px solid var(--yr-color-line);
+}
+
+.yr-date__num {
+  width: calc(var(--yr-size-ctl-h) + var(--yr-space-2));
+  height: var(--yr-size-ctl-h-sm);
+  background: var(--yr-color-surface-2);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  outline: none;
+}
+
+.yr-date__num:focus {
+  border-color: var(--yr-color-accent);
+}
+
+.yr-date__sep {
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-date__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--yr-space-1);
+  margin-top: var(--yr-space-2);
+}
+
+.yr-date__btn {
+  height: var(--yr-size-ctl-h-sm);
+  padding: 0 var(--yr-space-2);
+  background: none;
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-accent);
+  font: inherit;
+  font-size: var(--yr-font-size-sm);
+  cursor: pointer;
+}
+
+.yr-date__btn:hover {
+  background: var(--yr-color-accent-weak);
+  border-color: var(--yr-color-accent);
+}

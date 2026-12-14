@@ -330,6 +330,8 @@
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3' +
       'M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/>' +
+      '<path d="M3 10h18M8 3v4M16 3v4"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     download: '<path d="M12 4v11M7 12l5 5 5-5M4 20h16"/>',
     truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/>' +

@@ -57,6 +57,14 @@
 
 ![YRUI 下拉框：深色展开态](docs/img/form-combo-dark.png)
 
+日期控件 `date`——日历自己算（不引日期库）、全程 UTC、标题可钻取到月与十年、可选到分、区间两次点击定起止：
+
+![YRUI 日期控件](docs/img/form-date.png)
+
+![YRUI 日期控件：深色主题](docs/img/form-date-dark.png)
+
+![YRUI 区间选择](docs/img/form-range.png)
+
 ---
 
 ## 这是什么

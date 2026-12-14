@@ -58,6 +58,14 @@ The form trio, `input` / `check` / `combo` — four input types, clear button on
 
 ![YRUI select, expanded, dark theme](docs/img/form-combo-dark.png)
 
+The date control `date` — the calendar is computed by hand (no date library), everything in UTC, drill down from day to month to decade, optional time to the minute, and a range mode where two clicks set start and end:
+
+![YRUI date control](docs/img/form-date.png)
+
+![YRUI date control, dark theme](docs/img/form-date-dark.png)
+
+![YRUI date range](docs/img/form-range.png)
+
 ---
 
 ## What it is

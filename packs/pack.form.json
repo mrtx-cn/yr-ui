@@ -1,6 +1,6 @@
 {
   "id": "form",
-  "title": "表单最小包（内核 + 输入框 + 复选单选 + 下拉框）",
+  "title": "表单最小包（内核 + 输入框 + 复选单选 + 下拉框 + 日期）",
   "out": "yrui.form",
   "mandatory": [
     "core",
@@ -13,7 +13,8 @@
     "skin",
     "input",
     "check",
-    "combo"
+    "combo",
+    "date"
   ],
   "budgetKB": 25
 }
