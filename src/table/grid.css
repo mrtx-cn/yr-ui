@@ -70,7 +70,11 @@
   border-inline-end: 1px solid var(--yr-color-line);
 }
 
+/* 分组行只放一个组名，矮一档；跟叶子行等高等于白扔十来像素的屏幕 */
 .yr-grid__hc.is-group {
+  min-height: var(--g-hg);
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
   border-bottom: 1px solid var(--yr-color-line);
 }
 

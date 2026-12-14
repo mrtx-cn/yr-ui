@@ -47,7 +47,8 @@
       columns: [],
       height: '100%',
       rowHeight: 32,
-      headRowHeight: 34,
+      headRowHeight: 32,
+      groupRowHeight: 26,
       selectable: 'none',
       rowKey: '',
       emptyText: '没有数据',
@@ -190,7 +191,9 @@
     }
     h.style.setProperty('--g-rh', o.rowHeight + 'px');
     h.style.setProperty('--g-hh', o.headRowHeight + 'px');
-    h.style.setProperty('--g-hd', this.headDepth * o.headRowHeight + 'px');
+    // 分组行只驮一个组名，跟叶子行一样高就是白占屏幕：分组行给 hg，叶子行给 hh
+    h.style.setProperty('--g-hg', o.groupRowHeight + 'px');
+    h.style.setProperty('--g-hd', this._hHeadOnly() + 'px');
 
     this.scrollEl = UI.el('div', { class: 'yr-grid__scroll' });
     this.innerEl = UI.el('div', { class: 'yr-grid__inner' });
@@ -979,8 +982,17 @@
    * 表头总高（含过滤行）。
    * @returns {number} 高度
    */
+  Grid.prototype._hHeadOnly = function () {
+    var o = this.o;
+    return Math.max(0, this.headDepth - 1) * o.groupRowHeight + o.headRowHeight;
+  };
+
+  /**
+   * 表头 + 过滤行的总高。
+   * @returns {number} 高度
+   */
   Grid.prototype._hHead = function () {
-    return this.headDepth * this.o.headRowHeight + (this.o.filterRow ? this.o.headRowHeight : 0);
+    return this._hHeadOnly() + (this.o.filterRow ? this.o.headRowHeight : 0);
   };
 
   /**

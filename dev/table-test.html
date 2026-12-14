@@ -72,7 +72,7 @@
     height: calc(var(--yr-space-6) * 14);
   }
   #c-tree {
-    height: calc(var(--yr-space-6) * 6.5);
+    height: calc(var(--yr-space-6) * 6);
   }
   #c-remote {
     height: calc(var(--yr-space-6) * 10);
@@ -282,7 +282,7 @@
         rowKey: 'code',
         selectable: 'multi',
         filterRow: true,
-        rowHeight: 34,
+        rowHeight: 32,
         data: ROWS
       });
       g.on('sort', function (e) {
@@ -331,7 +331,7 @@
             });
           }
         },
-        rowHeight: 34,
+        rowHeight: 32,
         data: null
       });
       gt.setData([
@@ -349,7 +349,7 @@
           { field: 'at', title: '时间', width: 215, formatter: function (v) { return U.fmtUTC(v); } }
         ],
         rowKey: 'code',
-        rowHeight: 34,
+        rowHeight: 32,
         paging: { size: 20 },
         data: {
           load: function (p) {
@@ -586,7 +586,7 @@
         document.body.appendChild(host);
         var cg = new UI.grid('#c-cap', {
           maxRender: 40,
-          rowHeight: 34,
+          rowHeight: 32,
           columns: [{ field: 'a', title: 'A' }],
           data: Array.from({ length: 200 }, function (_, i) {
             return { a: 'r' + i };

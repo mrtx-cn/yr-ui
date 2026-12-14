@@ -4,7 +4,7 @@
  * @name        分页器
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 4.5 1.4
+ * @size-budget 4.5 1.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */

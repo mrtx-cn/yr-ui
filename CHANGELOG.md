@@ -90,6 +90,11 @@
 - `src\table\grid.css`：`.yr-grid__state{display:flex}` 会盖过 `hidden` 的默认 `display:none`，有数据时"没有数据"浮层仍挂在那儿；补 `[hidden]` 规则——与 `dialog` 遮罩同一个坑。
 
 ### Changed
+- **密度收紧（定版规矩）**：屏幕空间按稀缺资源处理，`皮肤与令牌.md` 第二节新增「密度规矩」——密集面垂直留白只到 `space-1`、横向 `space-2`；行高取 `--yr-size-ctl-h`；分级表头不等高；视觉尺寸可以小，但触控热区必须用伪元素补回 `ctl-h`。
+- `grid`：默认 `rowHeight` 32（原来 34），`headRowHeight` 32，新增 `groupRowHeight` 26——分组表头只驮一个组名，跟叶子行一样高就是白占屏幕。一行表头 + 过滤行 + 两级表头的固定开销从 103px 降到 94px，448px 高的表格里可视行从 13 行涨到 14 行。
+- `grid`：过滤行的吸附偏移改为只算表头高（`_hHeadOnly`），改表头高度时如果跟着把过滤行高度也算进去，过滤行会压住第一行数据——本轮一并校正。
+- `pagebar`：上下留白 `space-2` → `space-1`，条高 42 → 34；翻页钮视觉仍是 `ctl-h-sm`，加伪元素把热区补回 `ctl-h`，手指按得准比多占 4 像素值。CSS 实测 1.45 KB，预算按实测 1.4 → 1.5。
+- `dev\table-test.html`：示例行高改回令牌档 32，树形块高度按内容收到六行（原来留着一大块空白）。
 - `tools\pack.ps1` 支持包清单里的 `_skipMissing`：`full` 包按最终形态把 19 个控件写全，还没实现的（combo / date / check / dialog / tabs / layout / tree / menu / tip / grid / pagebar）跳过并告警，manifest 里记进 `skipped`。落地一个就自动多打进一个，全部到齐时删掉这个开关即可回到严格模式；不带这个开关的包仍然按「缺控件就报错」处理。
 - 控件预算按实测重订（`控件清单与规格.md` 第二节新增「预算怎么来」一段）：`taskbar` 4.0/1.2 → **5.0/1.6**、`pager` 5.0/1.0 → **4.0/1.4**、`icons` 4.0/1.0 → **5.5/1.5**、`shell` 保持 24/6。原则是表里的数字服务于实现，**不为压体积砍功能**；唯一硬红线是全量包 gzip 超 300 KB 必须上报。
 - 体积口径定版：`@size-budget` 与 `控件清单与规格.md` 的 JS/CSS 两列按**压缩后产物**判，包级门禁仍按 gzip 判。`控件清单与规格.md`、`组包规范.md` 第八节同步改写，`manifest.json` 同时写 `minKB` 与 `gzipKB`。

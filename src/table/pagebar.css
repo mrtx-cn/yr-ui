@@ -14,7 +14,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--yr-space-1);
-  padding: var(--yr-space-2) 0;
+  padding: var(--yr-space-1) 0;
   color: var(--yr-color-fg-weak);
   font-size: var(--yr-font-size-sm);
 }
@@ -27,6 +27,7 @@
 .yr-pagebar__b,
 .yr-pagebar__size,
 .yr-pagebar__jump {
+  position: relative;
   height: var(--yr-size-ctl-h-sm);
   background: var(--yr-color-surface);
   border: 1px solid var(--yr-color-line);
@@ -39,6 +40,13 @@
   min-width: var(--yr-size-ctl-h-sm);
   padding: 0 var(--yr-space-2);
   cursor: pointer;
+}
+
+/* 视觉压到 ctl-h-sm 省地方，热区补回一档——手指按得准才真省，按不准点三次更费空间 */
+.yr-pagebar__b::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--yr-space-1) * -1);
 }
 
 .yr-pagebar__b:hover:not(:disabled) {
