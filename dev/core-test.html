@@ -198,6 +198,11 @@
 
     // 5. 交互区
     var infoEl = document.getElementById('skinInfo');
+    // ?theme=light|dark 固定主题，和其他 dev 页保持同一套开关（截图与大屏演示都靠它）
+    var want = new URLSearchParams(location.search).get('theme');
+    if (want === 'light' || want === 'dark') {
+      UI.skin.setTheme(want);
+    }
     function info() {
       infoEl.textContent = '主题 ' + UI.skin.theme() + '（偏好 ' + UI.skin.fscale() + '% 缩放档）';
     }

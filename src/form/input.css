@@ -107,9 +107,4 @@
   opacity: 1;
 }
 
-/* 数字框右侧步进按钮在暗色下是白的，压成令牌色 */
-.yr-input__el::-webkit-outer-spin-button,
-.yr-input__el::-webkit-inner-spin-button {
-  filter: grayscale(1);
-  opacity: 0.6;
-}
+/* 数字框的步进按钮交给 color-scheme 跟主题走，别用滤镜硬压——压了在暗色下反而糊成一团 */

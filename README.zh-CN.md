@@ -39,9 +39,11 @@
 
 ![YRUI 窗口管理器：手机档](docs/img/shell-mobile.png)
 
-表单第一个控件 `input`——四类形态、搜索带清除、实时字数、粘贴超长就地截断（不默默吞字）：
+表单头两个控件 `input` 与 `check`——四类输入形态、搜索带清除、实时字数、粘贴超长就地截断（不默默吞字）。亮暗两套主题同一批令牌出图：
 
 ![YRUI 输入框](docs/img/form-input.png)
+
+![YRUI 表单控件：深色主题](docs/img/form-dark.png)
 
 ---
 
