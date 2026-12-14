@@ -11,6 +11,5 @@
     "grid", "pagebar"
   ],
   "budgetKB": 300,
-  "_skipMissing": true,
   "_note": "v1 不含 upload / editor（标 v1.1，见 docs\\控件清单与规格.md 第二节）；加控件请用 tools\\packer\\packer.html 生成，别手改。_skipMissing 是开发期开关：清单先按最终形态写全，没实现的控件跳过并告警，全部落地后自然全打进去（可随时删掉这个开关，改回严格模式）"
 }

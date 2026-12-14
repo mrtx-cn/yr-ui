@@ -34,6 +34,9 @@
       throw new Error('[YRUI] pagebar 找不到宿主元素');
     }
     this.o = Object.assign({ total: 0, page: 1, size: 20, sizes: [10, 20, 50, 100] }, opts || {});
+    if (!this.o.sizes || !this.o.sizes.length) {
+      this.o.sizes = [10, 20, 50, 100];
+    }
     this._seq = ++SEQ;
     this.mount();
     this.render();

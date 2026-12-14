@@ -108,6 +108,16 @@ Pager `pagebar` — a small standalone control; the grid can ship with or withou
 
 ![YRUI pager](docs/img/pagebar-light.png)
 
+Data grid `grid` — virtual scrolling (10,000 rows keep a dozen DOM rows), frozen columns on both sides, two-level grouped headers, per-column filters and global search, `shift` multi-column sort, four editors, row selection with an indeterminate header, tree rows with lazy children, and empty / error / loading states:
+
+![YRUI data grid](docs/img/grid-light.png)
+
+![YRUI data grid, dark theme](docs/img/grid-dark.png)
+
+Tree rows inside the grid (indented, children fetched on demand):
+
+![YRUI grid tree rows](docs/img/grid-tree.png)
+
 ---
 
 ## What it is

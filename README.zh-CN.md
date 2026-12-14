@@ -103,6 +103,16 @@
 
 ![YRUI 提示：深色主题](docs/img/tip-dark.png)
 
+数据表格 `grid`——虚拟滚动（一万行 DOM 里只留十几行）、左右固定列、两层分组表头、列内过滤与全局搜索、`shift` 多列排序、四种编辑器、行选择含半选、树形行异步子节点、空 / 错 / 载三态：
+
+![YRUI 数据表格](docs/img/grid-light.png)
+
+![YRUI 数据表格：深色主题](docs/img/grid-dark.png)
+
+树形行（展开后缩进、异步取子节点）：
+
+![YRUI 表格树形行](docs/img/grid-tree.png)
+
 分页器 `pagebar`——独立小控件，表格装不装它都行：
 
 ![YRUI 分页器](docs/img/pagebar-light.png)

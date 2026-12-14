@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Added
+- `src\table\grid.js` / `grid.css`：数据表格。虚拟滚动（行池 + `transform` 复用，万行 DOM 只留十几行）、固定列（`sticky` + 算偏移，不拼第二张表）、两层分组表头（CSS grid 跨列）、本地/服务端排序（`shift` 多列，树形行按兄弟递归排）、列内过滤行与全局搜索、四种编辑器（文本 / 数字 / 下拉 / 日期，复用表单控件）、行选择含全选半选、树形行含异步子节点、列宽拖拽与双击自适应（可落 `localStorage`，默认关）、空 / 错 / 载三态（载入态骨架行数与终态一致）、与 `pagebar` 联动分页。实测 22.65 / 4.98，预算按实测记 24.0 / 5.3。
+- `dev\table-test.html`：表格实机页扩成万行主表 + 树形表 + 服务端分页表 + 分页器四块，24 项断言 + 框架自检共 36 项全过；`?only=` / `?expand=` / `?y=` / `?fail=` 供截图与错态演示；`docs\img\grid-light.png` / `grid-dark.png` / `grid-tree.png` 三图。
+- `packs\pack.full.json`：`_skipMissing` 开发期开关已删，清单转严格模式——`grid` 落地后包内不再有缺件。
+
 - `src\table\pagebar.js` / `pagebar.css`：分页器。总条数 / 页码 / 每页条数 / 跳转四件；页码列"首末常在 + 当前页左右各一页 + 省略号"，64 页只画五个数字；跳转框超过 7 页才出现；越界夹住、`setTotal()` 变小自动回落、`total: 0` 算 1 页。实测 4.42 / 1.35，预算按实测记 4.5 / 1.4。
 - `dev\table-test.html`：表格实机页（本轮先落地分页器），11 项断言 + 框架自检共 19 项全过；`docs\img\pagebar-light.png` / `pagebar-dark.png` 两图。
 - `src\container\tip.js` / `tip.css`：提示。悬停 / 聚焦气泡与 `UI.tip.toast()` 提示条同一份代码；气泡全站共用一个元素、位置夹回视口、顶部放不下翻到下方；提示条 `role="status"` + `aria-live="polite"`、最多五条、点一下提前收；`UI.tip.scan()` 一行扫全站 `[data-tip]`。实测 3.46 / 1.31，预算按实测记 3.6 / 1.4。
@@ -75,6 +79,10 @@
 - `src\shell\icons.js` 两处真 bug（实浏览器里跑出来的）：`render()` 原来只在格子数变化时重建 DOM，`move()` 换了状态却没换画面——排序看着没反应；现在每次都重建，自检也改成同时核对 `ids()` 与 DOM 顺序。另一处是拖拽抬手后紧接着的 `click` 会再发一次 `pick`，等于每排一次序就顺手开个窗；加了一次性抑制标记。
 - `src\shell\icons.css` 图标贴片换 `accent-weak` 浅底 + `shadow-1`：dm 底色是灰的，纯白贴片与桌面只有约 5% 明度差，远看等于没有图标框；浅底贴片在亮暗两档都立得住。
 - `src\skin\skin.js`：`init()` 之前若已有人调 `setTheme()`（dev 页读 `?theme=` 就是这种情况），`media` 还是空，`resolve()` 会返回亮色再被 init 改回暗色，页面先闪一下。改成 `resolve()` 里补建 `matchMedia`。
+
+
+- `src\table\pagebar.js`：`sizes` 传 `undefined` 时不再炸（原来 `Object.assign` 会把默认值盖成 `undefined`），空数组也回落到默认四档。
+- `src\table\grid.css`：`.yr-grid__state{display:flex}` 会盖过 `hidden` 的默认 `display:none`，有数据时"没有数据"浮层仍挂在那儿；补 `[hidden]` 规则——与 `dialog` 遮罩同一个坑。
 
 ### Changed
 - `tools\pack.ps1` 支持包清单里的 `_skipMissing`：`full` 包按最终形态把 19 个控件写全，还没实现的（combo / date / check / dialog / tabs / layout / tree / menu / tip / grid / pagebar）跳过并告警，manifest 里记进 `skipped`。落地一个就自动多打进一个，全部到齐时删掉这个开关即可回到严格模式；不带这个开关的包仍然按「缺控件就报错」处理。

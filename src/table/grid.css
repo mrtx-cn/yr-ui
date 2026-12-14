@@ -1,0 +1,353 @@
+/*!
+ * yrui · grid
+ * @control     grid
+ * @name        数据表格样式
+ * @group       表格
+ * @dep         core,util,skin
+ * @size-budget 0 5.3
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-grid {
+  --g-bg: var(--yr-color-surface);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  color: var(--yr-color-fg);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-grid__scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.yr-grid__inner {
+  position: relative;
+  min-width: 100%;
+}
+
+/* 表头：整块 sticky 在滚动容器里，横向滚动跟着走，固定列再各自吸附 */
+.yr-grid__head,
+.yr-grid__filter {
+  position: sticky;
+  z-index: 3;
+  display: grid;
+  background: var(--yr-color-surface-2);
+  border-bottom: 1px solid var(--yr-color-line);
+}
+
+.yr-grid__head {
+  top: 0;
+}
+
+.yr-grid__filter {
+  top: var(--g-hd);
+  z-index: 2;
+}
+
+.yr-grid__hc {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--g-hh);
+  padding: 0 var(--yr-space-2);
+  overflow: hidden;
+  color: var(--yr-color-fg-weak);
+  font-weight: 600;
+  white-space: nowrap;
+  border-inline-end: 1px solid var(--yr-color-line);
+}
+
+.yr-grid__hc.is-group {
+  border-bottom: 1px solid var(--yr-color-line);
+}
+
+.yr-grid__hc.is-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.yr-grid__hc.is-sortable:hover {
+  color: var(--yr-color-fg);
+}
+
+.yr-grid__hc.is-asc,
+.yr-grid__hc.is-desc {
+  color: var(--yr-color-accent);
+}
+
+.yr-grid__hc.is-frozen {
+  position: sticky;
+  z-index: 4;
+  background: var(--yr-color-surface-2);
+}
+
+.yr-grid__ht {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yr-grid__arrow {
+  flex: none;
+  width: var(--yr-space-3);
+  text-align: center;
+  opacity: 0.5;
+}
+
+.yr-grid__hc.is-asc .yr-grid__arrow,
+.yr-grid__hc.is-desc .yr-grid__arrow {
+  opacity: 1;
+}
+
+.yr-grid__hc.is-asc .yr-grid__arrow::after {
+  content: '↑';
+}
+
+.yr-grid__hc.is-desc .yr-grid__arrow::after {
+  content: '↓';
+}
+
+.yr-grid__hc[data-ord]:not([data-ord='']) .yr-grid__arrow::before {
+  content: attr(data-ord);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-grid__rs {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--yr-space-2);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.yr-grid__rs:hover {
+  background: var(--yr-color-accent-weak);
+}
+
+.yr-grid__fc {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--yr-space-1) var(--yr-space-2);
+  border-inline-end: 1px solid var(--yr-color-line);
+}
+
+.yr-grid__fc.is-frozen {
+  position: sticky;
+  z-index: 3;
+  background: var(--yr-color-surface-2);
+}
+
+.yr-grid__fi {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--yr-size-ctl-h-sm);
+  padding: 0 var(--yr-space-2);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-fg);
+  font: inherit;
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-grid__fi:focus-visible {
+  outline: none;
+  border-color: var(--yr-color-accent);
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-grid__canvas {
+  position: relative;
+}
+
+/* 行只放可视区，靠 transform 排队，别用 top 引起重排 */
+.yr-grid__row {
+  --g-rb: var(--yr-color-surface);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  display: flex;
+  width: 100%;
+  height: var(--g-rh);
+}
+
+.yr-grid__row.is-on {
+  --g-rb: var(--yr-color-accent-weak);
+}
+
+.yr-grid__row.is-cur {
+  box-shadow: inset 0 0 0 1px var(--yr-color-accent);
+}
+
+.yr-grid__td {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  box-sizing: border-box;
+  gap: var(--yr-space-1);
+  min-width: 0;
+  padding: 0 var(--yr-space-2);
+  overflow: hidden;
+  background: var(--g-rb);
+  border-bottom: 1px solid var(--yr-color-line);
+  white-space: nowrap;
+}
+
+.yr-grid__row:hover .yr-grid__td {
+  --g-rb: var(--yr-color-surface-2);
+}
+
+.yr-grid__td.is-frozen {
+  position: sticky;
+  z-index: 2;
+  box-shadow: var(--yr-shadow-1);
+}
+
+.yr-grid__td.is-right {
+  justify-content: flex-end;
+}
+
+.yr-grid__td.is-center,
+.yr-grid__hc.is-center {
+  justify-content: center;
+}
+
+.yr-grid__hc.is-right {
+  justify-content: flex-end;
+}
+
+.yr-grid__tv {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yr-grid__td.is-tree {
+  gap: 0;
+}
+
+.yr-grid__ck {
+  flex: none;
+  width: var(--yr-size-icon);
+  height: var(--yr-size-icon);
+  margin: 0;
+  accent-color: var(--yr-color-accent);
+  cursor: pointer;
+}
+
+/* 树形展开箭头：与 tree 控件同一套手感，旋转 90° 表示展开 */
+.yr-grid__tw {
+  flex: none;
+  width: var(--yr-size-icon);
+  color: var(--yr-color-fg-weak);
+  transition: transform var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-grid__tw::before {
+  content: '›';
+}
+
+.yr-grid__tw.is-leaf::before {
+  content: '';
+}
+
+.yr-grid__tw.is-open {
+  transform: rotate(90deg);
+}
+
+/* 编辑中的格子：编辑器就地铺满这一格，下沉面板由控件自己挂 body，不怕裁 */
+.yr-grid__td.is-editing {
+  position: relative;
+  z-index: 3;
+  padding: 0;
+}
+
+.yr-grid__ed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+}
+
+.yr-grid__ed .yr-input,
+.yr-grid__ed .yr-combo,
+.yr-grid__ed .yr-date {
+  width: 100%;
+}
+
+.yr-grid__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--yr-space-2);
+  color: var(--yr-color-fg-weak);
+}
+
+/* 有数据时它得真消失：display:flex 会盖过 hidden 的默认规则（dialog 踩过同一个坑） */
+.yr-grid__state[hidden] {
+  display: none;
+}
+
+.yr-grid__sicon svg {
+  width: var(--yr-space-6);
+  height: var(--yr-space-6);
+  opacity: 0.5;
+}
+
+.yr-grid__retry {
+  height: var(--yr-size-ctl-h-sm);
+  padding: 0 var(--yr-space-3);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  color: var(--yr-color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.yr-grid__retry:hover {
+  border-color: var(--yr-color-accent);
+}
+
+.yr-grid__foot {
+  flex: none;
+  padding: 0 var(--yr-space-3);
+  border-top: 1px solid var(--yr-color-line);
+}
+
+/* 载入骨架：带宽一样，行数一样，数据到了不跳 */
+.yr-grid__row.is-skel .yr-grid__td::after {
+  content: '';
+  width: 60%;
+  height: var(--yr-space-2);
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-line);
+  animation: yr-grid-breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes yr-grid-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
