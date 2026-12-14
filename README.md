@@ -92,6 +92,12 @@ Tree `tree` — lazy children, tri-state checkboxes, drag to re-parent, full key
 
 ![YRUI tree, dark theme](docs/img/tree-dark.png)
 
+Menu `menu` — one class for both context menus and dropdowns, nested submenus, disabled items, `Esc` backs out level by level:
+
+![YRUI menu](docs/img/menu-light.png)
+
+![YRUI menu, dark theme](docs/img/menu-dark.png)
+
 ---
 
 ## What it is

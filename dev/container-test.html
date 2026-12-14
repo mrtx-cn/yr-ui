@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="../src/container/tabs.css">
 <link rel="stylesheet" href="../src/container/layout.css">
 <link rel="stylesheet" href="../src/container/tree.css">
+<link rel="stylesheet" href="../src/container/menu.css">
 <style>
   body {
     margin: 0;
@@ -73,6 +74,15 @@
     font-family: var(--yr-font-mono);
     font-size: var(--yr-font-size-sm);
     white-space: pre-wrap;
+  }
+  .zone {
+    flex: 1;
+    min-width: calc(var(--yr-size-ctl-h) * 7);
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border: 1px dashed var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
   }
   .stage--tree {
     height: 300px;
@@ -130,7 +140,7 @@
 </head>
 <body>
 
-<h1>容器（dialog · tabs · layout · tree）</h1>
+<h1>容器（dialog · tabs · layout · tree · menu）</h1>
 
 <h2>三种形态</h2>
 
@@ -155,6 +165,13 @@
 
 <div id="c-tree" class="stage stage--tree"></div>
 
+<h2>菜单（menu · 下拉与右键同一套）</h2>
+
+<div class="row">
+  <button class="demo" id="c-menu-btn">点我弹菜单</button>
+  <div class="zone" id="c-menu-zone">在这块区域里点右键</div>
+</div>
+
 <h2>事件日志</h2>
 
 <div id="log">（还没有操作）</div>
@@ -168,6 +185,7 @@
 <script src="../src/container/tabs.js"></script>
 <script src="../src/container/layout.js"></script>
 <script src="../src/container/tree.js"></script>
+<script src="../src/container/menu.js"></script>
 <script>
   (function () {
     'use strict';
@@ -387,6 +405,30 @@
       tree.toggle('w2', true);
       window.__dlg.tree = tree;
 
+      var menu = new UI.menu({
+        items: [
+          { id: 'open', text: '打开' },
+          { id: 'edit', text: '编辑', disabled: true },
+          { divider: true },
+          {
+            id: 'more', text: '更多操作', children: [
+              { id: 'copy', text: '复制' },
+              { id: 'move', text: '移动…' },
+              { divider: true },
+              { id: 'del', text: '删除' }
+            ]
+          },
+          { divider: true },
+          { id: 'prop', text: '属性' }
+        ]
+      });
+      menu.on('select', function (e) {
+        say('菜单点了：' + e.detail.id);
+      });
+      menu.attach('#c-menu-btn');
+      menu.attach('#c-menu-zone');
+      window.__dlg.menu = menu;
+
       // ?open=modal|drawer 给截图用：headless 里没法先点开再截
       var op = qs.get('open');
       if (op && window.__dlg[op]) {
@@ -398,7 +440,17 @@
         lay.toggle(cp);
       }
 
-      // 截图用：把树展开几层、勾上两项，看着像真在用
+      // 截图用：把菜单连同子层一起弹出来
+      if (qs.get('menu') === '1') {
+        menu.openAt(300, 150);
+        var more = menu.el.querySelector('[data-id="more"]');
+        menu._mark(more);
+        menu._sub(more);
+        // headless 截图时浏览器会补发 resize，菜单会自己收掉，这里只给截图摘掉监听
+        window.removeEventListener('resize', menu._onglobal);
+        window.removeEventListener('scroll', menu._onglobal, true);
+      }
+      // 截图用：把树展开几层、勾上两项
       if (qs.get('treedemo') === '1') {
         tree.toggle('a', true);
         tree.toggle('b', true);
@@ -635,6 +687,56 @@
           return c.id;
         }).join(',');
       }, 'b2,a1,a2');
+
+      var mn = d.menu;
+
+      one('弹出后落在视口里', function () {
+        mn.openAt(80, 80);
+        var r = mn.el.getBoundingClientRect();
+        return (!mn.el.hidden) + '/' + (r.left >= 0 && r.top >= 0);
+      }, 'true/true');
+      one('贴右下角弹会自动往回收', function () {
+        mn.openAt(innerWidth - 6, innerHeight - 6);
+        var r = mn.el.getBoundingClientRect();
+        var inside = r.right <= innerWidth && r.bottom <= innerHeight;
+        mn.close('api');
+        return inside;
+      }, 'true');
+      one('方向键在项之间走，会跳过禁用项与分隔线', function () {
+        mn.openAt(60, 60);
+        var hot = mn.el.querySelector('.is-hot');
+        mn.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        var txt = mn.el.querySelector('.is-hot .yr-menu__t').textContent;
+        mn.close('api');
+        return hot.textContent + '→' + txt;
+      }, '打开→更多操作');
+      one('右键进子菜单，层级为 1', function () {
+        mn.openAt(60, 60);
+        var more = mn.el.querySelector('[data-id="more"]');
+        mn._mark(more);
+        mn.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        return mn.stack.length + '/' + (mn.stack[1] ? mn.stack[1].dataset.level : '');
+      }, '2/1');
+      one('Esc 把子层和根一起收掉', function () {
+        mn.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return mn.el.hidden + '/' + document.querySelectorAll('.yr-menu--sub').length;
+      }, 'true/0');
+      one('点外面关掉', function () {
+        mn.openAt(60, 60);
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        return mn.el.hidden;
+      }, 'true');
+      one('点某一项：发 select、自己关掉', function () {
+        var got = '';
+        var fn = function (e) {
+          got = e.detail.id;
+        };
+        mn.on('select', fn);
+        mn.openAt(60, 60);
+        mn.el.querySelector('[data-id="open"]').click();
+        mn.el.removeEventListener('yr:select', fn);
+        return got + '/' + mn.el.hidden;
+      }, 'open/true');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

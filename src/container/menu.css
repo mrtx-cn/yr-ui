@@ -1,0 +1,88 @@
+/*!
+ * yrui · menu
+ * @control     menu
+ * @name        菜单样式
+ * @group       容器
+ * @dep         core,util,skin
+ * @size-budget 0 1.5
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 挂 body、fixed 定位：窗口自带 overflow:hidden，放宿主里一定被裁 */
+.yr-menu {
+  position: fixed;
+  z-index: var(--yr-z-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: calc(var(--yr-size-ctl-h) * 4);
+  margin: 0;
+  padding: var(--yr-space-1);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  box-shadow: var(--yr-shadow-2);
+  color: var(--yr-color-fg);
+  font-size: var(--yr-font-size-sm);
+  user-select: none;
+}
+
+.yr-menu[hidden] {
+  display: none;
+}
+
+/* 飞出视口时浮层往里靠一点，让人看得出是"翻过来的" */
+.yr-menu.is-flip-x {
+  transform: translateX(calc(-1 * var(--yr-space-1)));
+}
+
+.yr-menu.is-flip-y {
+  transform: translateY(calc(-1 * var(--yr-space-1)));
+}
+
+.yr-menu__it {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  height: var(--yr-size-ctl-h-sm);
+  padding: 0 var(--yr-space-2);
+  border-radius: var(--yr-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.yr-menu__it.is-hot {
+  background: var(--yr-color-accent-weak);
+  color: var(--yr-color-accent);
+}
+
+.yr-menu__it:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-menu__it.is-disabled {
+  color: var(--yr-color-fg-weak);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.yr-menu__t {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yr-menu__ar {
+  color: var(--yr-color-fg-weak);
+}
+
+.has-sub.is-hot .yr-menu__ar {
+  color: var(--yr-color-accent);
+}
+
+.yr-menu__sep {
+  height: 1px;
+  margin: var(--yr-space-1) var(--yr-space-2);
+  background: var(--yr-color-line);
+}

@@ -91,6 +91,12 @@
 
 ![YRUI 树：深色主题](docs/img/tree-dark.png)
 
+菜单 `menu`——右键菜单与下拉菜单同一个类，多级子菜单、禁用项、`Esc` 逐层退：
+
+![YRUI 菜单](docs/img/menu-light.png)
+
+![YRUI 菜单：深色主题](docs/img/menu-dark.png)
+
 ---
 
 ## 这是什么
