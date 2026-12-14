@@ -128,6 +128,12 @@ Row numbers (continuous across pages) with a `⋮⋮` grab handle, column letter
 
 ![YRUI grid row numbers and duplicate keys](docs/img/grid-more.png)
 
+Full keyboard grid: arrow keys move the cursor cell, `Tab` walks the cells, `Enter` opens the editor. Add `required` or `validator` on a column and bad values are rejected — nothing is written, the editor stays open and turns red:
+
+![YRUI grid keyboard cursor](docs/img/grid-nav.png)
+
+![YRUI grid validation reject](docs/img/grid-invalid.png)
+
 ---
 
 ## What it is
@@ -143,9 +149,9 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 19 controls (measured) | 48.45 KB |
+| Full bundle, all 19 controls (measured) | 49.83 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
-| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 84% headroom |
+| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 83% headroom |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 

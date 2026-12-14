@@ -123,6 +123,12 @@
 
 ![YRUI 表格序号列与重复键](docs/img/grid-more.png)
 
+键盘直接走格：方向键移动、`Tab` 顺次跳格、`Enter` 开编辑；列上给 `required` 或 `validator` 就能拦住坏值，没过不写数据、编辑框原地留着并标红：
+
+![YRUI 表格键盘光标](docs/img/grid-nav.png)
+
+![YRUI 表格校验拦截](docs/img/grid-invalid.png)
+
 分页器 `pagebar`——独立小控件，表格装不装它都行：
 
 ![YRUI 分页器](docs/img/pagebar-light.png)
@@ -142,9 +148,9 @@ YRUI 不是重写，是从一个已经在跑的多窗口桌面壳里抽离出来
 
 | | 体积（gzip） |
 |---|---|
-| 全量 19 个控件（实测） | 48.45 KB |
+| 全量 19 个控件（实测） | 49.83 KB |
 | 轻量入口（引导/登录页） | 7.6 KB（门禁 30 KB）|
-| 全量入口（桌面） | 门禁 300 KB，余量 84% |
+| 全量入口（桌面） | 门禁 300 KB，余量 83% |
 
 对照：本项目替代的 XUI，`xui-all.js` gzip 410 KB；借观感的 Framework7，光 CSS 就 74.5 KB；弃用的 Tabulator 98.8 KB。
 

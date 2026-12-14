@@ -118,7 +118,7 @@
   <div id="c-grid"></div>
 </div>
 
-<h2 id="h-extra">序号 · 抓手 · 重复键 · 弹窗编辑</h2>
+<h2 id="h-extra">序号 · 抓手 · 重复键 · 弹窗编辑 · 键盘 · 校验</h2>
 
 <div class="box" id="b-extra">
   <div id="c-extra"></div>
@@ -384,18 +384,28 @@
       });
 
       var gxRows = [
-        { id: 'x1', batch: 'A1', name: '来料检验记录', note: '二号仓' },
-        { id: 'x2', batch: 'A1', name: '首件确认单', note: '一号仓' },
-        { id: 'x3', batch: 'A2', name: '过程巡检表', note: '三号仓' },
-        { id: 'x4', batch: 'B1', name: '成品出库单', note: '二号仓' },
-        { id: 'x5', batch: 'B1', name: '退货验收单', note: '四号仓' },
-        { id: 'x6', batch: 'C1', name: '月度盘点表', note: '一号仓' }
+        { id: 'x1', batch: 'A1', name: '来料检验记录', note: '二号仓', qty: 12 },
+        { id: 'x2', batch: 'A1', name: '首件确认单', note: '一号仓', qty: 3 },
+        { id: 'x3', batch: 'A2', name: '过程巡检表', note: '三号仓', qty: 8 },
+        { id: 'x4', batch: 'B1', name: '成品出库单', note: '二号仓', qty: 21 },
+        { id: 'x5', batch: 'B1', name: '退货验收单', note: '四号仓', qty: 5 },
+        { id: 'x6', batch: 'C1', name: '月度盘点表', note: '一号仓', qty: 30 }
       ];
       var gx = new UI.grid('#c-extra', {
         columns: [
           { field: 'batch', title: '批次', width: 100, frozen: 'left' },
           { field: 'name', title: '名称', minWidth: 200, editor: 'text', editorPopup: true },
-          { field: 'note', title: '库位', minWidth: 140 }
+          { field: 'note', title: '库位', minWidth: 140 },
+          {
+            field: 'qty',
+            title: '数量',
+            width: 90,
+            type: 'num',
+            align: 'right',
+            editor: 'number',
+            required: true,
+            validator: [{ type: 'min', parameters: 0 }]
+          }
         ],
         rowKey: 'id',
         rowNo: true,
@@ -434,6 +444,31 @@
       var pose = qs.get('pose');
       if (pose) {
         setTimeout(function () {
+          if (pose === 'nav' || pose === 'invalid') {
+            var gx2 = document.querySelector('#c-extra');
+            if (!gx2) {
+              return;
+            }
+            gx2.focus();
+            var k2 = function (k, target) {
+              (target || gx2).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+            };
+            k2('ArrowDown');
+            k2('ArrowDown');
+            k2('ArrowRight');
+            if (pose === 'nav') {
+              return;
+            }
+            k2('End');
+            k2('Enter');
+            var inp2 = gx2.querySelector('.yr-grid__ed input');
+            if (inp2) {
+              inp2.value = '-5';
+              inp2.dispatchEvent(new Event('input', { bubbles: true }));
+              k2('Enter', gx2.querySelector('.yr-grid__ed'));
+            }
+            return;
+          }
           var g2 = document.querySelector('#c-grid .yr-grid__row');
           if (!g2) {
             return;
@@ -742,14 +777,14 @@
         grp.setPage(1);
         return n;
       }, '41');
-      one('表头有列字母 A/B/C', function () {
+      one('表头有列字母 A/B/C/D', function () {
         return Array.prototype.map.call(
           document.querySelectorAll('#c-extra .yr-grid__hc .yr-grid__hl'),
           function (s) {
             return s.textContent;
           }
         ).join('');
-      }, 'ABC');
+      }, 'ABCD');
       one('重复键的值标红（A1×2 + B1×2）', function () {
         return document.querySelectorAll('#c-extra .yr-grid__tv.is-dup').length;
       }, '4');
@@ -811,6 +846,70 @@
         g.redraw();
         return n + '/' + f + '/' + s1 + '/' + s2;
       }, '10000/name/1/0');
+
+      var hostX = document.querySelector('#c-extra');
+      var key = function (k, sh) {
+        hostX.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey: !!sh, bubbles: true }));
+      };
+      var cur = function () {
+        var td = hostX.querySelector('.yr-grid__td.is-cur');
+        return td ? td.dataset.f + '@' + td.parentElement.dataset.i : '无';
+      };
+      gx._cursor = null;
+      gx._cc = '';
+      key('ArrowDown');
+      key('ArrowDown');
+      one('方向键下移：光标落在第 2 行第 1 列', cur, 'batch@1');
+      key('ArrowRight');
+      one('方向键右移一格', cur, 'name@1');
+      key('Tab');
+      one('Tab 顺次跳到下一格', cur, 'note@1');
+      key('End');
+      one('End 跳到行尾', cur, 'qty@1');
+      key('Tab');
+      one('行尾按 Tab 绕到下一行首格', cur, 'batch@2');
+      key('Tab', true);
+      one('Shift+Tab 退回上一行末列', cur, 'qty@1');
+      key('Home');
+      one('Home 回到行首', cur, 'batch@1');
+      key('End');
+      key('Enter');
+      one('Enter 在当前格打开编辑器', function () {
+        return !!hostX.querySelector('.yr-grid__ed input');
+      }, 'true');
+      one('Esc 收起编辑器、值不动', function () {
+        var box = hostX.querySelector('.yr-grid__ed');
+        if (!box) {
+          return '没开编辑';
+        }
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return !hostX.querySelector('.yr-grid__ed');
+      }, 'true');
+      key('Enter');
+      one('校验拦住负数：不写回、框留着、标红', function () {
+        var row = gx.flat[1].row;
+        var q0 = row.qty;
+        var inp = hostX.querySelector('.yr-grid__ed input');
+        inp.value = '-5';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        var ok = gx.commit();
+        return (ok === false) + '/' + (row.qty === q0) + '/' +
+          !!hostX.querySelector('.yr-grid__ed.is-invalid');
+      }, 'true/true/true');
+      one('必填拦空值', function () {
+        var inp = hostX.querySelector('.yr-grid__ed input');
+        inp.value = '';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        return gx.commit() === false && !!hostX.querySelector('.yr-grid__ed.is-invalid');
+      }, 'true');
+      one('校验通过才写回', function () {
+        var row = gx.flat[1].row;
+        var inp = hostX.querySelector('.yr-grid__ed input');
+        inp.value = '9';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        var ok = gx.commit();
+        return (ok === true) + '/' + (row.qty === 9) + '/' + !hostX.querySelector('.yr-grid__ed');
+      }, 'true/true/true');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

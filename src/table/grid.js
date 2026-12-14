@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 36 7
+ * @size-budget 41 7.4
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -205,6 +205,11 @@
     var h = this.host;
     h.classList.add('yr-grid');
     h.setAttribute('role', 'grid');
+    // 整张表是一个可聚焦整体：键盘用户 Tab 进来一次，之后用方向键在格子里走，
+    // 不给每个格子加 tabindex（万行时等于给浏览器塞一万个台阶）
+    if (!h.hasAttribute('tabindex')) {
+      h.tabIndex = 0;
+    }
     if (o.height && o.height !== '100%') {
       h.style.height = /^\d+$/.test(String(o.height)) ? o.height + 'px' : o.height;
     }
@@ -455,6 +460,8 @@
         return;
       }
       self._cursor = node;
+      self._cc = td.dataset.f;
+      self._focusHost();
       // single / multi：点单元格就是选行（Tabulator 的语义）；cbx 只认勾选框
       if (self.o.selectable === 'single' || self.o.selectable === 'multi') {
         self._pick(node, e.shiftKey);
@@ -494,10 +501,178 @@
       }
     });
     this.host.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && self._ed) {
+      if (e.key === 'Escape' && (self._ed || self._pop)) {
         self.cancel();
+        return;
       }
+      // 编辑态由编辑器自己吃键（它已经 stopPropagation），这里只管"没在编辑"的表级导航
+      if (self._ed || self._pop) {
+        return;
+      }
+      self._navKey(e);
     });
+  };
+
+  /**
+   * 让宿主拿到焦点，键盘事件才落得到表上。`preventScroll` 防止点一下表格整页跳一下。
+   * @returns {void}
+   */
+  Grid.prototype._focusHost = function () {
+    if (this.host.focus && this.host.ownerDocument.activeElement !== this.host) {
+      try {
+        this.host.focus({ preventScroll: true });
+      } catch (err) {
+        this.host.focus();
+      }
+    }
+  };
+
+  /**
+   * 可导航的列（序号列与勾选列不参与，它们没有可编辑的值）。
+   * @returns {Array<string>} 字段名
+   */
+  Grid.prototype._navCols = function () {
+    return this.cols.filter(function (c) {
+      return !c._no && !c._sel;
+    }).map(function (c) {
+      return c.field;
+    });
+  };
+
+  /**
+   * 当前列在可导航列里的下标；没有光标时返回 -1。
+   * @returns {number} 下标
+   */
+  Grid.prototype._ccIdx = function () {
+    var list = this._navCols();
+    var f = this._cc;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] === f) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  /**
+   * 把光标摆到第 r 行第 c 列（c 为可导航列下标），并保证它滚进视口。
+   * @param {number} r 可视行序号
+   * @param {number} c 可导航列下标
+   * @returns {boolean} 摆成功了返回 true
+   */
+  Grid.prototype._aim = function (r, c) {
+    var list = this._navCols();
+    if (!list.length || !this.flat.length) {
+      return false;
+    }
+    var ri = Math.max(0, Math.min(r, this.flat.length - 1));
+    var ci = Math.max(0, Math.min(c, list.length - 1));
+    this._cursor = this.flat[ri];
+    this._cc = list[ci];
+    var vh = this.scrollEl.clientHeight - this._hHead();
+    var top = ri * this.o.rowHeight;
+    if (top < this.scrollEl.scrollTop) {
+      this.scrollEl.scrollTop = top;
+    } else if (top + this.o.rowHeight > this.scrollEl.scrollTop + vh) {
+      this.scrollEl.scrollTop = top + this.o.rowHeight - vh;
+    }
+    this.render(true);
+    return true;
+  };
+
+  /**
+   * 表级键盘：方向键走格、`Tab` 顺次跳格、`Enter` 进编辑、空格切换选择。
+   * @param {KeyboardEvent} e 键盘事件
+   * @returns {void}
+   */
+  Grid.prototype._navKey = function (e) {
+    var list = this._navCols();
+    if (!list.length) {
+      return;
+    }
+    var mut = e.ctrlKey || e.metaKey || e.altKey;
+    if (mut) {
+      return;
+    }
+    if (!this._cursor) {
+      // 还没落光标时，方向键从第一格开始，而不是什么都不做
+      if (/^(Arrow|Home|End|Tab|Enter| )/.test(e.key)) {
+        this._aim(0, 0);
+        e.preventDefault();
+      }
+      return;
+    }
+    var r = this.flat.indexOf(this._cursor);
+    var c = this._ccIdx();
+    if (c < 0) {
+      c = 0;
+    }
+    var moved = true;
+    switch (e.key) {
+      case 'ArrowDown':
+        moved = this._aim(r + 1, c);
+        break;
+      case 'ArrowUp':
+        moved = this._aim(r - 1, c);
+        break;
+      case 'ArrowRight':
+        moved = this._aim(r, c + 1);
+        break;
+      case 'ArrowLeft':
+        moved = this._aim(r, c - 1);
+        break;
+      case 'Home':
+        moved = this._aim(r, 0);
+        break;
+      case 'End':
+        moved = this._aim(r, list.length - 1);
+        break;
+      case 'Tab':
+        // 行尾按 Tab 绕到下一行首格，Shift+Tab 反过来：录入时手不用离开键盘。
+        // 走到最后一格 / 第一格就放行，别把键盘用户困在表格里出不去。
+        if (!e.shiftKey && c === list.length - 1 && r === this.flat.length - 1) {
+          return;
+        }
+        if (e.shiftKey && c === 0 && r === 0) {
+          return;
+        }
+        if (e.shiftKey) {
+          moved = c === 0 ? this._aim(r - 1, list.length - 1) : this._aim(r, c - 1);
+        } else {
+          moved = c === list.length - 1 ? this._aim(r + 1, 0) : this._aim(r, c + 1);
+        }
+        break;
+      case 'Enter':
+      case 'F2':
+        this._editAtCursor();
+        e.preventDefault();
+        return;
+      case ' ':
+        if (this.o.selectable !== 'none') {
+          this._pick(this._cursor, false);
+          e.preventDefault();
+        }
+        return;
+      default:
+        return;
+    }
+    if (moved) {
+      e.preventDefault();
+    }
+  };
+
+  /**
+   * 在光标格上开编辑（没有编辑器的列就跳过）。
+   * @returns {void}
+   */
+  Grid.prototype._editAtCursor = function () {
+    var col = this._col(this._cc);
+    if (!col || !col.editor || !this._cursor) {
+      return;
+    }
+    if (emit(this, 'beforeedit', { row: this._cursor.row, field: col.field }, true)) {
+      this.edit(this._cursor, col);
+    }
   };
 
   /**
@@ -1203,6 +1378,10 @@
       if (col.align) {
         td.classList.add('is-' + col.align);
       }
+      // 光标所在的那一格单独描边：整行高亮不够，键盘用户得看得见笔在哪一列
+      if (self._cursor === node && self._cc === col.field) {
+        td.classList.add('is-cur');
+      }
       if (col._no) {
         td.classList.add('is-no');
         td.appendChild(UI.el('span', { class: 'yr-grid__rn', text: String(self._rowNo(node)) }));
@@ -1620,6 +1799,12 @@
     }
     var col = p.col;
     var val = this._norm(p.ctl.getValue(), col, p.was);
+    var bad = this._check(val, col, p.node.row);
+    if (bad) {
+      this._popMsg(bad);
+      emit(this, 'invalid', { row: p.node.row, field: col.field, value: val, message: bad });
+      return false;
+    }
     if (!emit(this, 'beforechange', { row: p.node.row, field: col.field, value: val }, true)) {
       return false;
     }
@@ -1627,6 +1812,147 @@
     this.render(true);
     emit(this, 'change', { row: p.node.row, field: col.field, value: val, index: p.node.index });
     return true;
+  };
+
+  /**
+   * 弹层里显示校验文案（格内弹不出提示框，只能在弹层里说清楚）。
+   * @param {string} msg 文案
+   * @returns {void}
+   */
+  Grid.prototype._popMsg = function (msg) {
+    var p = this._pop;
+    if (!p) {
+      return;
+    }
+    var box = p.dlg.body.querySelector('.yr-grid__pop');
+    if (!box) {
+      return;
+    }
+    var el = box.querySelector('.yr-grid__popmsg');
+    if (!el) {
+      el = UI.el('div', { class: 'yr-grid__popmsg', role: 'alert' });
+      box.appendChild(el);
+    }
+    el.textContent = msg;
+    var f = box.querySelector('input, textarea');
+    if (f) {
+      f.setAttribute('aria-invalid', 'true');
+      f.focus();
+    }
+  };
+
+  /**
+   * 取一列的校验器。支持 `col.validate(val, row)` 直接给函数，也支持 Tabulator 那套
+   * `col.validator`：函数或 `[{ type: 'required' | 'integer' | 'number' | 'min' | 'max' |
+   * 'minLength' | 'maxLength' | 'string', parameters: … }]`。
+   * @param {Object} col 列
+   * @returns {Array<Function>} 校验器
+   */
+  Grid.prototype._validators = function (col) {
+    var list = [];
+    var push = function (v) {
+      if (typeof v === 'function') {
+        list.push(v);
+        return;
+      }
+      if (!v || typeof v !== 'object') {
+        return;
+      }
+      var t = v.type;
+      var p = v.parameters !== undefined ? v.parameters : v.value;
+      list.push(function (val) {
+        if (t === 'required') {
+          return val === '' || val === null || val === undefined ? '不能为空' : '';
+        }
+        if (t === 'string') {
+          return typeof val === 'string' || typeof val === 'number' ? '' : '只能填文本';
+        }
+        if (t === 'number') {
+          return val === '' || isFinite(Number(val)) ? '' : '要填数字';
+        }
+        if (t === 'integer') {
+          return /^-?\d+$/.test(String(val)) ? '' : '要填整数';
+        }
+        if (t === 'min') {
+          return Number(val) >= Number(p) ? '' : '不能小于 ' + p;
+        }
+        if (t === 'max') {
+          return Number(val) <= Number(p) ? '' : '不能大于 ' + p;
+        }
+        if (t === 'minLength') {
+          return String(val).length >= Number(p) ? '' : '至少要 ' + p + ' 个字';
+        }
+        if (t === 'maxLength') {
+          return String(val).length <= Number(p) ? '' : '最多 ' + p + ' 个字';
+        }
+        return '';
+      });
+    };
+    if (typeof col.validate === 'function') {
+      push(col.validate);
+    }
+    if (col.required) {
+      push({ type: 'required' });
+    }
+    if (col.validator) {
+      (Array.isArray(col.validator) ? col.validator : [col.validator]).forEach(push);
+    }
+    return list;
+  };
+
+  /**
+   * 校验一个值。返回空串表示通过，否则是给人看的文案（带列名，免得用户不知道是哪一格）。
+   * @param {*} val 值
+   * @param {Object} col 列
+   * @param {Object} row 行
+   * @returns {string} 错误文案
+   */
+  Grid.prototype._check = function (val, col, row) {
+    var list = this._validators(col);
+    var name = col.title || col.field;
+    for (var i = 0; i < list.length; i++) {
+      var msg = '';
+      try {
+        msg = list[i](val, row);
+      } catch (err) {
+        msg = '';
+      }
+      if (msg === false) {
+        msg = '格式不对';
+      }
+      if (typeof msg === 'string' && msg) {
+        return msg.indexOf(name) === 0 ? msg : name + '：' + msg;
+      }
+    }
+    return '';
+  };
+
+  /**
+   * 校验没过：框标红、焦点退回编辑器、发 `yr:invalid` 让业务自己弹提示。
+   * @param {string} msg 文案
+   * @returns {void}
+   */
+  Grid.prototype._edError = function (msg) {
+    var ctx = this._ed;
+    if (!ctx) {
+      return;
+    }
+    ctx.box.classList.add('is-invalid');
+    ctx.box.setAttribute('title', msg);
+    var f = ctx.box.querySelector('input, textarea');
+    if (f) {
+      f.setAttribute('aria-invalid', 'true');
+      f.focus();
+      if (f.select) {
+        f.select();
+      }
+    }
+    emit(this, 'invalid', {
+      row: ctx.node.row,
+      field: ctx.col.field,
+      value: ctx.ctl.getValue(),
+      message: msg
+    });
   };
 
   /**
@@ -1638,6 +1964,9 @@
   Grid.prototype.edit = function (node, col) {
     var self = this;
     this.cancel();
+    // 光标记在这一格上：编辑结束按 Tab 往哪走，靠它判断
+    this._cursor = node;
+    this._cc = col.field;
     if (col.editorPopup && UI.dialog) {
       this._editPopup(node, col);
       return;
@@ -1672,7 +2001,26 @@
       e.stopPropagation();
       if (e.key === 'Escape') {
         self.cancel();
-      } else if (e.key === 'Enter' && kind !== 'select') {
+        return;
+      }
+      if (e.key === 'Tab') {
+        // 编辑态按 Tab：先提交这一格再挪，校验没过就不挪（别把半截数据放走）
+        e.preventDefault();
+        var r0 = self.flat.indexOf(self._cursor || node);
+        var c0 = self._ccIdx();
+        var list = self._navCols();
+        if (self.commit()) {
+          self._focusHost();
+          if (e.shiftKey) {
+            self._aim(c0 <= 0 ? r0 - 1 : r0, c0 <= 0 ? list.length - 1 : c0 - 1);
+          } else {
+            self._aim(c0 >= list.length - 1 ? r0 + 1 : r0, c0 >= list.length - 1 ? 0 : c0 + 1);
+          }
+        }
+        return;
+      }
+      if (e.key === 'Enter' && kind !== 'select') {
+        e.preventDefault();
         self.commit();
       }
     });
@@ -1693,10 +2041,16 @@
   Grid.prototype.commit = function () {
     var ctx = this._ed;
     if (!ctx) {
-      return;
+      return false;
     }
     var col = ctx.col;
     var val = this._norm(ctx.ctl.getValue(), col, ctx.was);
+    // 校验不过就原地不动：把编辑框留住，别让用户重打一遍
+    var bad = this._check(val, col, ctx.node.row);
+    if (bad) {
+      this._edError(bad);
+      return false;
+    }
     this._ed = null;
     ctx.box.remove();
     this._dropLayer();
@@ -1704,11 +2058,12 @@
       ctx.ctl.destroy();
     }
     if (!emit(this, 'beforechange', { row: ctx.node.row, field: col.field, value: val }, true)) {
-      return;
+      return false;
     }
     ctx.node.row[col.field] = val;
     this.render(true);
     emit(this, 'change', { row: ctx.node.row, field: col.field, value: val, index: ctx.node.index });
+    return true;
   };
 
   /**
@@ -2428,7 +2783,7 @@
    */
   Grid.describe = function () {
     return [
-      { name: 'columns', type: 'array', required: true, desc: '列定义，有 children 就是分组表头' },
+      { name: 'columns', type: 'array', required: true, desc: '列定义，children 为分组表头；列可给 editor / validator' },
       { name: 'height', type: 'string', required: false, desc: '高度，默认 100%' },
       { name: 'rowHeight', type: 'number', required: false, desc: '行高，默认 32' },
       { name: 'selectable', type: 'string', required: false, desc: 'none / single / multi，默认 none' },

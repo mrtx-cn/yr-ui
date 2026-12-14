@@ -4,7 +4,7 @@
  * @name        数据表格样式
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 0 7
+ * @size-budget 0 7.4
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -238,6 +238,18 @@
   box-shadow: inset 0 0 0 1px var(--yr-color-accent);
 }
 
+/* 键盘光标：整行描边之外再给当前格一层底，方向键走到哪一列看得清。
+   焦点离开表格就撤掉，免得留下一条没人管的亮边 */
+.yr-grid__td.is-cur {
+  background: var(--yr-color-accent-weak);
+  box-shadow: inset 0 0 0 1px var(--yr-color-accent);
+}
+
+.yr-grid:not(:focus-within) .yr-grid__td.is-cur {
+  background: transparent;
+  box-shadow: none;
+}
+
 .yr-grid__td {
   display: flex;
   flex: 0 0 auto;
@@ -406,6 +418,21 @@
 .yr-grid__ed .yr-combo,
 .yr-grid__ed .yr-date {
   width: 100%;
+}
+
+/* 校验没过：框自己标红，值留在里面等用户改，别一键清空 */
+.yr-grid__ed.is-invalid {
+  box-shadow: inset 0 0 0 1px var(--yr-color-danger);
+}
+
+.yr-grid__ed.is-invalid input {
+  color: var(--yr-color-danger);
+}
+
+/* 弹层里塞得下一行提示，就在弹层里说清楚是哪一项不对 */
+.yr-grid__popmsg {
+  color: var(--yr-color-danger);
+  font-size: var(--yr-font-size-sm);
 }
 
 .yr-grid__state {
