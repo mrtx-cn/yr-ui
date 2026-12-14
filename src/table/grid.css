@@ -163,15 +163,22 @@
   inset-inline-end: 0;
 }
 
+/* 拖拽视觉层：铺满视口、多出来的部分裁掉。拖影再宽再靠边也撑不出滚动条，
+   而且拖影和落点线在同一个层里，线排在后面就一定画在拖影上面，不会被挡住 */
+.yr-grid__draglayer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* 拖行重排：落点线画在行缝上，一条就够，别铺整行背景 */
 .yr-grid__dropline {
   position: absolute;
-  inset-inline-start: 0;
-  top: 0;
-  width: 100%;
-  height: 0;
-  z-index: 4;
-  border-block-start: 1px solid var(--yr-color-accent);
+  height: var(--yr-space-1);
+  background: var(--yr-color-accent);
+  border-radius: var(--yr-radius-pill);
   pointer-events: none;
 }
 
@@ -183,10 +190,9 @@
   background: var(--yr-color-accent-weak);
 }
 
-/* 拖影：克隆出来那一行挂在 body 上跟手走，看着像把行拎起来了 */
+/* 拖影：克隆出来那一行跟着指针走，看着像把行拎起来了 */
 .yr-grid__ghost {
-  position: fixed;
-  z-index: 40;
+  position: absolute;
   box-sizing: border-box;
   overflow: hidden;
   background: var(--yr-color-surface);

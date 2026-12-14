@@ -2319,11 +2319,13 @@
     var y0 = e.clientY;
     var on = !!ready;
     var to = -1;
-    var dy = e.clientY - el.getBoundingClientRect().top;
+    // 拖影挂在指针下方半行：落点线就在指针那一行缝上，落在拖影上沿之外，
+    // 不会被手里那行压住，也不会横穿行里的数字
+    var dy = -this.o.rowHeight / 2;
     var begin = function () {
       on = true;
       el.classList.add('is-drag');
-      // 拖影：把这一行原样克隆一份挂到 body 上跟着指针走。
+      // 拖影：把这一行原样克隆一份跟着指针走。
       // 行本体留在原位淡着当占位——只淡出不动，指针一走就不知道手里抓的是哪行
       var cr = el.getBoundingClientRect();
       var cp = el.cloneNode(true);
@@ -2335,18 +2337,25 @@
         fz[i].style.insetInlineStart = '';
         fz[i].style.insetInlineEnd = '';
       }
-      var gh = UI.el('div', { class: 'yr-grid__ghost', 'aria-hidden': 'true' });
+      var layer = UI.el('div', { class: 'yr-grid__draglayer', 'aria-hidden': 'true' });
+      var gh = UI.el('div', { class: 'yr-grid__ghost' });
       gh.style.top = cr.top + 'px';
       gh.style.left = cr.left + 'px';
       gh.style.width = Math.min(cr.width, document.documentElement.clientWidth - cr.left) + 'px';
       gh.style.height = cr.height + 'px';
       gh.appendChild(cp);
-      document.body.appendChild(gh);
+      // 落点线跟拖影同层、后插入：永远压在拖影上面，不会被手里那行盖住
+      var line = UI.el('div', { class: 'yr-grid__dropline' });
+      line.style.left = cr.left + 'px';
+      line.style.width = gh.style.width;
+      layer.appendChild(gh);
+      layer.appendChild(line);
+      document.body.appendChild(layer);
+      self._dragLayer = layer;
       self._ghost = gh;
+      self._dropLine = line;
       // ghost 的 top 已经落在行顶上了，后续位移从行顶起算
       self._ghostY = cr.top;
-      self._dropLine = UI.el('div', { class: 'yr-grid__dropline' });
-      self.canvasEl.appendChild(self._dropLine);
     };
     if (on) {
       // 按的是抓手：不用过阈值，按住就算在拖
@@ -2368,7 +2377,10 @@
       self._dragScroll(ev.clientY);
       // 自动滚会把行挪走，落点得在滚之后重算，否则线画在旧位置上
       to = self._rowAt(ev.clientY);
-      self._dropLine.style.transform = 'translateY(' + (to * self.o.rowHeight) + 'px)';
+      if (self._dropLine) {
+        var cr2 = self.canvasEl.getBoundingClientRect();
+        self._dropLine.style.top = (cr2.top + to * self.o.rowHeight) + 'px';
+      }
       follow(ev.clientY);
       if (on) {
         ev.preventDefault();
@@ -2378,14 +2390,12 @@
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
       el.classList.remove('is-drag');
-      if (self._ghost) {
-        self._ghost.remove();
-        self._ghost = null;
+      if (self._dragLayer) {
+        self._dragLayer.remove();
+        self._dragLayer = null;
       }
-      if (self._dropLine) {
-        self._dropLine.remove();
-        self._dropLine = null;
-      }
+      self._ghost = null;
+      self._dropLine = null;
       if (!on) {
         return;
       }
@@ -2845,6 +2855,13 @@
    */
   Grid.prototype.destroy = function () {
     this.cancel();
+    // 冒烟测试里出现过"拖到一半控件被销毁"，拖拽层挂在 body 上不会跟着宿主一起消失，得自己收
+    if (this._dragLayer) {
+      this._dragLayer.remove();
+      this._dragLayer = null;
+      this._ghost = null;
+      this._dropLine = null;
+    }
     if (this._ro) {
       this._ro.disconnect();
     }

@@ -779,8 +779,60 @@
           bubbles: true, clientX: r0.left + 60, clientY: dropY
         }));
         var left = document.querySelector('.yr-grid__ghost');
-        return Math.abs(ghostTop - (dropY - 10)) + '/' + (ghostW > 40) + '/' + !left;
+        // 拖影挂在指针下方半行，落点线才不会被它盖住
+        return Math.abs(ghostTop - (dropY + g.o.rowHeight / 2)) + '/' + (ghostW > 40) + '/' + !left;
       }, '0/true/true');
+      one('落点线压在拖影上面，不会被手里那行盖住', function () {
+        g.clearSort();
+        var els = document.querySelectorAll('#c-grid .yr-grid__row');
+        var e0 = els[0];
+        var e2 = els[2];
+        var r0 = e0.getBoundingClientRect();
+        var r2 = e2.getBoundingClientRect();
+        e0.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, clientX: r0.left + 60, clientY: r0.top + 10
+        }));
+        document.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, clientX: r0.left + 60, clientY: r2.top + 10
+        }));
+        var gh = document.querySelector('.yr-grid__ghost');
+        var ln = document.querySelector('.yr-grid__dropline');
+        // 同层 + 线排在拖影后面 = 线画在拖影之上；再确认它真有厚度，不是一条透明边
+        var same = !!gh && !!ln && gh.parentNode === ln.parentNode;
+        var top = same && ln.parentNode.lastElementChild === ln;
+        var h = ln ? Math.round(ln.getBoundingClientRect().height) : -1;
+        document.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, clientX: r0.left + 60, clientY: r2.top + 10
+        }));
+        return same + '/' + top + '/' + h;
+      }, 'true/true/4');
+      one('拖到表格外，拖拽层自己裁掉溢出，不出滚动条', function () {
+        g.clearSort();
+        var de = document.documentElement;
+        var sw0 = de.scrollWidth;
+        var sh0 = de.scrollHeight;
+        var els = document.querySelectorAll('#c-grid .yr-grid__row');
+        var e0 = els[0];
+        var r0 = e0.getBoundingClientRect();
+        e0.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, clientX: r0.left + 60, clientY: r0.top + 10
+        }));
+        // 横向甩到视口外，纵向只挪几个像素（够过拖动阈值，又不会顺手把行移走）
+        document.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, clientX: window.innerWidth + 160, clientY: r0.top + 2
+        }));
+        var layer = document.querySelector('.yr-grid__draglayer');
+        var gh = document.querySelector('.yr-grid__ghost');
+        // 溢出的部分靠 overflow:hidden 裁掉，判断标准是"裁得住 + 页面没被撑宽"，不是层内 scrollWidth
+        var clip = !!layer && !!gh && getComputedStyle(layer).overflowX === 'hidden'
+          && getComputedStyle(layer).position === 'fixed';
+        var dsw = de.scrollWidth - sw0;
+        var dsh = de.scrollHeight - sh0;
+        document.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, clientX: window.innerWidth + 160, clientY: r0.top + 2
+        }));
+        return !!layer + '/' + clip + '/' + dsw + '/' + dsh;
+      }, 'true/true/0/0');
       one('整行按住拖动不会拉出文字选区', function () {
         var r = document.querySelector('#c-grid .yr-grid__row');
         if (!r) {
