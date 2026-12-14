@@ -38,6 +38,7 @@
 - 首批语言：只做 `zh-CN`；RTL 不做但留接口。
 - 与 `E:\2023\YRUI`、`E:\2025\YR-ECMS-7.0\UI\YR.UI` 无版本关系，二者视为历史工程。
 - 首次提交形态：文档基线起步，`src\` 留空。
+- 拖拽编辑器：**自研**（nw.js 专用编辑器），不复用 CrossUI Builder、不写 XUI 转换器；CrossUI 只作交互参照。详见 `docs\编辑器适配约定.md` 第八节。
 - npm v1 不发布。
 - minify：JS 用 terser、CSS 用 esbuild（实测 gzip 后再省 49% / 52%）。
 - 时间：纯 UTC，无时区机制。
