@@ -3,7 +3,7 @@
  * @control     skin
  * @name        皮肤
  * @group       内核
- * @dep         core util
+ * @dep         core,util
  * @size-budget 6 7
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui

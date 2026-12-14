@@ -1,0 +1,24 @@
+{
+  "$comment": "组包配置。运维直接改这里即可，tools\\pack.ps1 内不含任何硬编码路径与版本号。",
+  "version": "0.2.0-dev",
+  "banner": "/*! {file} v{version} | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui | MIT */",
+  "nodeCandidates": [
+    "D:\\nodejs\\node.exe",
+    "C:\\Program Files\\nodejs\\node.exe"
+  ],
+  "terserCandidates": [
+    "%TEMP%\\yrui-minbench\\node_modules\\terser\\bin\\terser",
+    "node_modules\\terser\\bin\\terser"
+  ],
+  "esbuildCandidates": [
+    "%TEMP%\\yrui-minbench\\node_modules\\esbuild\\bin\\esbuild",
+    "node_modules\\esbuild\\bin\\esbuild"
+  ],
+  "terserArgs": ["-c", "toplevel", "--mangle", "--comments", "/^!/"],
+  "esbuildArgs": ["--minify", "--legal-comments=none"],
+  "chunkWarnKB": 40,
+  "chunkFailOnBudget": true,
+  "gzipLevel": "Optimal",
+  "encoding": "utf8",
+  "newline": "lf"
+}

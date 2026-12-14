@@ -6,7 +6,8 @@
 |---|---|---|
 | `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 文件头、`dist\` 是否误入库 | **已实现** |
 | `check-style.ps1` | 代码风格自检：20 条禁止规则（eval / innerHTML / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 / BOM / CRLF 等） | **已实现** |
-| `pack.ps1` | 组包：按 `packs\*.json` 拼 JS/CSS、出分片、压缩、写 `manifest.json`、判体积门禁 | 待写（依赖 `src\`） |
+| `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
+| `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径、压缩参数、单片告警线。**运维改这里，脚本里没有硬编码** | **已实现** |
 | `check-size.ps1` | 体积门禁复核：按页面实际引用的文件清单实测 gzip 总量 | 待写 |
 | `gen-api.ps1` | 从 JSDoc 生成 `api\index.json` 与模块页 | 待写 |
 | `check-ext.ps1` | 校验已发布扩展点 id 未被移除 | 待写 |
@@ -29,6 +30,31 @@ powershell -File tools\check-style.ps1 -MaxLine 100
 ```
 
 退出码：`0` 通过，`1` 有违规。可直接串在 CI 里。
+
+## 组包的用法
+
+```powershell
+# 全量组包（两个入口包 + 全部分片 + manifest）
+powershell -File tools\pack.ps1
+
+# 只组最小包，调样式时最常用
+powershell -File tools\pack.ps1 -Only lite
+
+# 本机没工具链：只拼接不压缩，出 debug 版
+powershell -File tools\pack.ps1 -NoMin -NoChunks
+
+# 从 src\ 头注释重新派生打包器用的控件清单
+powershell -File tools\pack.ps1 -ExportControls
+```
+
+退出码：`0` 通过 / `1` 门禁失败（产物保留在 `dist\`）/ `2` 控件缺失或声明错 / `3` 环形依赖。
+
+找压缩器的顺序写死在 `pack.config.json` 的 `nodeCandidates` / `terserCandidates` / `esbuildCandidates` 里，脚本本身不含任何路径。找不到就**降级为只拼接并告警**，不中断——这条是 `组包规范.md` 第七节第 5 步的要求。
+
+两个已经踩过的雷，改脚本时别改回去：
+
+1. **`[ordered]@{ packs = @($list) }` 在 PowerShell 5.1 会抛 `Argument types do not match`**，把 `List<object>` 塞进有序字典必须用 `$list.ToArray()`。
+2. **`@dep` 只认逗号分隔**。写成 `@dep core util` 会被解析成一个依赖 `core util`，然后报"依赖不存在"。多个依赖写 `core,util`。
 
 ## 风格自检的豁免机制（两层底座 + 行内逃生口）
 

@@ -1,0 +1,425 @@
+﻿# =====================================================================
+# YRUI 组包脚本
+#   读 packs\*.json → 展开 @dep 闭包 → 拓扑排序 → 拼接 → 压缩 → 出分片
+#   → 实测体积（min / gzip）→ 判门禁 → 写 dist\manifest.json
+#   规则出处在 docs\组包规范.md 第三、五、六、七、八节；本脚本不硬编码
+#   任何路径与版本号，全部取 tools\pack.config.json。
+# 退出码：0 通过 / 1 门禁失败 / 2 控件缺失或声明错误 / 3 环形依赖
+# 用法：
+#   powershell -File tools\pack.ps1
+#   powershell -File tools\pack.ps1 -Only lite
+#   powershell -File tools\pack.ps1 -NoMin -NoChunks
+#   powershell -File tools\pack.ps1 -ExportControls
+# 注意：本文件必须保存为 UTF-8 带 BOM（见 tools\README.md 的坑 1）
+# =====================================================================
+[CmdletBinding()]
+param(
+    [string]$Only = '',
+    [switch]$NoChunks,
+    [switch]$NoMin,
+    [switch]$Keep,
+    [switch]$Quiet,
+    [switch]$ExportControls
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$srcDir = Join-Path $root 'src'
+$packDir = Join-Path $root 'packs'
+$distDir = Join-Path $root 'dist'
+$cfgPath = Join-Path $PSScriptRoot 'pack.config.json'
+
+# ---------------- 输出助手 ----------------
+function Say([string]$msg, [string]$color = 'Gray') {
+    if (-not $Quiet) { Write-Host $msg -ForegroundColor $color }
+}
+
+function Fail([string]$msg, [int]$code) {
+    Write-Host "  [失败] $msg" -ForegroundColor Red
+    exit $code
+}
+
+# ---------------- 配置 ----------------
+if (-not (Test-Path -LiteralPath $cfgPath)) {
+    Fail "找不到配置文件 tools\pack.config.json" 2
+}
+$cfg = [System.IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+
+function Expand-Candidate([string]$p) {
+    return [Environment]::ExpandEnvironmentVariables($p)
+}
+
+function Resolve-Tool($candidates, [string]$what) {
+    foreach ($c in $candidates) {
+        $p = Expand-Candidate $c
+        if (Test-Path -LiteralPath $p) { return (Resolve-Path -LiteralPath $p).Path }
+        $rel = Join-Path $root $p
+        if (Test-Path -LiteralPath $rel) { return (Resolve-Path -LiteralPath $rel).Path }
+    }
+    Say "  [降级] 未找到 $what，产物只拼接不压缩（编进配置 pack.config.json 的 *Candidates 即可）" 'DarkYellow'
+    return $null
+}
+
+$nodeExe = Resolve-Tool $cfg.nodeCandidates 'Node'
+$terserBin = if ($nodeExe) { Resolve-Tool $cfg.terserCandidates 'terser' } else { $null }
+$esbuildBin = if ($nodeExe) { Resolve-Tool $cfg.esbuildCandidates 'esbuild' } else { $null }
+$canMin = (-not $NoMin) -and $nodeExe -and $terserBin -and $esbuildBin
+
+# ---------------- 编码与体积 ----------------
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+function Read-Text([string]$path) {
+    return [System.IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
+}
+
+function Write-Text([string]$path, [string]$text) {
+    $dir = Split-Path -Parent $path
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    [System.IO.File]::WriteAllText($path, $text, $utf8NoBom)
+}
+
+function Get-BytesKB([string]$path) {
+    return [math]::Round(([System.IO.File]::ReadAllBytes($path)).Length / 1KB, 2)
+}
+
+function Get-GzipKB([string]$path) {
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    $ms = New-Object System.IO.MemoryStream
+    $level = [System.IO.Compression.CompressionLevel]::Optimal
+    if ($cfg.gzipLevel -eq 'Fastest') { $level = [System.IO.Compression.CompressionLevel]::Fastest }
+    if ($cfg.gzipLevel -eq 'SmallestSize') { $level = [System.IO.Compression.CompressionLevel]::SmallestSize }
+    $gz = New-Object System.IO.Compression.GZipStream($ms, [System.IO.Compression.CompressionMode]::Compress, $true)
+    try {
+        $gz.Write($bytes, 0, $bytes.Length)
+    } finally {
+        $gz.Dispose()
+    }
+    return [math]::Round($ms.ToArray().Length / 1KB, 2)
+}
+
+function Get-BrotliKB([string]$path) {
+    # .NET Framework 无 BrotliStream，取不到就记 null，只记录不判定
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        $ms = New-Object System.IO.MemoryStream
+        $br = New-Object System.IO.Compression.BrotliStream($ms, [System.IO.Compression.CompressionMode]::Compress, $true)
+        try {
+            $br.Write($bytes, 0, $bytes.Length)
+        } finally {
+            $br.Dispose()
+        }
+        return [math]::Round($ms.ToArray().Length / 1KB, 2)
+    } catch {
+        return $null
+    }
+}
+
+function Get-Hash8([string]$path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        $hash = $sha.ComputeHash($bytes)
+    } finally {
+        $sha.Dispose()
+    }
+    $hex = -join ($hash | ForEach-Object { $_.ToString('x2') })
+    return $hex.Substring(0, 8)
+}
+
+# ---------------- 源码索引 ----------------
+if (-not (Test-Path -LiteralPath $srcDir)) { Fail 'src\ 不存在' 2 }
+
+$srcJs = @{}
+$srcCss = @{}
+foreach ($f in (Get-ChildItem -LiteralPath $srcDir -Recurse -File)) {
+    $id = $f.BaseName
+    if ($f.Extension -eq '.js') {
+        if ($srcJs.ContainsKey($id)) { Fail "src\ 下有两个 $id.js（$($srcJs[$id]) 与 $($f.FullName)）" 2 }
+        $srcJs[$id] = $f.FullName
+    } elseif ($f.Extension -eq '.css') {
+        if ($srcCss.ContainsKey($id)) { Fail "src\ 下有两个 $id.css（$($srcCss[$id]) 与 $($f.FullName)）" 2 }
+        $srcCss[$id] = $f.FullName
+    }
+}
+
+$headerCache = @{}
+
+function Get-Header([string]$id) {
+    if ($headerCache.ContainsKey($id)) { return $headerCache[$id] }
+    $info = @{ dep = @(); budgetJs = $null; budgetCss = $null; group = ''; name = '' }
+    $path = if ($srcJs.ContainsKey($id)) { $srcJs[$id] } elseif ($srcCss.ContainsKey($id)) { $srcCss[$id] } else { $null }
+    if ($path) {
+        $text = Read-Text $path
+        $m = [regex]::Match($text, '^/\*[\s\S]*?\*/')
+        if ($m.Success) {
+            $head = $m.Value
+            $d = [regex]::Match($head, '@dep\s+([^\r\n*]*)')
+            if ($d.Success) {
+                $info.dep = @($d.Groups[1].Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            }
+            $b = [regex]::Match($head, '@size-budget\s+([\d.]+)(?:\s+([\d.]+))?')
+            if ($b.Success) {
+                $info.budgetJs = [double]$b.Groups[1].Value
+                if ($b.Groups[2].Success) { $info.budgetCss = [double]$b.Groups[2].Value }
+            }
+            $g = [regex]::Match($head, '@group\s+(\S+)')
+            if ($g.Success) { $info.group = $g.Groups[1].Value }
+            $n = [regex]::Match($head, '@name\s+(\S+)')
+            if ($n.Success) { $info.name = $n.Groups[1].Value }
+        }
+    }
+    $headerCache[$id] = $info
+    return $info
+}
+
+# ---------------- 依赖闭包与拓扑排序 ----------------
+function Get-OrderedList($ids) {
+    $order = New-Object System.Collections.Generic.List[string]
+    $state = @{}   # 0 未进栈 / 1 处理中 / 2 完成
+    $stack = New-Object System.Collections.Generic.List[string]
+
+    function Visit([string]$id) {
+        if ($state.ContainsKey($id) -and $state[$id] -eq 2) { return }
+        if ($state.ContainsKey($id) -and $state[$id] -eq 1) {
+            $loop = (($stack.ToArray()) -join ' → ')
+            Fail "环形依赖：$loop → $id" 3
+        }
+        $state[$id] = 1
+        $stack.Add($id) | Out-Null
+        foreach ($dep in (Get-Header $id).dep) {
+            if (-not $srcJs.ContainsKey($dep)) { Fail "控件 $id 声明的依赖 $dep 不存在（src\ 里没有 $dep.js）" 2 }
+            Visit $dep
+        }
+        $stack.RemoveAt($stack.Count - 1)
+        $state[$id] = 2
+        $order.Add($id) | Out-Null
+    }
+
+    foreach ($id in $ids) { Visit $id }
+    return $order
+}
+
+# ---------------- 压缩 ----------------
+function Invoke-MinJs([string]$inPath, [string]$outPath) {
+    $args = @($terserBin, $inPath) + $cfg.terserArgs + @('-o', $outPath)
+    $p = Start-Process -FilePath $nodeExe -ArgumentList $args -NoNewWindow -Wait -PassThru -RedirectStandardError "$outPath.err"
+    $err = if (Test-Path -LiteralPath "$outPath.err") { (Read-Text "$outPath.err").Trim() } else { '' }
+    Remove-Item -LiteralPath "$outPath.err" -Force -ErrorAction SilentlyContinue
+    if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $outPath)) {
+        Say "  [降级] terser 失败：$inPath`n         $err" 'DarkYellow'
+        Copy-Item -LiteralPath $inPath -Destination $outPath -Force
+    }
+}
+
+function Invoke-MinCss([string]$inPath, [string]$outPath) {
+    $args = @($esbuildBin, $inPath) + $cfg.esbuildArgs + @("--outfile=$outPath")
+    $p = Start-Process -FilePath $nodeExe -ArgumentList $args -NoNewWindow -Wait -PassThru -RedirectStandardError "$outPath.err"
+    $err = if (Test-Path -LiteralPath "$outPath.err") { (Read-Text "$outPath.err").Trim() } else { '' }
+    Remove-Item -LiteralPath "$outPath.err" -Force -ErrorAction SilentlyContinue
+    if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $outPath)) {
+        Say "  [降级] esbuild 失败：$inPath`n         $err" 'DarkYellow'
+        Copy-Item -LiteralPath $inPath -Destination $outPath -Force
+    }
+}
+
+function Get-Banner([string]$fileName) {
+    return ($cfg.banner -replace '\{file\}', $fileName -replace '\{version\}', $cfg.version)
+}
+
+# ---------------- -ExportControls：给打包器页面派生控件清单 ----------------
+if ($ExportControls) {
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($id in ($srcJs.Keys | Sort-Object)) {
+        $h = Get-Header $id
+        $list.Add([ordered]@{
+            id         = $id
+            name       = $h.name
+            group      = $h.group
+            dep        = @($h.dep)
+            budgetJs   = $h.budgetJs
+            budgetCss  = $h.budgetCss
+            hasCss     = $srcCss.ContainsKey($id)
+        }) | Out-Null
+    }
+    $outFile = Join-Path $root 'tools\packer\controls.json'
+    Write-Text $outFile (ConvertTo-Json -InputObject @($list) -Depth 5)
+    Say "已派生控件清单：tools\packer\controls.json（$($list.Count) 项）" 'Green'
+    exit 0
+}
+
+# ---------------- 读包清单 ----------------
+if (-not (Test-Path -LiteralPath $packDir)) { Fail 'packs\ 不存在' 2 }
+$packFiles = Get-ChildItem -LiteralPath $packDir -Filter '*.json' -File
+if ($Only) { $packFiles = $packFiles | Where-Object { $_.BaseName -eq "pack.$Only" } }
+if (-not $packFiles) { Fail '没有可处理的包清单（-Only 指定错了？）' 2 }
+
+Say "YRUI 组包　根目录：$root" 'Cyan'
+Say "  版本 $($cfg.version)　压缩 $(if ($canMin) { 'terser + esbuild' } else { '未启用' })" 'DarkGray'
+Say ('-' * 62) 'DarkGray'
+
+if (-not $Keep -and (Test-Path -LiteralPath $distDir)) {
+    Remove-Item -LiteralPath $distDir -Recurse -Force
+}
+if (-not (Test-Path -LiteralPath $distDir)) { New-Item -ItemType Directory -Path $distDir -Force | Out-Null }
+
+# ---------------- 逐包拼接 ----------------
+$manifestPacks = New-Object System.Collections.Generic.List[object]
+$allChunkIds = New-Object System.Collections.Generic.List[string]
+$gateFail = $false
+$budgetFail = New-Object System.Collections.Generic.List[string]
+
+foreach ($pf in $packFiles) {
+    $pack = Read-Text $pf.FullName | ConvertFrom-Json
+    $declared = @()
+    if ($pack.mandatory) { $declared += @($pack.mandatory) }
+    if ($pack.controls) { $declared += @($pack.controls) }
+    $declared = @($declared | Where-Object { $_ } | Select-Object -Unique)
+
+    foreach ($id in $declared) {
+        if (-not $srcJs.ContainsKey($id)) { Fail "包 $($pack.id) 要求控件 $id，但 src\ 里没有 $id.js" 2 }
+    }
+
+    $order = Get-OrderedList $declared
+    foreach ($id in $order) { if (-not $allChunkIds.Contains($id)) { $allChunkIds.Add($id) } }
+
+    $jsParts = New-Object System.Collections.Generic.List[string]
+    $cssParts = New-Object System.Collections.Generic.List[string]
+    foreach ($id in $order) {
+        $jsParts.Add("`n/* ===== $id ===== */`n" + (Read-Text $srcJs[$id])) | Out-Null
+        if ($srcCss.ContainsKey($id)) {
+            $cssParts.Add("`n/* ===== $id ===== */`n" + (Read-Text $srcCss[$id])) | Out-Null
+        }
+    }
+
+    $outJs = "$($pack.out).debug.js"
+    $outCss = "$($pack.out).debug.css"
+    $jsBody = (Get-Banner $outJs) + "`n" + ($jsParts -join '')
+    $cssBody = (Get-Banner $outCss) + "`n" + ($cssParts -join '')
+    Write-Text (Join-Path $distDir $outJs) $jsBody
+    $hasCss = $cssParts.Count -gt 0
+    if ($hasCss) { Write-Text (Join-Path $distDir $outCss) $cssBody }
+
+    $minJs = "$($pack.out).min.js"
+    $minCss = "$($pack.out).min.css"
+    $minJsPath = Join-Path $distDir $minJs
+    $minCssPath = Join-Path $distDir $minCss
+
+    if ($canMin) {
+        Invoke-MinJs (Join-Path $distDir $outJs) $minJsPath
+        if ($hasCss) { Invoke-MinCss (Join-Path $distDir $outCss) $minCssPath }
+    } else {
+        Copy-Item -LiteralPath (Join-Path $distDir $outJs) -Destination $minJsPath -Force
+        if ($hasCss) { Copy-Item -LiteralPath (Join-Path $distDir $outCss) -Destination $minCssPath -Force }
+    }
+
+    $jsGz = Get-GzipKB $minJsPath
+    $cssGz = if ($hasCss) { Get-GzipKB $minCssPath } else { 0 }
+    $totalGz = [math]::Round($jsGz + $cssGz, 2)
+    $budget = if ($pack.budgetKB) { [double]$pack.budgetKB } else { 300 }
+    $pass = $totalGz -le $budget
+    if (-not $pass) { $gateFail = $true }
+
+    $manifestPacks.Add([ordered]@{
+        id             = $pack.id
+        title          = $pack.title
+        js             = $minJs
+        css            = if ($hasCss) { $minCss } else { $null }
+        ver            = Get-Hash8 $minJsPath
+        jsMinKB        = Get-BytesKB $minJsPath
+        cssMinKB       = if ($hasCss) { Get-BytesKB $minCssPath } else { 0 }
+        jsGzipKB       = $jsGz
+        cssGzipKB      = $cssGz
+        totalGzipKB    = $totalGz
+        totalBrotliKB  = Get-BrotliKB $minJsPath
+        budgetKB       = $budget
+        pass           = $pass
+        controls       = @($order)
+    }) | Out-Null
+
+    $flag = if ($pass) { '通过' } else { '超预算' }
+    $color = if ($pass) { 'Green' } else { 'Red' }
+    Say ("  {0,-6} {1,7:N2} KB gzip / 预算 {2,5} KB　{3}" -f $pack.id, $totalGz, $budget, $flag) $color
+}
+
+# ---------------- 分片 ----------------
+$manifestChunks = New-Object System.Collections.Generic.List[object]
+if (-not $NoChunks) {
+    foreach ($id in $allChunkIds) {
+        $jsOut = "yrui.ctl.$id.min.js"
+        $jsPath = Join-Path $distDir $jsOut
+        $srcPath = $srcJs[$id]
+        if ($canMin) { Invoke-MinJs $srcPath $jsPath } else { Copy-Item -LiteralPath $srcPath -Destination $jsPath -Force }
+        # 分片头统一换成 banner，源码里原有 JSDoc 已被 terser 剥掉
+        $head = (Get-Banner $jsOut) + "`n"
+        Write-Text $jsPath ($head + (Read-Text $jsPath))
+
+        $h = Get-Header $id
+        $cssOut = $null
+        $cssPath = $null
+        if ($srcCss.ContainsKey($id)) {
+            $cssOut = "yrui.ctl.$id.min.css"
+            $cssPath = Join-Path $distDir $cssOut
+            if ($canMin) { Invoke-MinCss $srcCss[$id] $cssPath } else { Copy-Item -LiteralPath $srcCss[$id] -Destination $cssPath -Force }
+            Write-Text $cssPath (((Get-Banner $cssOut) + "`n") + (Read-Text $cssPath))
+        }
+
+        $jsMinKB = Get-BytesKB $jsPath
+        if ($h.budgetJs -and $jsMinKB -gt $h.budgetJs) {
+            $budgetFail.Add("$id JS $jsMinKB KB > 预算 $($h.budgetJs) KB")
+        }
+        $cssMinKB = 0
+        if ($cssPath) {
+            $cssMinKB = Get-BytesKB $cssPath
+            if ($h.budgetCss -and $cssMinKB -gt $h.budgetCss) {
+                $budgetFail.Add("$id CSS $cssMinKB KB > 预算 $($h.budgetCss) KB")
+            }
+        }
+        if ($jsMinKB -gt $cfg.chunkWarnKB) {
+            Say "  [告警] $id 分片 $jsMinKB KB 超过单片上限 $($cfg.chunkWarnKB) KB，考虑拆控件" 'DarkYellow'
+        }
+
+        $manifestChunks.Add([ordered]@{
+            id         = $id
+            js         = $jsOut
+            css        = $cssOut
+            ver        = Get-Hash8 $jsPath
+            cssVer     = if ($cssPath) { Get-Hash8 $cssPath } else { $null }
+            minKB      = $jsMinKB
+            cssMinKB   = $cssMinKB
+            gzipKB     = Get-GzipKB $jsPath
+            cssGzipKB  = if ($cssPath) { Get-GzipKB $cssPath } else { 0 }
+            budgetJs   = $h.budgetJs
+            budgetCss  = $h.budgetCss
+        }) | Out-Null
+    }
+    Say "  分片 $($manifestChunks.Count) 个（yrui.ctl.*.min.js / .min.css）" 'DarkGray'
+}
+
+# ---------------- manifest.json ----------------
+$manifest = [ordered]@{
+    generatedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    tool        = 'pack.ps1'
+    version     = $cfg.version
+    # 用 ToArray() 而不是 @(...)：PowerShell 5.1 把 List<object> 塞进 [ordered] 会报
+    # "Argument types do not match"，这是 5.1 的老毛病，别改回去
+    packs       = $manifestPacks.ToArray()
+    chunks      = $manifestChunks.ToArray()
+}
+Write-Text (Join-Path $distDir 'manifest.json') (ConvertTo-Json -InputObject $manifest -Depth 6)
+Say "  已写 dist\manifest.json" 'DarkGray'
+
+# ---------------- 判定 ----------------
+Say ('-' * 62) 'DarkGray'
+if ($budgetFail.Count -gt 0) {
+    Write-Host "控件预算超出（口径：压缩后产物）$($budgetFail.Count) 项：" -ForegroundColor Red
+    foreach ($b in $budgetFail) { Write-Host "  $b" -ForegroundColor Red }
+    if ($cfg.chunkFailOnBudget) { $gateFail = $true }
+}
+if ($gateFail) {
+    Write-Host '组包失败：有包超预算或有控件超预算。产物已保留在 dist\ 便于排查。' -ForegroundColor Red
+    exit 1
+}
+Say "组包通过：$($manifestPacks.Count) 个入口包，门禁全绿" 'Green'
+exit 0

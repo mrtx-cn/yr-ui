@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI Core Self-Test (EN) — core / util / skin</title>
+<!-- First-paint guard: the only inline script allowed (皮肤与令牌.md §4) -->
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  /* This page's own styling — not control CSS, so hard-coded values are fine here */
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+  }
+  h1 {
+    font-size: var(--yr-font-size-title);
+    margin: 0 0 4px;
+  }
+  .sub {
+    color: var(--yr-color-fg-weak);
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  button {
+    height: var(--yr-size-ctl-h);
+    padding-inline: 16px;
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    color: var(--yr-color-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+  li {
+    margin-block: 2px;
+  }
+  .ok {
+    color: var(--yr-color-ok);
+  }
+  .bad {
+    color: var(--yr-color-danger);
+    font-weight: 600;
+  }
+  .sum {
+    font-weight: 600;
+  }
+  code {
+    font-family: var(--yr-font-mono);
+    background: var(--yr-color-surface-2);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    padding: 0 4px;
+  }
+</style>
+</head>
+<body>
+
+<h1>YRUI Core Self-Test (English)</h1>
+<p class="sub">Covers core / util / skin. Every sample is static JSON on this page — zero requests (测试与数据.md).
+  The only difference from the zh-CN page: strings are English and <code>time.rel@1</code> plus <code>__YRU_I18N__</code> are exercised,
+  which proves the i18n extension points actually work without touching framework code.</p>
+
+<div class="card">
+  <div class="row">
+    <button id="btnTheme" type="button">Toggle theme</button>
+    <button id="btnFs100" type="button">100%</button>
+    <button id="btnFs120" type="button">120%</button>
+    <button id="btnEn" type="button">Replace time with UTC+8</button>
+    <button id="btnReset" type="button">Restore default (UTC)</button>
+  </div>
+  <p class="sub" id="skinInfo" style="margin:8px 0 0">—</p>
+</div>
+
+<div class="card">
+  <p class="sum" id="summary">Running self-test…</p>
+  <ul id="results"></ul>
+</div>
+
+<div class="card">
+  <p class="sum">Fixture samples (from the JSON island)</p>
+  <ul id="fixtures"></ul>
+</div>
+
+<!-- Static JSON: fixed samples for the checks. No server, no fetch. -->
+<script type="application/json" id="fixtures-data">
+{
+  "time": [
+    { "ms": 1797079408000, "expect": "2026-12-12 12:43:28 UTC", "note": "UTC verbatim, never the machine zone" },
+    { "ms": 0, "expect": "1970-01-01 00:00:00 UTC", "note": "epoch" }
+  ],
+  "parse": [
+    { "input": "2026-12-12T20:43:28+08:00", "valid": true },
+    { "input": "2026-12-12T12:43:28Z", "valid": true },
+    { "input": "2026-12-11 20:43:28", "valid": false, "note": "a bare string must not be guessed" }
+  ],
+  "esc": [
+    { "input": "<b>&\"'</b>", "expect": "&lt;b&gt;&amp;&quot;&#39;&lt;/b&gt;" }
+  ],
+  "num": [
+    { "input": 1234567.891, "expect": "1,234,567.891", "lang": "en-US" }
+  ],
+  "rel": [
+    { "deltaMs": 30000, "expect": "just now" },
+    { "deltaMs": 300000, "expect": "5 minutes ago" },
+    { "deltaMs": 10800000, "expect": "3 hours ago" }
+  ],
+  "i18n": {
+    "lang": "en",
+    "dict": { "hint.ok": "All checks passed", "hint.bad": "Some checks failed" }
+  }
+}
+</script>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var util = UI.util;
+    var fx = JSON.parse(document.getElementById('fixtures-data').textContent);
+
+    var resultsEl = document.getElementById('results');
+    var fixturesEl = document.getElementById('fixtures');
+    var summaryEl = document.getElementById('summary');
+
+    function line(list, ok, text) {
+      var li = document.createElement('li');
+      li.className = ok ? 'ok' : 'bad';
+      li.textContent = (ok ? 'ok  ' : 'FAIL ') + text;
+      list.appendChild(li);
+    }
+
+    // 1. framework self-test
+    var r = UI.selfTest();
+    r.items.forEach(function (it) {
+      line(resultsEl, it.ok, it.name + (it.ok ? '' : ' -> ' + it.error));
+    });
+    summaryEl.textContent = (r.pass ? 'Self-test passed' : 'Self-test failed') + ': ' + r.items.length + ' cases';
+    summaryEl.className = 'sum ' + (r.pass ? 'ok' : 'bad');
+
+    // 2. fixed JSON samples
+    fx.time.forEach(function (c) {
+      var got = UI.ext('time.fmt@1')(c.ms);
+      line(fixturesEl, got === c.expect, 'fmtUTC(' + c.ms + ') = ' + got);
+    });
+    fx.parse.forEach(function (c) {
+      var got = UI.ext('time.parse@1')(c.input);
+      line(fixturesEl, (c.valid === !isNaN(got)), 'parseUTC(' + c.input + ') = ' + got);
+    });
+    fx.esc.forEach(function (c) {
+      var got = util.esc(c.input);
+      line(fixturesEl, got === c.expect, 'esc -> ' + got);
+    });
+    fx.num.forEach(function (c) {
+      var got = UI.ext('num.fmt@1')(c.input, { lang: c.lang });
+      line(fixturesEl, got === c.expect, 'fmtNum(' + c.input + ') = ' + got);
+    });
+
+    // 3. token read (empty means skin.css did not load)
+    var accent = UI.token('color-accent');
+    line(fixturesEl, /^#|rgb/.test(accent), 'token --yr-color-accent = ' + accent);
+
+    // 4. declarative node for an unloaded control must warn, not crash
+    var probe = UI.el('div', { 'data-yr': 'grid', 'data-yr-options': '{"height":"100%"}' });
+    document.body.appendChild(probe);
+    var n = UI.scan(probe.parentNode);
+    line(fixturesEl, n === 0, 'declarative node skipped for unloaded control (scan -> ' + n + ')');
+    probe.remove();
+
+    // 5. English wording through the extension point — no framework edit, no locale flag
+    var EN_REL = [
+      { max: 60e3, text: function () { return 'just now'; } },
+      { max: 3600e3, text: function (d) { return Math.floor(d / 60e3) + ' minutes ago'; } },
+      { max: 24 * 3600e3, text: function (d) { return Math.floor(d / 3600e3) + ' hours ago'; } }
+    ];
+    var zhRel = UI.ext('time.rel@1')(300000);
+    UI.extend('time.rel@1', function (deltaMs) {
+      for (var i = 0; i < EN_REL.length; i++) {
+        if (Math.abs(deltaMs) < EN_REL[i].max) {
+          return EN_REL[i].text(Math.abs(deltaMs));
+        }
+      }
+      return Math.floor(Math.abs(deltaMs) / 864e5) + ' days ago';
+    });
+    fx.rel.forEach(function (c) {
+      var got = UI.ext('time.rel@1')(c.deltaMs);
+      line(fixturesEl, got === c.expect, 'rel(' + c.deltaMs + ') = ' + got);
+    });
+    line(fixturesEl, zhRel !== fx.rel[1].expect, 'zh-CN default was replaced, not patched (was "' + zhRel + '")');
+
+    // 6. i18n.load@1 via injected dictionary (no network at all)
+    window.__YRU_I18N__ = {};
+    window.__YRU_I18N__[fx.i18n.lang] = fx.i18n.dict;
+    UI.ext('i18n.load@1')(fx.i18n.lang).then(function (dict) {
+      line(fixturesEl, dict && dict['hint.ok'] === 'All checks passed', 'i18n.load@1("en") -> ' + (dict && dict['hint.ok']));
+    }, function (err) {
+      line(fixturesEl, false, 'i18n.load@1 failed: ' + (err && err.message));
+    });
+
+    // 7. interactive area
+    var infoEl = document.getElementById('skinInfo');
+    function info() {
+      infoEl.textContent = 'Theme ' + UI.skin.theme() + ', scale ' + UI.skin.fscale() + '%';
+    }
+    info();
+    document.addEventListener('yr:skin', info);
+    document.getElementById('btnTheme').addEventListener('click', function () {
+      UI.skin.toggle();
+      info();
+    });
+    document.getElementById('btnFs100').addEventListener('click', function () {
+      UI.skin.setFScale(100);
+      info();
+    });
+    document.getElementById('btnFs120').addEventListener('click', function () {
+      UI.skin.setFScale(120);
+      info();
+    });
+    document.getElementById('btnEn').addEventListener('click', function () {
+      UI.extend('time.fmt@1', function (ms) {
+        return util.fmtUTC(ms + 8 * 3600e3).replace(' UTC', '') + ' UTC+8';
+      });
+      infoEl.textContent = 'time.fmt@1 now renders UTC+8';
+    });
+    document.getElementById('btnReset').addEventListener('click', function () {
+      UI.extend('time.fmt@1', null);
+      infoEl.textContent = 'time.fmt@1 restored to default (UTC)';
+    });
+  })();
+</script>
+</body>
+</html>

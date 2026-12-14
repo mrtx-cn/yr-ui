@@ -10,16 +10,43 @@
 - `src\core\core.css`：CSS 第一层。盒模型重置、滚动条与焦点环基线、结构工具类（含唯一允许的 `!important`：`.yr-hide`）。
 - `src\skin\skin.css`：CSS 第二层。`--yr-*` 令牌全表（亮/暗）、`--fscale` 四档联动、触控增高、高对比与减弱动效跟随、RTL 预留 `--yr-dir`。
 - `src\skin\skin.js`：主题与缩放管理（`theme` / `setTheme` / `toggle` / `fscale` / `setFScale`），跟随系统亮暗，换肤后主动清令牌缓存；`localStorage` 只存这两项偏好。
-- `dev\core-test.html`：纯静态自检页。用页内 `<script type="application/json">` 提供样本，**零请求**，可直接双击打开；覆盖框架自检、JSON 固定样本、令牌读取、未注册控件的优雅跳过，并提供主题/缩放/扩展点替换的交互实验区。
+- `dev\core-test.html`：中文自检页。用页内 `<script type="application/json">` 提供样本，**零请求**，可直接双击打开；覆盖框架自检、JSON 固定样本、令牌读取、未注册控件的优雅跳过，并提供主题/缩放/扩展点替换的交互实验区。
+- `dev\core-test.en.html`：英文自检页。除文案外额外验证 `time.rel@1` 被英文实现**整体替换**（`zh-CN` 的「5 分钟前」被换掉而不是打补丁）、`i18n.load@1` 走 `__YRU_I18N__` 注入字典（仍是零请求）。实浏览器 21 项全过。
+- `tools\pack.ps1`：组包脚本。读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序（检出环即 `exit 3`）→ 拼接出 `*.debug.js/.css` → terser 压 JS、esbuild 压 CSS → 逐控件出 `yrui.ctl.<id>.min.js/.min.css` → 实测 min 与 gzip → 判两套门禁 → 写 `dist\manifest.json`（含 `ver` / `cssVer` 的 hash8）。参数 `-Only` / `-NoChunks` / `-NoMin` / `-Keep` / `-Quiet` / `-ExportControls`；工具链缺失自动降级为只拼接并告警。
+- `tools\pack.config.json`：组包配置（版本号、版权 banner、node/terser/esbuild 候选路径、压缩参数、单片告警线）。脚本内无任何硬编码路径与版本号。
 
 ### Changed
+- 体积口径定版：`@size-budget` 与 `控件清单与规格.md` 的 JS/CSS 两列按**压缩后产物**判，包级门禁仍按 gzip 判。`控件清单与规格.md`、`组包规范.md` 第八节同步改写，`manifest.json` 同时写 `minKB` 与 `gzipKB`。
+- RTL 定版到 **`1.2.0`**：`项目目标.md` 第六节新增版本排期表，`皮肤与令牌.md` 第八节写明 `1.0.0` 只验收「接口在、写法对」，不验收实际显示。
 - `tools\check-style.ps1`：新增按职责的文件级豁免（`skin.css` 免 CSS01–CSS04、`core.css` 免 CSS06）与行内逃生口 `yr-style-ok <规则号>`；修正 JS05 会把 `$$('...')` 误判成 jQuery 取值的假阳性。`tools\README.md` 同步写明豁免边界——控件 CSS 一条都不豁免。
+- `src\skin\skin.js`：`@dep` 改成逗号分隔（`core,util`），组包脚本按规范只认逗号。
 
 ### 待做
-- `tools\pack.ps1` 组包脚本
 - `tools\check-size.ps1`、`tools\gen-api.ps1`、`tools\check-ext.ps1`、`tools\bench.ps1`、`tools\make-fixtures.ps1`
 - 控件层（M2 起）：桌面壳、表单、容器、表格
 
+## [Unreleased]
+
+### Added
+- `src\core\core.js`：内核。九扩展点注册表（`_def` / `ext` / `extend`）、DOM 三件（`$` / `$$` / `el`）、事件（`on` / `off` / `offAll`，基于 `AbortController` 一次性回收）、`ready` / `nextTick` / `raf` 合帧、`token()` 令牌读取带缓存与 `token.clear()`、控件注册 `define` / `get` / `instanceOf` / `scan`（`data-yr-options` 只吃 JSON，绝不 eval）、`require` 分批加载器（并发 4、失败重试一次、CSS 先于 JS、路径只认 `manifest.chunks`）、`selfTest` 与 `selfTest.extend`。
+- `src\core\util.js`：工具与九个扩展点的默认实现。时间三件（`fmtUTC` / `parseUTC` / `rel`）全部走 `getUTC*`，裸串直接判非法；`fmtNum` 走 `Intl`；`clamp` / `px` / `num`、`esc`、`isPlain` / `deepMerge`、`uid`、`debounce` / `throttle`（带 `cancel`）；10 个内置 24×24 SVG 图标与 `iconEl`；`UI._defLoad` 双通路（`file://` 下给可操作提示而不是空等）。
+- `src\core\core.css`：CSS 第一层。盒模型重置、滚动条与焦点环基线、结构工具类（含唯一允许的 `!important`：`.yr-hide`）。
+- `src\skin\skin.css`：CSS 第二层。`--yr-*` 令牌全表（亮/暗）、`--fscale` 四档联动、触控增高、高对比与减弱动效跟随、RTL 预留 `--yr-dir`。
+- `src\skin\skin.js`：主题与缩放管理（`theme` / `setTheme` / `toggle` / `fscale` / `setFScale`），跟随系统亮暗，换肤后主动清令牌缓存；`localStorage` 只存这两项偏好。
+- `dev\core-test.html`：中文自检页。用页内 `<script type="application/json">` 提供样本，**零请求**，可直接双击打开；覆盖框架自检、JSON 固定样本、令牌读取、未注册控件的优雅跳过，并提供主题/缩放/扩展点替换的交互实验区。
+- `dev\core-test.en.html`：英文自检页。除文案外额外验证 `time.rel@1` 被英文实现**整体替换**（`zh-CN` 的"5 分钟前"被换掉而不是打补丁）、`i18n.load@1` 走 `__YRU_I18N__` 注入字典（仍是零请求）。实浏览器 21 项全过。
+- `tools\pack.ps1`：组包脚本。读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序（检出环即 `exit 3`）→ 拼接出 `*.debug.js/.css` → terser 压 JS、esbuild 压 CSS → 逐控件出 `yrui.ctl.<id>.min.js/.min.css` → 实测 min 与 gzip → 判两套门禁 → 写 `dist\manifest.json`（含 `ver` / `cssVer` 的 hash8）。参数 `-Only` / `-NoChunks` / `-NoMin` / `-Keep` / `-Quiet` / `-ExportControls`；工具链缺失自动降级为只拼接并告警。
+- `tools\pack.config.json`：组包配置（版本号、版权 banner、node/terser/esbuild 候选路径、压缩参数、单片告警线）。脚本内无任何硬编码路径与版本号。
+
+### Changed
+- 体积口径定版：`@size-budget` 与 `控件清单与规格.md` 的 JS/CSS 两列按**压缩后产物**判，包级门禁仍按 gzip 判。`控件清单与规格.md`、`组包规范.md` 第八节同步改写，`manifest.json` 同时写 `minKB` 与 `gzipKB`。
+- RTL 定版到 **`1.2.0`**：`项目目标.md` 第六节新增版本排期表，`皮肤与令牌.md` 第八节写明 `1.0.0` 只验收"接口在、写法对"，不验收实际显示。
+- `tools\check-style.ps1`：新增按职责的文件级豁免（`skin.css` 免 CSS01–CSS04、`core.css` 免 CSS06）与行内逃生口 `yr-style-ok <规则号>`；修正 JS05 会把 `$$('...')` 误判成 jQuery 取值的假阳性。`tools\README.md` 同步写明豁免边界——控件 CSS 一条都不豁免。
+- `src\skin\skin.js`：`@dep` 改成逗号分隔（`core,util`），组包脚本按规范只认逗号。
+
+### 待做
+- `tools\check-size.ps1`、`tools\gen-api.ps1`、`tools\check-ext.ps1`、`tools\bench.ps1`、`tools\make-fixtures.ps1`
+- 控件层（M2 起）：桌面壳、表单、容器、表格
 ## [0.1.0] - 2026-12-14
 
 立项文档基线首次入库。**此版本没有任何框架代码**，只有规范、工具与参考件。
