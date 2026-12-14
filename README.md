@@ -12,17 +12,21 @@
 > A front-end UI framework that runs the same code on PC and mobile.
 > Same source, one desktop, no separate admin for mobile users.
 
-**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: kernel (`core` / `util` / `skin`) and the window manager (`shell`), with `dev\` self-test pages, a minify+gzip size gate and a packer. The remaining controls are in flight.
+**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: kernel (`core` / `util` / `skin`), the window manager (`shell`) and the taskbar, with `dev\` self-test pages, a minify+gzip size gate and a packer. The remaining controls are in flight.
 
 ## Preview
 
-Desktop shell — three windows tiled, minted from the real code in `src\`, screenshot taken by headless Edge:
+Desktop shell with taskbar — three windows tiled, minted from the real code in `src\`, screenshot taken by headless Edge:
 
 ![YRUI shell, light theme](docs/img/shell-light.png)
 
 Same page, dark theme (one token switch, no extra CSS):
 
 ![YRUI shell, dark theme](docs/img/shell-dark.png)
+
+Same code at 680 px — the shell switches to phone form: one window at a time, back button in the title bar, taskbar stays:
+
+![YRUI shell, phone form](docs/img/shell-mobile.png)
 
 ---
 
