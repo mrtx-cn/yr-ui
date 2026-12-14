@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="../src/container/layout.css">
 <link rel="stylesheet" href="../src/container/tree.css">
 <link rel="stylesheet" href="../src/container/menu.css">
+<link rel="stylesheet" href="../src/container/tip.css">
 <style>
   body {
     margin: 0;
@@ -140,7 +141,7 @@
 </head>
 <body>
 
-<h1>容器（dialog · tabs · layout · tree · menu）</h1>
+<h1>容器（dialog · tabs · layout · tree · menu · tip）</h1>
 
 <h2>三种形态</h2>
 
@@ -172,6 +173,14 @@
   <div class="zone" id="c-menu-zone">在这块区域里点右键</div>
 </div>
 
+<h2>提示（tip · 悬停气泡与提示条）</h2>
+
+<div class="row">
+  <button class="demo" id="c-tip-top" data-tip="停一下就出，键盘聚焦也出">悬停看提示</button>
+  <button class="demo" id="c-toast-ok">提示条（成功）</button>
+  <button class="demo" id="c-toast-warn">提示条（警告）</button>
+</div>
+
 <h2>事件日志</h2>
 
 <div id="log">（还没有操作）</div>
@@ -186,6 +195,7 @@
 <script src="../src/container/layout.js"></script>
 <script src="../src/container/tree.js"></script>
 <script src="../src/container/menu.js"></script>
+<script src="../src/container/tip.js"></script>
 <script>
   (function () {
     'use strict';
@@ -429,6 +439,18 @@
       menu.attach('#c-menu-zone');
       window.__dlg.menu = menu;
 
+      var tip1 = new UI.tip('#c-tip-top', { text: '这里是说明文字', delay: 0 });
+      UI.tip.scan();
+      document.getElementById('c-toast-ok').addEventListener('click', function () {
+        UI.tip.toast('保存成功，已同步到仓库', { type: 'ok' });
+        say('提示条：成功');
+      });
+      document.getElementById('c-toast-warn').addEventListener('click', function () {
+        UI.tip.toast('库存不足，请先补货', { type: 'warn' });
+        say('提示条：警告');
+      });
+      window.__dlg.tip = tip1;
+
       // ?open=modal|drawer 给截图用：headless 里没法先点开再截
       var op = qs.get('open');
       if (op && window.__dlg[op]) {
@@ -456,6 +478,13 @@
         tree.toggle('b', true);
         tree.toggleCheck('a1');
         tree.toggleCheck('b1');
+      }
+
+      // 截图用：气泡与提示条一起摆出来
+      if (qs.get('tip') === '1') {
+        UI.tip.toast('保存成功，已同步到仓库', { type: 'ok', timeout: 0 });
+        UI.tip.toast('库存不足，请先补货', { type: 'warn', timeout: 0 });
+        new UI.tip('#b-modal', { text: '打开新建出库单的对话框', place: 'bottom', delay: 0 }).show();
       }
 
       if (qs.get('selftest') === '1') {
@@ -737,6 +766,47 @@
         mn.el.removeEventListener('yr:select', fn);
         return got + '/' + mn.el.hidden;
       }, 'open/true');
+
+      var tp = d.tip;
+
+      one('悬停提示出得来，并挂上 aria-describedby', function () {
+        tp.show();
+        var el = document.querySelector('.yr-tip');
+        return (!el.hidden) + '/' + tp.host.getAttribute('aria-describedby');
+      }, 'true/yr-tip-body');
+      one('提示条带 role=status 与 aria-live', function () {
+        UI.tip.toast('测试一条', { timeout: 0 });
+        var box = document.querySelector('.yr-toast');
+        return box.getAttribute('role') + '/' + box.getAttribute('aria-live');
+      }, 'status/polite');
+      one('提示条越堆越多时只留五条', function () {
+        for (var i = 0; i < 7; i++) {
+          UI.tip.toast('第 ' + i + ' 条', { timeout: 0 });
+        }
+        return document.querySelectorAll('.yr-toast__it').length;
+      }, '5');
+      one('data-tip 能被一行扫出来', function () {
+        var el = document.getElementById('c-tip-top');
+        return el.dataset.tip ? 'yes' : 'no';
+      }, 'yes');
+      one('顶部放不下时气泡翻到下方', function () {
+        var el = document.getElementById('c-toast-warn');
+        var t2 = new UI.tip(el, { text: '下方', place: 'top', delay: 0 });
+        el.style.position = 'fixed';
+        el.style.top = '0';
+        t2.show();
+        var box = document.querySelector('.yr-tip');
+        var ok = box.dataset.place === 'bottom' && Number(box.style.top.replace('px', '')) > 0;
+        el.style.position = '';
+        el.style.top = '';
+        t2.destroy();
+        tp.show();
+        return ok;
+      }, 'true');
+      one('收起时不留 aria-describedby', function () {
+        tp.hide();
+        return tp.host.getAttribute('aria-describedby');
+      }, 'null');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

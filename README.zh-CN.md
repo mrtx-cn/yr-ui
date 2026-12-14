@@ -97,6 +97,12 @@
 
 ![YRUI 菜单：深色主题](docs/img/menu-dark.png)
 
+提示 `tip`——悬停气泡与提示条一套代码，气泡自动避开视口边缘，提示条走 `aria-live` 读屏播报：
+
+![YRUI 提示](docs/img/tip-light.png)
+
+![YRUI 提示：深色主题](docs/img/tip-dark.png)
+
 ---
 
 ## 这是什么

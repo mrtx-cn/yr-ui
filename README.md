@@ -98,6 +98,12 @@ Menu `menu` — one class for both context menus and dropdowns, nested submenus,
 
 ![YRUI menu, dark theme](docs/img/menu-dark.png)
 
+Tips `tip` — hover bubbles and toasts from one implementation; bubbles auto-flip at the viewport edge, toasts announce through `aria-live`:
+
+![YRUI tips](docs/img/tip-light.png)
+
+![YRUI tips, dark theme](docs/img/tip-dark.png)
+
 ---
 
 ## What it is

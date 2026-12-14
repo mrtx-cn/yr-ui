@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- `src\container\tip.js` / `tip.css`：提示。悬停 / 聚焦气泡与 `UI.tip.toast()` 提示条同一份代码；气泡全站共用一个元素、位置夹回视口、顶部放不下翻到下方；提示条 `role="status"` + `aria-live="polite"`、最多五条、点一下提前收；`UI.tip.scan()` 一行扫全站 `[data-tip]`。实测 3.46 / 1.31，预算按实测记 3.6 / 1.4。
+- `dev\container-test.html`：新增提示区块与 6 项断言，自检 57 项全过；`?tip=1` 供截图；`docs\img\tip-light.png` / `tip-dark.png` 两图。容器组六件至此全部落地。
 - `src\container\menu.js` / `menu.css`：菜单。右键菜单与下拉菜单同一个类（`openAt(x, y)` / `attach(el)`）；多级子菜单、禁用项、分隔线；位置一律夹回视口、子菜单右侧放不下往左翻；`↑↓` 跳过禁用项、`→` 进子层、`←` 退回上层、`Home` / `End`、`Enter` / 空格选中、`Esc` 连子层一起收；点外面 / 滚动 / 改尺寸自动关。实测 6.41 / 1.32，预算按实测记 6.5 / 1.5。
 - `dev\container-test.html`：新增菜单区块与 7 项断言，自检 50 项全过；`?menu=1` 供截图；`docs\img\menu-light.png` / `menu-dark.png` 两图。
 - `src\container\tree.js` / `tree.css`：树。异步子节点（`loadChildren` 首次展开才取，取回缓存）、复选半选（子推父 `_rollup`，父勾整枝落值）、拖拽改层级（上 / 中 / 下三档落点，`beforemove` 可拦）、`role=tree/treeitem/group` 与全键盘（`↑↓` 走可见行、`←` 先跳上层再收起、`→` 展开或进子层、`Home` / `End`、空格勾选、`Enter` 激活）。实测 9.38 / 1.84，预算按实测记 9.5 / 2.2。

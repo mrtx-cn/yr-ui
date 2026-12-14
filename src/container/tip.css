@@ -1,0 +1,73 @@
+/*!
+ * yrui · tip
+ * @control     tip
+ * @name        提示样式
+ * @group       容器
+ * @dep         core,util,skin
+ * @size-budget 0 1.4
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-tip {
+  position: fixed;
+  z-index: var(--yr-z-tip);
+  max-width: calc(var(--yr-size-ctl-h) * 9);
+  padding: var(--yr-space-1) var(--yr-space-2);
+  background: var(--yr-color-fg);
+  border-radius: var(--yr-radius-sm);
+  box-shadow: var(--yr-shadow-1);
+  color: var(--yr-color-fg-invert);
+  font-size: var(--yr-font-size-sm);
+  line-height: var(--yr-line-height);
+  pointer-events: none;
+}
+
+.yr-tip[hidden] {
+  display: none;
+}
+
+/* 提示条：贴桌面底部、居中往上堆，避开任务栏那一条 */
+.yr-toast {
+  position: fixed;
+  z-index: var(--yr-z-tip);
+  bottom: calc(var(--yr-size-ctl-h) * 1.6);
+  inset-inline-start: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--yr-space-2);
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.yr-toast__it {
+  max-width: calc(var(--yr-size-ctl-h) * 14);
+  padding: var(--yr-space-2) var(--yr-space-3);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-pill);
+  box-shadow: var(--yr-shadow-2);
+  color: var(--yr-color-fg);
+  font-size: var(--yr-font-size-sm);
+  cursor: pointer;
+  transition: opacity var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+.yr-toast__it.is-ok {
+  border-color: var(--yr-color-ok);
+  color: var(--yr-color-ok);
+}
+
+.yr-toast__it.is-warn {
+  border-color: var(--yr-color-warn);
+  color: var(--yr-color-warn);
+}
+
+.yr-toast__it.is-danger {
+  border-color: var(--yr-color-danger);
+  color: var(--yr-color-danger);
+}
+
+.yr-toast__it.is-out {
+  opacity: 0;
+}
