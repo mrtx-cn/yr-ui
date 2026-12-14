@@ -12,7 +12,7 @@
 .yr-tree {
   overflow: auto;
   color: var(--yr-color-fg);
-  font-size: var(--yr-font-size-sm);
+  font-size: var(--yr-font-size-base);
   user-select: none;
 }
 

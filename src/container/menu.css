@@ -23,7 +23,7 @@
   border-radius: var(--yr-radius-md);
   box-shadow: var(--yr-shadow-2);
   color: var(--yr-color-fg);
-  font-size: var(--yr-font-size-sm);
+  font-size: var(--yr-font-size-base);
   user-select: none;
 }
 

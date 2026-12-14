@@ -16,7 +16,7 @@
   gap: var(--yr-space-1);
   padding: var(--yr-space-1) 0;
   color: var(--yr-color-fg-weak);
-  font-size: var(--yr-font-size-sm);
+  font-size: var(--yr-font-size-base);
 }
 
 .yr-pagebar__info {

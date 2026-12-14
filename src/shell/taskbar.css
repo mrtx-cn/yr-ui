@@ -20,7 +20,7 @@
   border-block-start: 1px solid var(--yr-color-line);
   /* 一条淡投影把任务栏从桌面上抬起来，否则亮色下像是页面底边的一部分 */
   box-shadow: var(--yr-shadow-1);
-  font-size: var(--yr-font-size-sm);
+  font-size: var(--yr-font-size-base);
   color: var(--yr-color-fg);
 }
 
