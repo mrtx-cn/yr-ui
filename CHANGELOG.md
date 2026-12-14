@@ -38,12 +38,17 @@
 - `packs\pack.form.json`：表单最小包（内核 + input + check），预算 25 KB，实测 10.89 KB gzip。
 - `src\form\check.js` / `check.css`：复选、单选、开关三形态一套实现。原生 `<input>` 保留（键盘、无障碍、表单提交都靠它），视觉交给自绘的 `.yr-check__mark`，靠父级类切勾选框 / 圆点 / 开关轨道；单选没给 `name` 时按实例自动生成，避免两个 radio 各选各的；`beforechange` 被拦时把界面回滚到上一个值，不让界面和值各说各话。`getValue` / `setValue` / `validate`（支持「至少选 N 项」）/ `reset` / `setDisabled` / `focus` 与 `input` 同款接口。实测 5.02 / 3.27，预算按实测记 **5.5 / 3.5**——CSS 比原估的 1.2 大，是因为三形态共用一套标记元素、开关还要单独画滑块，按政策不为省体积砍掉开关形态。
 - `docs\img\form-input.png`：输入框预览图，README 双语版都已引用。
+- 出厂默认主题 **`iso`**：`UI.skin` 新增 `iso` 偏好（等同「跟随系统亮暗，但用自有配色」），首次访问与本地无偏好时取它；`auto` 保留为同义旧值，老页面不报错。新增 `UI.skin.pref()` 返回偏好，`theme()` 仍只返回实际亮暗；`<html>` 多挂一个 `data-yr-palette="iso"`，将来加高对比 / 护眼主题只换这一档，控件 CSS 不动。
+- `src\skin\skin.css` 按 iso 重做配色与质感：冷中性灰底（亮 `#f2f4f8` / 暗 `#0f1319`）、主色系统蓝（`#0b6bff` / `#4d9bff`）、圆角 6/10/14、阴影改三层（贴边定形 + 中距散开 + 远距托底）、暗档焦点环改用 `accent-weak` 不再糊一圈亮蓝。规格与取值理由写进 `docs\皮肤与令牌.md` 新增的 3.0 节。
+- `docs\img\` 八张预览图按新配色全部重截（desk 亮/暗/手机、shell 亮/暗/手机、input 亮/暗），README 双语版说明「默认主题 iso」。
 
 ### Fixed
 - `tools\check-all.ps1` 直接读无 BOM 的 UTF-8 manifest 会炸：PowerShell 5.1 的 `Get-Content -Raw` 对无 BOM 的 UTF-8 走 ANSI，中文标题解成乱码后偶尔把引号吞掉，`ConvertFrom-Json` 报 `Invalid object passed in`。改为显式 `[IO.File]::ReadAllText($path, UTF8)`。这条时灵时不灵，早先是「运气好」才过的。
 - `tools\pack.ps1 -ExportControls` 一跑就抛 `Argument types do not match`：PowerShell 5.1 里 `ConvertTo-Json -InputObject @($list)` 对「List 里装 OrderedDictionary」会炸，改 `$list.ToArray()` 才对。已派生 `tools\packer\controls.json`（7 项，全部来自源文件头）。
 - `tools\packer\packer.html` 体积不再全是估算：能读到同目录 `controls.json` 就用实测预算覆盖，并在行上标「已实现」；读不到（`file://` 双击）仍按估算跑，不报错。依赖表也按真实 `@dep` 重建，取消主控件时的连带取消才不会算漏。
 - `src\shell\icons.js` 两处真 bug（实浏览器里跑出来的）：`render()` 原来只在格子数变化时重建 DOM，`move()` 换了状态却没换画面——排序看着没反应；现在每次都重建，自检也改成同时核对 `ids()` 与 DOM 顺序。另一处是拖拽抬手后紧接着的 `click` 会再发一次 `pick`，等于每排一次序就顺手开个窗；加了一次性抑制标记。
+- `src\shell\icons.css` 图标贴片换 `accent-weak` 浅底 + `shadow-1`：iso 底色是灰的，纯白贴片与桌面只有约 5% 明度差，远看等于没有图标框；浅底贴片在亮暗两档都立得住。
+- `src\skin\skin.js`：`init()` 之前若已有人调 `setTheme()`（dev 页读 `?theme=` 就是这种情况），`media` 还是空，`resolve()` 会返回亮色再被 init 改回暗色，页面先闪一下。改成 `resolve()` 里补建 `matchMedia`。
 
 ### Changed
 - `tools\pack.ps1` 支持包清单里的 `_skipMissing`：`full` 包按最终形态把 19 个控件写全，还没实现的（combo / date / check / dialog / tabs / layout / tree / menu / tip / grid / pagebar）跳过并告警，manifest 里记进 `skipped`。落地一个就自动多打进一个，全部到齐时删掉这个开关即可回到严格模式；不带这个开关的包仍然按「缺控件就报错」处理。

@@ -18,6 +18,8 @@
 
 A desktop laid out the way an app actually ships: icon grid at the bottom layer, windows above it, pager at the bottom edge, taskbar under everything. Rendered from the real code in `src\` by headless Edge — no mockups:
 
+The default theme is `iso`: it follows the OS light/dark setting but keeps its own palette, radii and shadows, so a fresh install never looks like an unstyled browser page. `light` and `dark` can be pinned per user; everything below is the same token set.
+
 ![YRUI desktop, icon grid and taskbar](docs/img/desk-light.png)
 
 Same page with two windows open, dark theme (one token switch, no extra CSS):

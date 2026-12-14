@@ -4,28 +4,28 @@
  * 它就是令牌的定义处，别处一律 var(--yr-*)。规格见 docs\皮肤与令牌.md 第三节。
  */
 
-/* ---------- 亮色（默认） ---------- */
+/* ---------- 亮色（出厂默认主题 iso 的亮档） ---------- */
 :root {
   color-scheme: light;
 
-  --yr-color-bg: #f5f6f8;
+  --yr-color-bg: #f2f4f8;
   --yr-color-surface: #ffffff;
-  --yr-color-surface-2: #fcfdfe;
-  --yr-color-fg: #1d2330;
-  --yr-color-fg-weak: #5b6577;
+  --yr-color-surface-2: #f7f9fc;
+  --yr-color-fg: #1b1f27;
+  --yr-color-fg-weak: #6a7382;
   --yr-color-fg-invert: #ffffff;
-  --yr-color-line: #e3e6eb;
-  --yr-color-line-strong: #c3cbd9;
-  --yr-color-accent: #2f6bff;
-  --yr-color-accent-weak: #eaf0ff;
+  --yr-color-line: #e1e5ec;
+  --yr-color-line-strong: #b6bfcd;
+  --yr-color-accent: #0b6bff;
+  --yr-color-accent-weak: #e7f0ff;
   --yr-color-accent-fg: #ffffff;
-  --yr-color-ok: #12a150;
-  --yr-color-ok-weak: #e8f7ee;
-  --yr-color-warn: #d98216;
-  --yr-color-warn-weak: #fff4e2;
-  --yr-color-danger: #d93b3b;
-  --yr-color-danger-weak: #ffe9e9;
-  --yr-color-mask: rgba(15, 22, 32, 0.45);
+  --yr-color-ok: #0f9d58;
+  --yr-color-ok-weak: #e6f6ed;
+  --yr-color-warn: #c97611;
+  --yr-color-warn-weak: #fdf3e3;
+  --yr-color-danger: #d92d2d;
+  --yr-color-danger-weak: #fdecec;
+  --yr-color-mask: rgba(15, 19, 27, 0.42);
 
   /* 尺寸：全部由 --fscale 派生，不设第二套缩放变量 */
   --fscale: 1;
@@ -38,9 +38,9 @@
   --yr-space-4: calc(16px * var(--fscale));
   --yr-space-5: calc(24px * var(--fscale));
   --yr-space-6: calc(32px * var(--fscale));
-  --yr-radius-sm: 4px;
-  --yr-radius-md: 8px;
-  --yr-radius-lg: 12px;
+  --yr-radius-sm: 6px;
+  --yr-radius-md: 10px;
+  --yr-radius-lg: 14px;
   --yr-radius-pill: 999px;
 
   /* 字体：行高与字号同步乘 --fscale，否则放大字会挤行 */
@@ -54,9 +54,10 @@
   --yr-font-size-title: calc(20px * var(--fscale));
   --yr-line-height: 1.5;
 
-  --yr-shadow-1: 0 1px 2px rgba(15, 22, 32, 0.06);
-  --yr-shadow-2: 0 4px 16px rgba(15, 22, 32, 0.1);
-  --yr-shadow-3: 0 12px 32px rgba(15, 22, 32, 0.18);
+  /* 三层阴影：贴边的 1px 定形 + 中距散开 + 远距托底，暗色下只换透明度不换结构 */
+  --yr-shadow-1: 0 1px 1px rgba(15, 19, 27, 0.04), 0 1px 3px rgba(15, 19, 27, 0.05);
+  --yr-shadow-2: 0 1px 2px rgba(15, 19, 27, 0.05), 0 8px 22px rgba(15, 19, 27, 0.09);
+  --yr-shadow-3: 0 2px 4px rgba(15, 19, 27, 0.06), 0 18px 44px rgba(15, 19, 27, 0.16);
 
   --yr-z-win: 1000;
   --yr-z-menu: 2000;
@@ -72,32 +73,32 @@
   --yr-dir: 1;
 }
 
-/* ---------- 暗色 ---------- */
+/* ---------- 暗色（出厂默认主题 iso 的暗档） ---------- */
 [data-yr-theme="dark"] {
   color-scheme: dark;
 
-  --yr-color-bg: #14181f;
-  --yr-color-surface: #1d2330;
-  --yr-color-surface-2: #232b3a;
-  --yr-color-fg: #e6ebf3;
-  --yr-color-fg-weak: #9aa6b8;
-  --yr-color-fg-invert: #0f1620;
-  --yr-color-line: #2c3546;
-  --yr-color-line-strong: #3a4558;
-  --yr-color-accent: #4d84ff;
-  --yr-color-accent-weak: #1e2a45;
-  --yr-color-ok: #35c46f;
-  --yr-color-ok-weak: #16301f;
-  --yr-color-warn: #e8a33c;
+  --yr-color-bg: #0f1319;
+  --yr-color-surface: #171d26;
+  --yr-color-surface-2: #1e2531;
+  --yr-color-fg: #e9edf4;
+  --yr-color-fg-weak: #96a1b2;
+  --yr-color-fg-invert: #0c1016;
+  --yr-color-line: #262e3b;
+  --yr-color-line-strong: #364152;
+  --yr-color-accent: #4d9bff;
+  --yr-color-accent-weak: #16273f;
+  --yr-color-ok: #2fce76;
+  --yr-color-ok-weak: #12301f;
+  --yr-color-warn: #f0a53c;
   --yr-color-warn-weak: #33260f;
-  --yr-color-danger: #ef5b5b;
+  --yr-color-danger: #ff5f57;
   --yr-color-danger-weak: #3a1a1a;
-  --yr-color-mask: rgba(0, 0, 0, 0.6);
+  --yr-color-mask: rgba(0, 0, 0, 0.62);
 
-  --yr-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --yr-shadow-2: 0 4px 16px rgba(0, 0, 0, 0.48);
-  --yr-shadow-3: 0 12px 32px rgba(0, 0, 0, 0.56);
-  --yr-focus-ring: 0 0 0 3px var(--yr-color-accent);
+  --yr-shadow-1: 0 1px 1px rgba(0, 0, 0, 0.32), 0 1px 3px rgba(0, 0, 0, 0.26);
+  --yr-shadow-2: 0 1px 2px rgba(0, 0, 0, 0.36), 0 8px 22px rgba(0, 0, 0, 0.34);
+  --yr-shadow-3: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px rgba(0, 0, 0, 0.44);
+  --yr-focus-ring: 0 0 0 3px var(--yr-color-accent-weak);
 }
 
 /* ---------- 尺寸联动：只提供四档，超出布局会挤爆 ---------- */

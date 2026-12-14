@@ -9,7 +9,7 @@
     try {
       var q = new URLSearchParams(location.search);
       var t = q.get('theme') || localStorage.getItem('yr-theme') || 'auto';
-      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
     } catch (e) {
       document.documentElement.dataset.yrTheme = 'light';

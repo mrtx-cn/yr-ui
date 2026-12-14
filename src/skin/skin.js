@@ -17,8 +17,11 @@
   var KEY_THEME = 'yr-theme';
   var KEY_FSCALE = 'yr-fscale';
   var FSCALES = [100, 110, 120, 130];
+  var PREFS = ['iso', 'light', 'dark', 'auto'];
 
-  var state = { theme: 'light', pref: 'auto', fscale: 100 };
+  // iso 是出厂默认主题：跟随系统亮暗，用 ISO 那套配色与圆角。
+  // auto 是它以前的写法，留着只为老页面不报错，语义与 iso 相同。
+  var state = { theme: 'light', pref: 'iso', fscale: 100 };
   var media = null;
 
   /**
@@ -53,13 +56,17 @@
   }
 
   /**
-   * 把偏好解析成实际主题。'auto' 跟系统，其余原样。
+   * 把偏好解析成实际主题。iso 与 auto 都跟系统，light/dark 固定。
    * @param {string} pref 偏好值
    * @returns {string} 'light' 或 'dark'
    */
   function resolve(pref) {
     if (pref === 'light' || pref === 'dark') {
       return pref;
+    }
+    // init 之前就有人调 setTheme 时 media 还是空，这里补建，否则会先闪一下亮色
+    if (!media && global.matchMedia) {
+      media = global.matchMedia('(prefers-color-scheme: dark)');
     }
     if (media && media.matches) {
       return 'dark';
@@ -68,12 +75,14 @@
   }
 
   /**
-   * 落到 DOM：只改 dataset，不重绘、不重载 CSS。
+   * 落 DOM：只改 dataset，不重绘、不重载 CSS。
    * @param {string} theme 实际主题
    * @returns {void}
    */
   function paint(theme) {
     document.documentElement.dataset.yrTheme = theme;
+    // 配色家族单独标一个，后续要加高对比/护眼主题只换这一档
+    document.documentElement.dataset.yrPalette = 'iso';
     state.theme = theme;
     // 令牌缓存里存的是具体色值，换肤后必须失效，否则读到上一个主题的颜色
     UI.token.clear();
@@ -97,12 +106,12 @@
   function init() {
     media = global.matchMedia ? global.matchMedia('(prefers-color-scheme: dark)') : null;
     var pref = readPref(KEY_THEME);
-    state.pref = pref === 'light' || pref === 'dark' ? pref : 'auto';
+    state.pref = PREFS.indexOf(pref) >= 0 ? pref : 'iso';
     paint(resolve(state.pref));
 
     if (media && media.addEventListener) {
       UI.on(media, 'change', function () {
-        if (state.pref === 'auto') {
+        if (state.pref === 'iso' || state.pref === 'auto') {
           paint(resolve(state.pref));
           broadcast();
         }
@@ -122,14 +131,22 @@
   }
 
   /**
-   * 设置主题。
-   * @param {string} pref 'light' | 'dark' | 'auto'
-   * @returns {string} 生效后的实际主题
+   * 取当前偏好（iso/light/dark/auto），与 theme() 的实际亮暗区分开。
+   * @returns {string} 偏好值
+   */
+  function pref() {
+    return state.pref;
+  }
+
+  /**
+   * 设置主题偏好。
+   * @param {string} pref 'iso' | 'light' | 'dark' | 'auto'（auto 与 iso 同义，老页面兼容）
+   * @returns {string} 生效后的实际主题 'light' 或 'dark'
    * @example
    * YR.UI.skin.setTheme('dark');
    */
   function setTheme(pref) {
-    if (pref !== 'light' && pref !== 'dark' && pref !== 'auto') {
+    if (PREFS.indexOf(pref) < 0) {
       throw new Error('[YRUI] 未知主题偏好：' + pref);
     }
     state.pref = pref;
@@ -176,6 +193,7 @@
   UI.skin = {
     init: init,
     theme: theme,
+    pref: pref,
     setTheme: setTheme,
     toggle: toggle,
     fscale: fscale,

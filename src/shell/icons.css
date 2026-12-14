@@ -43,8 +43,10 @@
   inline-size: var(--yr-space-6);
   block-size: var(--yr-space-6);
   border-radius: var(--yr-radius-lg);
-  background: var(--yr-color-surface-2);
-  border: 1px solid var(--yr-color-line);
+  /* 贴片用主色浅底：iso 桌面底是灰的，纯白贴片只有 5% 明度差，远看等于没有 */
+  background: var(--yr-color-accent-weak);
+  border: 1px solid transparent;
+  box-shadow: var(--yr-shadow-1);
   color: var(--yr-color-accent);
   font-weight: 600;
 }
