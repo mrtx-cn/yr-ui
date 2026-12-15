@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `tools\shot.ps1` + `tools\shot.config.json`：**Edge 无头截图脚本**，入参 `-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`，浏览器候选路径与公共参数读配置（脚本里不写死）。`-Out` 可以写相对仓库根目录的路径，脚本自己转绝对路径、先建目录、删旧图、独立 `--user-data-dir`、等进程真退、再按「文件在不在、字节数是否为零」判成败，失败时把 Edge 原始输出一并打出来。退出码 `0` / `1`。
+- `tools\pack.config.json`：新增 `chunkWarnOverrides`（按控件的单片告警线覆盖），`grid` 定 56 KB；`tools\pack.ps1` 取覆盖值判告警，其余 20 个分片仍守 `chunkWarnKB` 的 40 KB 线。grid 一整套表格 52.18 KB 是天生大，拆不拆属架构决定，不能天天红一次把信号耗掉。
+- `tools\README.md`：补截图用法与两条实测坑（`--screenshot` 只认绝对路径、`&` 调 GUI 程序不等进程），补 `chunkWarnOverrides` 的说明。
 - `src\form\upload.js` / `upload.css`：**上传（v1.1）**——拖拽区 + 多文件 + 逐文件进度。`accept` 认 `.png` 后缀 / `image/*` 大类 / 完整 MIME 三种写法，`maxSize` / `maxCount` 超了就在框下打一行提示并拒收（同时发 `reject`，带 `reason`）；文件名先净化再显示（剥路径、去控制字符、超长缩中段保扩展名），显示名不参与拼地址。发送走 XHR 是为了 `upload.onprogress`（`fetch` 没有上传进度）；进度条卡在 99、100 留给服务端回话。`url` 不给就只收不发，`auto: true` 选完即传，`beforeupload` 可拦。API：`addFiles` / `upload` / `abort` / `remove` / `clear` / `getFiles` / `validate` / `setDisabled` / `reset`；事件 `add` `remove` `reject` `beforeupload` `progress` `success` `error` `abort` `done` `change`。前端校验只当体验，服务端必须再校验（`docs\安全基线.md`）。
 - `src\form\editor.js` / `editor.css`：**轻量富文本（v1.1）**——粗体 / 斜体 / 无序 / 有序 / 链接五个按钮，全部用 `Range` 手动拼节点，不碰已废弃的 `document.execCommand`，也没引 GPL 编辑器。粘贴与 `setValue` / `getValue` 都过 DOM 白名单重建，白名单照 `docs\安全基线.md` 2.2 那份定案：`p br strong em u s ol ul li a code pre blockquote table thead tbody tr th td h1-h6 img`，属性只留 `href src alt title colspan rowspan`；`script/style/iframe/object/embed/form/input/svg/audio/video` 整棵扔，`on*` 全部丢掉，`javascript:` / `data:` 不给 `href`（图片单独放行 `data:image/*`，服务端仍须二次校验）。表格留表格、`colspan` / `rowspan` 带过来，图片补 `loading=lazy`。`Ctrl/Cmd+B`、`Ctrl/Cmd+I` 快捷键，占位文字用 `is-empty` 伪元素顶，`required` 校验、`setDisabled`、`reset`、`destroy` 齐全。工具栏刻意只做五个按钮：放开字号字色，下一个需求就是"跟 Word 一模一样"。
 - `packs\pack.full.json`：`upload`、`editor` 进全量包（21 个控件）；`dev\form-test.html` 新增两块实机与 9 项断言（文件名净化、超限与类型拦收、条目摘除、外部 HTML 过白名单、选中加粗、纯文本按段粘贴、链接只认白名单、表格与合并格数保留、图片只认 http(s) 与 `data:image`），自检 34 → **43 项全过**（暗 dm + 亮 ios 各一遍）；新增 `?only=up|edit` 与 `?demo=1` 供截图，出图 `docs\img\form-upload.png`、`form-editor.png`。
@@ -107,6 +110,7 @@
 - `docs\img\` 新增 `desk-ios.png` / `desk-ios-dark.png` / `form-ios.png` 三张展示主题图；其余八张按 dm 新配色重截；README 双语版说明双主题定位。
 
 ### Fixed
+- **纠正「Edge 无头截图往 E: 盘写被拒」这个结论**：逐条对照实验后确认与盘符、ACL、文件系统都无关（E: 是 NTFS 固定盘、ACL 正常、PowerShell 自己能写），真因有两条。① `--screenshot` 收到**相对路径**时，Chromium 按自己的 cwd 落盘，落点无写权限 → `CreateFile` 返回 `0x5`，文件不生成；在同一路径换绝对路径连跑 3 次 3/3 成功，换到完全可写的 `%TEMP%` 用相对路径照样 `0x5`。② 用 `& $exe` 调 `msedge.exe`（GUI 子系统程序）PowerShell **不等待**，实测 25ms 就返回、截图要 ~1.3 秒，紧接着查文件必然"没生成"，这才是"时成时败"的来源。前两条里"先写 C 盘临时目录再拷进仓库"的经验只是绕开了①的表面现象。
 - `grid`：**编辑中滚动会把用户打的字弄丢**。编辑框原来是格子的子节点，虚拟滚动一回收行池，框和字一起没了（实测：双击首行「名称」→ 改成别的 → 滚走 4000px → 滚回来，值还原）。改为挂在画布坐标系的浮层 `.yr-grid__edlayer` 上，位置按画布坐标算（表头、过滤行、固定列、横向滚动都不用手算），行滚出窗口时先 `visibility:hidden`，滚回来原位显出来；编辑结束即收浮层，画布里除了行不留别的东西。
 - `grid`：树形行配了 `paging` 时改为**显式忽略并告警**，也不再挂分页条。树按需展开，父行翻到第二页、子行留在第一页，层级就断了——这种组合不该"看起来能用"。
 - `grid`：大数据防崩四道闸。① 可视区一次最多铺 `maxRender`（默认 300，最小 30）行，宿主没给高度时 `clientHeight` 跟着内容涨会把标签页拖死，截住后照样能滚（行位置靠 `transform`）；② 画布高度封顶 800 万像素（Chrome 元素高度上限约 3300 万，百万行 × 34px 会越界把布局搞崩）；③ 一次灌入超过 `maxRows`（默认 20 万）行时告警，提示改走服务端分页；④ 列过滤输入压 160ms 防抖，不再每敲一个字全表过一遍。

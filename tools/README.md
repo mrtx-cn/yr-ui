@@ -7,7 +7,9 @@
 | `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 文件头、`dist\` 是否误入库 | **已实现** |
 | `check-style.ps1` | 代码风格自检：20 条禁止规则（eval / innerHTML / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 / BOM / CRLF 等） | **已实现** |
 | `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
-| `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径、压缩参数、单片告警线。**运维改这里，脚本里没有硬编码** | **已实现** |
+| `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径、压缩参数、单片告警线（`chunkWarnKB`）与按控件的告警线覆盖（`chunkWarnOverrides`）。**运维改这里，脚本里没有硬编码** | **已实现** |
+| `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
+| `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
 | `check-all.ps1` | 一键自检：风格 → 许可 → 组包 → 体积，四环串起来跑，末尾汇总哪环没过 | **已实现** |
 | `gen-api.ps1` | 从 JSDoc 生成 `api\index.json` 与模块页 | 待写 |
@@ -65,6 +67,38 @@ powershell -File tools\pack.ps1 -ExportControls
 3. **读中文 JSON 一律显式 UTF-8**：PS 5.1 的 `Get-Content -Raw` 对无 BOM 的 UTF-8 走 ANSI，中文变乱码后可能吞掉引号，`ConvertFrom-Json` 报 `Invalid object passed in`。用 `[IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)`。
 
 包清单里的 `_skipMissing: true` 是开发期开关：清单可以先按最终形态写全，没实现的控件跳过并记进 manifest 的 `skipped`，落地一个自动多打一个。全部实现后删掉这个开关就回到严格模式。
+
+单片告警线（`chunkWarnKB`，默认 40 KB）只是提示"这个分片有点大，要不要拆"，不进退出码。个别控件天生就大（`grid` 一整套表格 52.18 KB），拆不拆属架构决定，定了再说，所以 `pack.config.json` 里留了按控件覆盖：
+
+```json
+"chunkWarnKB": 40,
+"chunkWarnOverrides": { "grid": 56 }
+```
+
+覆盖表只影响那一个控件的告警，其余 20 个分片照样守 40 KB 的线，信号不会被整体抬高掩盖。
+
+## 截图（`shot.ps1`）
+
+```powershell
+# 自检页截图，输出路径写相对仓库根目录即可（脚本自己转绝对路径）
+powershell -File tools\shot.ps1 -Url 'file:///E:/2027/YRUI/dev/table-test.html?only=fmt&theme=dark' `
+    -Out 'docs\img\grid-fmt.png' -Width 1560 -Height 700
+
+# 换浏览器
+powershell -File tools\shot.ps1 -Url '...' -Out 'docs\img\x.png' -EdgePath 'D:\Edge\msedge.exe'
+
+# 页面里有异步渲染，等久一点
+powershell -File tools\shot.ps1 -Url '...' -Out 'docs\img\x.png' -WaitMs 10000
+```
+
+退出码：`0` 成功 / `1` 失败（找不到浏览器、页面加载失败、产物为空）。失败时把 Edge 的原始输出一并打出来，先看那几行。
+
+**两个坑，别改回去**（2026-12-15 逐条实测出来的，此前一直误判成"E 盘写不进去"）：
+
+1. **`--screenshot` 必须给绝对路径。** 给相对路径时 Chromium 按**自己的**当前目录去落盘（不是调用方的 cwd），落点普通用户没有写权限，`CreateFile` 直接返回 `0x5 拒绝访问`，文件也不会出现在任何显眼的地方——换到完全可写的 `%TEMP%` 用相对路径**同样失败**，所以这跟盘符、权限、文件系统都没关系。`shot.ps1` 一律先 `[IO.Path]::GetFullPath` 成绝对路径再传。
+2. **`& $exe` 调 GUI 程序不等它跑完。** `msedge.exe` 是 GUI 子系统程序，PowerShell 发出去就往下走（实测 25ms 返回，而截图要 ~1.3 秒），紧接着查文件必然"没生成"，看起来就像时成时败。`shot.ps1` 改用 `Start-Process -Wait -PassThru` 并重定向输出到临时文件，等进程真退了再查。
+
+顺带两条经验：每次截图用独立的 `--user-data-dir`（临时目录，截完删），免得撞上正在运行的 Edge 实例；`--virtual-time-budget` 管的是页面内的虚拟时间，页面里 `requestAnimationFrame`、字体、图片都靠它等齐，抓断言页给 6000 起。
 
 ## 风格自检的豁免机制（两层底座 + 行内逃生口）
 

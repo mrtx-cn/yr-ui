@@ -1,0 +1,16 @@
+{
+  "$comment": "shot.ps1 的配置。运维改这里；脚本里不写死浏览器路径与等待时间。",
+  "edgeCandidates": [
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\Application\\msedge.exe"
+  ],
+  "extraArgs": [
+    "--headless=new",
+    "--no-sandbox",
+    "--disable-gpu",
+    "--no-first-run",
+    "--hide-scrollbars"
+  ],
+  "defaultWaitMs": 6000
+}

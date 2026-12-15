@@ -387,8 +387,14 @@ if (-not $NoChunks) {
                 $budgetFail.Add("$id CSS $cssMinKB KB > 预算 $($h.budgetCss) KB")
             }
         }
-        if ($jsMinKB -gt $cfg.chunkWarnKB) {
-            Say "  [告警] $id 分片 $jsMinKB KB 超过单片上限 $($cfg.chunkWarnKB) KB，考虑拆控件" 'DarkYellow'
+        # 单片告警线按控件可覆盖（pack.config.json 的 chunkWarnOverrides）：
+        # grid 这种"一个控件一整套表格"天生就大，拆不拆是架构决定，不该每天红一次
+        $warnKB = [double]$cfg.chunkWarnKB
+        if ($cfg.chunkWarnOverrides -and $cfg.chunkWarnOverrides.$id) {
+            $warnKB = [double]$cfg.chunkWarnOverrides.$id
+        }
+        if ($jsMinKB -gt $warnKB) {
+            Say "  [告警] $id 分片 $jsMinKB KB 超过单片上限 $warnKB KB，考虑拆控件" 'DarkYellow'
         }
 
         $manifestChunks.Add([ordered]@{
