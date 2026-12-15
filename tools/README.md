@@ -234,7 +234,7 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 
 ## 页面自检一键盘（`selftest.ps1`）
 
-仓库里有 18 个自检页、合计 **619 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
+仓库里有 18 个自检页、合计 **624 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
 
 ```powershell
 powershell -File tools\selftest.ps1           # 全跑，出一张表，有败项返回 1
@@ -259,7 +259,7 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
   ✓ 全球化 i18n        20 项  dev/i18n-test.html
   ✓ API 文档           13 项  api/api.html
   ✓ 打包器             23 项  tools/packer/packer.html
-页面自检全绿：18 页、619 项断言。
+页面自检全绿：18 页、624 项断言。
 ```
 
 三个实现取舍：
