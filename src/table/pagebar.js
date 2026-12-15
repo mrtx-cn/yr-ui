@@ -4,7 +4,7 @@
  * @name        分页器
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 4.5 1.5
+ * @size-budget 4.9 1.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -259,7 +259,13 @@
     ];
   };
 
-  UI.define('pagebar', Pagebar);
+  UI.define('pagebar', Pagebar, {
+    title: '分页条',
+    group: '表格',
+    layout: { mode: 'flow', minW: 200, minH: 36, resizable: ['w'] },
+    defs: { total: 0, page: 1, size: 20, sizes: [10, 20, 50, 100] },
+    events: [{ key: 'change', label: '翻页' }]
+  });
 
   UI.selfTest.extend('pagebar: 翻页与越界', function () {
     var host = document.createElement('div');

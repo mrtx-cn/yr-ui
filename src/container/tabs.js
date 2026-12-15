@@ -375,7 +375,15 @@
     ];
   };
 
-  UI.define('tabs', Tabs);
+  UI.define('tabs', Tabs, {
+    title: '标签页',
+    group: '容器',
+    container: true,
+    layout: { mode: 'block', minW: 200, minH: 120, resizable: ['w', 'h'] },
+    defs: { items: [], active: '', closable: false },
+    slots: [{ key: 'tab', label: '标签页', multiple: true }],
+    events: [{ key: 'change', label: '切换' }, { key: 'beforeclose', label: '关前（可拦）' }, { key: 'close', label: '关闭' }]
+  });
 
   UI.selfTest.extend('tabs: 激活切换与关闭', function () {
     var host = document.createElement('div');

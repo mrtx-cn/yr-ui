@@ -3774,7 +3774,18 @@
     ];
   };
 
-  UI.define('grid', Grid);
+  UI.define('grid', Grid, {
+    title: '数据表格',
+    group: '表格',
+    layout: { mode: 'block', minW: 240, minH: 160, resizable: ['w', 'h'] },
+    defs: {
+      columns: [], height: '100%', rowHeight: 32, selectable: 'none', rowKey: '',
+      paging: null, data: null, tree: null, filterRow: false, reorder: true,
+      rowDrag: false, rowNo: true, colLetter: false, dupKey: '', storageKey: ''
+    },
+    events: [{ key: 'rowclick', label: '点行' }, { key: 'select', label: '选择改变' }, { key: 'sort', label: '排序' },
+      { key: 'change', label: '数据改变' }, { key: 'load', label: '数据加载' }, { key: 'rowmove', label: '拖行' }]
+  });
 
   UI.selfTest.extend('grid: 排序、选择、虚拟滚动', function () {
     var host = document.createElement('div');

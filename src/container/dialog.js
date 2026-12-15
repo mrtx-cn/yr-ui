@@ -415,7 +415,15 @@
     ];
   };
 
-  UI.define('dialog', Dialog);
+  UI.define('dialog', Dialog, {
+    title: '对话框',
+    group: '容器',
+    container: true,
+    layout: { mode: 'block', minW: 240, minH: 160, resizable: ['w', 'h'] },
+    defs: { title: '', content: '', mode: 'modal', width: 0, closable: true, mask: true, esc: true },
+    slots: [{ key: 'body', label: '正文' }],
+    events: [{ key: 'open', label: '打开' }, { key: 'beforeclose', label: '关前（可拦）' }, { key: 'close', label: '关闭' }]
+  });
 
   UI.selfTest.extend('dialog: 打开关闭与焦点回收', function () {
     var host = document.createElement('button');

@@ -200,7 +200,12 @@
     ];
   };
 
-  UI.define('tip', Tip);
+  UI.define('tip', Tip, {
+    title: '提示',
+    group: '其他',
+    layout: { mode: 'flow', minW: 40, minH: 24, resizable: [] },
+    defs: { text: '', place: 'top', delay: 400 }
+  });
 
   UI.selfTest.extend('tip: 显示与收起', function () {
     var host = document.createElement('button');

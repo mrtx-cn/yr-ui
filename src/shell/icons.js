@@ -297,7 +297,11 @@
     ];
   };
 
-  UI.define('icons', Icons);
+  UI.define('icons', Icons, {
+    title: '图标区',
+    group: '桌面',
+    layout: { mode: 'block', minW: 80, minH: 80, resizable: ['w', 'h'] }
+  });
 
   UI.selfTest.extend('icons: 竖屏 3 列横屏 4 列、拖拽换序发 order', function () {
     var host = document.createElement('div');

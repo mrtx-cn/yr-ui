@@ -58,6 +58,13 @@
       "why": "YR.UI.page(tree, host) 渲染结果与直接 new 逐字一致"
     },
     {
+      "name": "元数据 meta",
+      "page": "dev/meta-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "每个控件自述标题/分组/最小尺寸/属性/事件，编辑器属性面板的唯一数据源"
+    },
+    {
       "name": "富文本 XSS",
       "page": "dev/editor-xss.html",
       "query": "",

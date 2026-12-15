@@ -800,7 +800,14 @@
     ];
   };
 
-  UI.define('date', DateCtl);
+  UI.define('date', DateCtl, {
+    title: '日期时间',
+    group: '表单',
+    layout: { mode: 'flow', minW: 120, minH: 32, resizable: ['w'] },
+    defs: { mode: 'date', value: '', value2: '', min: '', max: '', clear: true, required: false, disabled: false },
+    events: [{ key: 'change', label: '值改变' }, { key: 'input', label: '正在输入' },
+      { key: 'open', label: '展开' }, { key: 'close', label: '收起' }]
+  });
 
   UI.selfTest.extend('date: 展开选日与区间两次点击', function () {
     var host = document.createElement('div');

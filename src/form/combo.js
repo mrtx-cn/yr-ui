@@ -710,7 +710,17 @@
     ];
   };
 
-  UI.define('combo', Combo);
+  UI.define('combo', Combo, {
+    title: '下拉输入',
+    group: '表单',
+    layout: { mode: 'flow', minW: 120, minH: 32, resizable: ['w'] },
+    defs: {
+      items: [], value: '', multiple: false, filter: false, placeholder: '',
+      max: 0, required: false, disabled: false
+    },
+    events: [{ key: 'change', label: '值改变' }, { key: 'input', label: '正在输入' },
+      { key: 'open', label: '展开' }, { key: 'close', label: '收起' }]
+  });
 
   UI.selfTest.extend('combo: 展开选中与多选标签', function () {
     var host = document.createElement('div');

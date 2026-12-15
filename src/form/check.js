@@ -290,7 +290,12 @@
     ];
   };
 
-  UI.define('check', Check);
+  UI.define('check', Check, {
+    title: '勾选',
+    group: '表单',
+    layout: { mode: 'flow', minW: 100, minH: 32, resizable: ['w'] },
+    events: [{ key: 'change', label: '选择改变' }]
+  });
 
   UI.selfTest.extend('check: 单选只有一个、复选可多选', function () {
     var host = document.createElement('div');

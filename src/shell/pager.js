@@ -204,7 +204,11 @@
     ];
   };
 
-  UI.define('pager', Pager);
+  UI.define('pager', Pager, {
+    title: '分页器',
+    group: '表格',
+    layout: { mode: 'flow', minW: 120, minH: 32, resizable: ['w'] }
+  });
 
   UI.selfTest.extend('pager: 点随页数增减、越界被夹住', function () {
     var host = document.createElement('div');

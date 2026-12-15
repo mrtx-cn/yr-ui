@@ -366,7 +366,14 @@
     ];
   };
 
-  UI.define('layout', Layout);
+  UI.define('layout', Layout, {
+    title: '分栏',
+    group: '容器',
+    container: true,
+    layout: { mode: 'block', minW: 160, minH: 80, resizable: ['w', 'h'] },
+    defs: { direction: 'h', panes: [], breakpoint: 720 },
+    slots: [{ key: 'pane', label: '分栏', multiple: true }]
+  });
 
   UI.selfTest.extend('layout: 折叠与尺寸', function () {
     var host = document.createElement('div');

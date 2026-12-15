@@ -637,7 +637,12 @@
 
   Upload._seq = 0;
 
-  UI.define('upload', Upload);
+  UI.define('upload', Upload, {
+    title: '文件上传',
+    group: '表单',
+    layout: { mode: 'flow', minW: 200, minH: 120, resizable: ['w', 'h'] },
+    events: [{ key: 'change', label: '文件清单变化' }, { key: 'done', label: '上传完成' }, { key: 'remove', label: '移除文件' }]
+  });
 
   UI.selfTest.extend('upload: 文件名净化与大小拦收', function () {
     var host = document.createElement('div');

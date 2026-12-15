@@ -341,7 +341,16 @@
     ];
   };
 
-  UI.define('input', Input);
+  UI.define('input', Input, {
+    title: '输入框',
+    group: '表单',
+    layout: { mode: 'flow', minW: 80, minH: 32, resizable: ['w'] },
+    defs: {
+      type: 'text', rows: 3, value: '', placeholder: '', maxlength: 0,
+      clear: true, required: false, pattern: '', disabled: false
+    },
+    events: [{ key: 'change', label: '值改变' }, { key: 'input', label: '正在输入' }, { key: 'beforechange', label: '改前（可拦）' }]
+  });
 
   UI.selfTest.extend('input: 取值设值与搜索清除按钮', function () {
     var host = document.createElement('div');

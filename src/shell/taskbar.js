@@ -239,7 +239,11 @@
     ];
   };
 
-  UI.define('taskbar', Taskbar);
+  UI.define('taskbar', Taskbar, {
+    title: '任务栏',
+    group: '桌面',
+    layout: { mode: 'flow', minW: 240, minH: 36, resizable: ['w'] }
+  });
 
   UI.selfTest.extend('taskbar: 一窗一钮、开关同步、时钟走 UTC', function () {
     var host = document.createElement('div');

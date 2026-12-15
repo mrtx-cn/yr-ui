@@ -838,7 +838,12 @@
     ];
   };
 
-  UI.define('editor', Editor);
+  UI.define('editor', Editor, {
+    title: '富文本',
+    group: '表单',
+    layout: { mode: 'flow', minW: 240, minH: 160, resizable: ['w', 'h'] },
+    events: [{ key: 'change', label: '内容改变' }, { key: 'beforechange', label: '改前（可拦）' }, { key: 'link', label: '插入链接' }]
+  });
 
   UI.selfTest.extend('editor: 白名单净化与列表切换', function () {
     var host = document.createElement('div');

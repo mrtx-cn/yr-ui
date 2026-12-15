@@ -4,7 +4,7 @@
  * @name        菜单
  * @group       容器
  * @dep         core,util,skin
- * @size-budget 6.5 1.5
+ * @size-budget 7 1.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -422,7 +422,13 @@
     ];
   };
 
-  UI.define('menu', Menu);
+  UI.define('menu', Menu, {
+    title: '菜单',
+    group: '容器',
+    layout: { mode: 'block', minW: 120, minH: 40, resizable: ['w'] },
+    defs: { items: [] },
+    events: [{ key: 'open', label: '展开' }, { key: 'select', label: '选中' }, { key: 'close', label: '收起' }]
+  });
 
   UI.selfTest.extend('menu: 弹出与关闭', function () {
     var m = new Menu({ items: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }] });

@@ -326,15 +326,20 @@
   // ---------------------------------------------------------------------
   var REGISTRY = new Map();
   var INSTANCES = new WeakMap();
+  var METAS = new Map();
 
   /**
    * 注册控件构造器。控件文件自己调用，core 不反过来依赖控件。
    * @param {string} id 控件 id，等于文件名
    * @param {Function} ctor 构造器，建议带静态 describe()
+   * @param {Object} [meta] 编辑器元数据（title / group / icon / container / layout / slots / events / defs），形状见 `UI.meta`
    * @returns {Function} ctor
    */
-  UI.define = function (id, ctor) {
+  UI.define = function (id, ctor, meta) {
     REGISTRY.set(id, ctor);
+    if (meta) {
+      METAS.set(id, meta);
+    }
     UI[id] = ctor;
     return ctor;
   };
@@ -346,6 +351,91 @@
    */
   UI.get = function (id) {
     return REGISTRY.get(id);
+  };
+
+  /**
+   * 取已注册的全部控件 id，按注册顺序。
+   * @returns {Array<string>} id 清单
+   */
+  UI.ids = function () {
+    return Array.from(REGISTRY.keys());
+  };
+
+  // describe() 里写的粗类型 → 编辑器认的七种（`编辑器适配约定.md` 第三节）。
+  // array 与 object 一律当 json：光看类型分不出"字符串列表"还是"列定义"，宁可给编辑器
+  // 一个 JSON 编辑器，也不猜成 list 猜错。function 同理——存不进 JSON，编辑器只读不写。
+  var META_TYPE = {
+    string: 'string', number: 'number', boolean: 'boolean',
+    array: 'json', object: 'json', function: 'json'
+  };
+  var META_ZERO = { string: '', number: 0, boolean: false, enum: '', color: '', list: null, json: null };
+
+  /**
+   * 从 describe() 的描述里截一个短标题：取第一个逗号 / 顿号 / 斜杠 / 括号之前的一段。
+   * 想精修就在 describe() 里直接给 `label`，优先级更高。
+   * @param {string} desc 描述
+   * @param {string} key 属性名，描述为空时兜底
+   * @returns {string} 短标题
+   */
+  function labelOf(desc, key) {
+    var s = String(desc || '').split(/[，,、/（(]/)[0].trim();
+    return s || key;
+  }
+
+  /**
+   * 取一个控件的编辑器元数据。
+   * 纯函数：不读 DOM、不看实例状态——属性面板 100% 由它生成（`编辑器适配约定.md` 8.2）。
+   * `props` 取自 `describe()`；`default` 优先用注册时声明的 `defs`，没声明就按类型给零值，
+   * 并把 `defaultFrom` 记成 `type`：编辑器据此提示"默认值未声明"，而不是静默塞一个假默认值。
+   * @param {string} id 控件 id
+   * @returns {Object|null} `{id,title,group,icon,container,layout,props,slots,events}`，未注册返回 null
+   */
+  UI.meta = function (id) {
+    var ctor = REGISTRY.get(id);
+    if (!ctor) {
+      return null;
+    }
+    var m = METAS.get(id) || {};
+    var defs = m.defs || {};
+    var list = typeof ctor.describe === 'function' ? (ctor.describe() || []) : [];
+    var props = [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      var t = META_TYPE[p.type] || 'json';
+      var declared = Object.prototype.hasOwnProperty.call(defs, p.name);
+      props.push({
+        key: p.name,
+        label: p.label || labelOf(p.desc, p.name),
+        type: t,
+        default: declared ? defs[p.name] : META_ZERO[t],
+        defaultFrom: declared ? 'declared' : 'type',
+        required: !!p.required,
+        desc: p.desc || ''
+      });
+    }
+    return {
+      id: id,
+      title: m.title || id,
+      group: m.group || '未分组',
+      icon: m.icon || '',
+      container: m.container === true,
+      layout: m.layout || { mode: 'flow', minW: 80, minH: 32, resizable: ['w', 'h'] },
+      props: props,
+      slots: m.slots ? m.slots.slice() : [],
+      events: m.events ? m.events.slice() : []
+    };
+  };
+
+  /**
+   * 全部控件的元数据（给编辑器一次性拉清单）。
+   * @returns {Array<Object>} 元数据清单
+   */
+  UI.metas = function () {
+    var out = [];
+    UI.ids().forEach(function (id) {
+      out.push(UI.meta(id));
+    });
+    return out;
   };
 
   /**

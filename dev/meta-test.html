@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>编辑器元数据自检 · YRUI</title>
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  body { margin: 0; padding: 24px 28px 48px; font: 14px/1.7 var(--yr-font); background: var(--yr-color-bg); color: var(--yr-color-text); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--yr-color-text-2); font-size: 13px; margin-bottom: 18px; }
+  #chk { border: 1px solid var(--yr-color-line); border-radius: 8px; padding: 12px 14px; background: var(--yr-color-panel); }
+  #chk > div:first-child { font-weight: 600; margin-bottom: 6px; }
+  #chk .ok { color: var(--yr-color-success); }
+  #chk .no { color: var(--yr-color-danger); }
+  table { border-collapse: collapse; margin-top: 18px; font-size: 13px; }
+  th, td { border: 1px solid var(--yr-color-line); padding: 4px 8px; text-align: left; }
+  th { background: var(--yr-color-panel-2); font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>编辑器元数据自检</h1>
+<div class="sub">验 <code>UI.meta(id)</code>：每个控件都能自述标题、分组、能容纳什么、多大、有哪些属性与事件。
+这一份就是拖拽编辑器属性面板的唯一数据源（<code>编辑器适配约定.md</code> 8.2 第三条）。</div>
+
+<div id="chk"></div>
+<div id="tbl"></div>
+
+<script src="../src/core/util.js"></script>
+<script src="../src/core/core.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/form/combo.js"></script>
+<script src="../src/form/date.js"></script>
+<script src="../src/form/check.js"></script>
+<script src="../src/form/upload.js"></script>
+<script src="../src/form/editor.js"></script>
+<script src="../src/table/pagebar.js"></script>
+<script src="../src/container/layout.js"></script>
+<script src="../src/container/tabs.js"></script>
+<script src="../src/container/dialog.js"></script>
+<script src="../src/container/menu.js"></script>
+<script src="../src/container/tree.js"></script>
+<script src="../src/container/tip.js"></script>
+<script src="../src/shell/pager.js"></script>
+<script src="../src/shell/icons.js"></script>
+<script src="../src/shell/taskbar.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script src="../src/table/grid.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var rows = [];
+  var TYPES = ['string', 'number', 'boolean', 'list', 'color', 'enum', 'json'];
+  var GROUPS = ['表单', '表格', '容器', '桌面', '其他'];
+
+  /**
+   * 记一条断言。
+   * @param {string} name 断言名
+   * @param {boolean} ok 是否通过
+   * @param {string} [extra] 失败时的补充
+   * @returns {void}
+   */
+  function one(name, ok, extra) {
+    rows.push([name, !!ok, ok ? '' : (extra || '')]);
+  }
+
+  /**
+   * 深比两个纯数据（顺序敏感，够用）。
+   * @param {*} a 值一
+   * @param {*} b 值二
+   * @returns {boolean} 相等
+   */
+  function same(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  var ids = UI.ids();
+  var metas = UI.metas();
+
+  one('已注册控件全部有元数据（' + ids.length + ' 个）', metas.length === ids.length && metas.every(function (m) { return !!m; }));
+  one('每个元数据的 title 是真起了名字（不是回退成 id）',
+    metas.every(function (m) { return m.title && m.title !== m.id; }),
+    metas.filter(function (m) { return !m.title || m.title === m.id; }).map(function (m) { return m.id; }).join(','));
+  one('group 在五个分组之内',
+    metas.every(function (m) { return GROUPS.indexOf(m.group) >= 0; }),
+    metas.filter(function (m) { return GROUPS.indexOf(m.group) < 0; }).map(function (m) { return m.id + '=' + m.group; }).join(','));
+  one('layout.minW / minH 是正数',
+    metas.every(function (m) { return m.layout && m.layout.minW > 0 && m.layout.minH > 0; }));
+  one('layout.resizable 只出现 w / h',
+    metas.every(function (m) { return (m.layout.resizable || []).every(function (d) { return d === 'w' || d === 'h'; }); }));
+  one('container 与 slots 一致：能容纳子节点的必有插槽，反之必空',
+    metas.every(function (m) { return m.container ? m.slots.length > 0 : m.slots.length === 0; }),
+    metas.filter(function (m) { return m.container !== (m.slots.length > 0); }).map(function (m) { return m.id; }).join(','));
+  one('插槽每项有 key 与 label、无重名',
+    metas.every(function (m) {
+      var seen = {};
+      return m.slots.every(function (s) {
+        if (!s.key || !s.label || seen[s.key]) { return false; }
+        seen[s.key] = 1;
+        return true;
+      });
+    }));
+  one('props 的 type 只落在七种之内',
+    metas.every(function (m) { return m.props.every(function (p) { return TYPES.indexOf(p.type) >= 0; }); }),
+    metas.filter(function (m) { return m.props.some(function (p) { return TYPES.indexOf(p.type) < 0; }); }).map(function (m) { return m.id; }).join(','));
+  one('props 每项都有 key / label / default / defaultFrom / desc',
+    metas.every(function (m) {
+      return m.props.every(function (p) {
+        return p.key && p.label && p.desc !== undefined && 'default' in p &&
+          (p.defaultFrom === 'declared' || p.defaultFrom === 'type');
+      });
+    }));
+  one('props 的键与 describe() 逐个对得上（不增不减）',
+    metas.every(function (m) {
+      var ctor = UI.get(m.id);
+      var declared = (typeof ctor.describe === 'function' ? ctor.describe() : []).map(function (p) { return p.name; });
+      var got = m.props.map(function (p) { return p.key; });
+      return same(declared, got);
+    }));
+  one('props 键不重复',
+    metas.every(function (m) {
+      var seen = {};
+      return m.props.every(function (p) {
+        if (seen[p.key]) { return false; }
+        seen[p.key] = 1;
+        return true;
+      });
+    }));
+  one('声明了 default 的属性，默认值类型与 type 对得上',
+    metas.every(function (m) {
+      return m.props.every(function (p) {
+        if (p.defaultFrom !== 'declared') { return true; }
+        if (p.type === 'string' || p.type === 'enum' || p.type === 'color') { return typeof p.default === 'string'; }
+        if (p.type === 'number') { return typeof p.default === 'number'; }
+        if (p.type === 'boolean') { return typeof p.default === 'boolean'; }
+        // json 只要求"能序列化"：`string|array` 这类联合类型被归到 json，字符串默认值也算数
+        return typeof p.default !== 'function' && typeof p.default !== 'undefined';
+      });
+    }),
+    metas.filter(function (m) {
+      return m.props.some(function (p) {
+        if (p.defaultFrom !== 'declared') { return false; }
+        if (p.type === 'json') { return false; }
+        var want = { string: 'string', enum: 'string', color: 'string', number: 'number', boolean: 'boolean' }[p.type];
+        return want && typeof p.default !== want;
+      });
+    }).map(function (m) { return m.id; }).join(','));
+  one('events 每项有 key 与 label、无重名',
+    metas.every(function (m) {
+      var seen = {};
+      return m.events.every(function (e) {
+        if (!e.key || !e.label || seen[e.key]) { return false; }
+        seen[e.key] = 1;
+        return true;
+      });
+    }));
+  one('表单控件都报了 change 事件（属性面板要靠它做联动）',
+    metas.filter(function (m) { return m.group === '表单'; }).every(function (m) {
+      return m.events.some(function (e) { return e.key === 'change'; });
+    }),
+    metas.filter(function (m) { return m.group === '表单'; }).filter(function (m) {
+      return !m.events.some(function (e) { return e.key === 'change'; });
+    }).map(function (m) { return m.id; }).join(','));
+  one('元数据是纯数据：JSON 往返后一模一样',
+    metas.every(function (m) { return same(JSON.parse(JSON.stringify(m)), m); }));
+  one('UI.meta 是纯函数：连调两次结果相同',
+    ids.every(function (id) { return same(UI.meta(id), UI.meta(id)); }));
+  one('未注册 id 返回 null', UI.meta('不存在的东西') === null);
+
+  var bad = rows.filter(function (r) { return !r[1]; });
+  var box = document.getElementById('chk');
+  box.textContent = '';
+  var head = document.createElement('div');
+  head.className = bad.length ? 'no' : 'ok';
+  head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+  box.appendChild(head);
+  rows.forEach(function (r) {
+    var line = document.createElement('div');
+    line.className = r[1] ? 'ok' : 'no';
+    line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+    box.appendChild(line);
+  });
+
+  // 一张明细表：每个控件多大、几个属性、几个事件、能不能放子节点
+  var host = document.getElementById('tbl');
+  var t = document.createElement('table');
+  var head2 = ['控件', '标题', '分组', '最小尺寸', '属性', '事件', '插槽', '默认值已声明'];
+  var tr = document.createElement('tr');
+  head2.forEach(function (h) {
+    var th = document.createElement('th');
+    th.textContent = h;
+    tr.appendChild(th);
+  });
+  t.appendChild(tr);
+  metas.forEach(function (m) {
+    var declared = m.props.filter(function (p) { return p.defaultFrom === 'declared'; }).length;
+    var cells = [m.id, m.title, m.group, m.layout.minW + '×' + m.layout.minH, m.props.length, m.events.length,
+      m.slots.map(function (s) { return s.label; }).join(' ') || '—', declared + ' / ' + m.props.length];
+    var r2 = document.createElement('tr');
+    cells.forEach(function (c, i) {
+      var td = document.createElement('td');
+      td.textContent = String(c);
+      if (i >= 3) { td.className = 'num'; }
+      r2.appendChild(td);
+    });
+    t.appendChild(r2);
+  });
+  host.appendChild(t);
+}());
+</script>
+</body>
+</html>

@@ -1005,7 +1005,13 @@
     ];
   };
 
-  UI.define('shell', Shell);
+  UI.define('shell', Shell, {
+    title: '桌面壳',
+    group: '桌面',
+    container: true,
+    layout: { mode: 'block', minW: 320, minH: 240, resizable: ['w', 'h'] },
+    slots: [{ key: 'desk', label: '桌面', multiple: true }]
+  });
 
   UI.selfTest.extend('shell: 同 id 开两次只有一扇窗', function () {
     var host = document.createElement('div');

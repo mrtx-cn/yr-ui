@@ -4,7 +4,7 @@
  * @name        树
  * @group       容器
  * @dep         core,util,skin
- * @size-budget 9.5 2.2
+ * @size-budget 10 2.2
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -618,7 +618,14 @@
     ];
   };
 
-  UI.define('tree', Tree);
+  UI.define('tree', Tree, {
+    title: '树',
+    group: '容器',
+    layout: { mode: 'block', minW: 160, minH: 120, resizable: ['w', 'h'] },
+    defs: { data: [], check: 'none', draggable: false },
+    events: [{ key: 'expand', label: '展开' }, { key: 'collapse', label: '收起' },
+      { key: 'select', label: '选中' }, { key: 'check', label: '勾选' }]
+  });
 
   UI.selfTest.extend('tree: 折叠与复选半选', function () {
     var host = document.createElement('div');
