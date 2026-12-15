@@ -1,0 +1,89 @@
+﻿{
+  "$schema": "内部约定：selftest.ps1 的页面清单。加一页只改这里，脚本不动。",
+  "extraArgs": [ "--headless=new", "--disable-gpu", "--no-first-run" ],
+  "edgeCandidates": [
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\Application\\msedge.exe"
+  ],
+  "defaultWaitMs": 20000,
+  "pages": [
+    {
+      "name": "fixture 全量",
+      "page": "tests/runner.html",
+      "query": "run=1&report=1",
+      "ok": "已跑\\s*\\d+\\s*/\\s*\\d+ · 通过 (\\d+) · 失败 0",
+      "why": "15 份 fixture 的数据契约校验 + 数量自检"
+    },
+    {
+      "name": "内核 core",
+      "page": "dev/core-test.html",
+      "query": "",
+      "ok": "自检通过：(\\d+) 项",
+      "why": "UI.selfTest 的全部内核断言"
+    },
+    {
+      "name": "表格 grid",
+      "page": "dev/table-test.html",
+      "query": "selftest=1",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "虚拟滚动、固定列、分组表头、排序、编辑、选区"
+    },
+    {
+      "name": "表单 form",
+      "page": "dev/form-test.html",
+      "query": "selftest=1",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "输入/下拉/日期/勾选/上传/富文本"
+    },
+    {
+      "name": "容器 container",
+      "page": "dev/container-test.html",
+      "query": "selftest=1",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "布局、标签页、对话框、菜单、树、提示"
+    },
+    {
+      "name": "桌面 desk",
+      "page": "dev/desk-test.html",
+      "query": "selftest=1",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "窗口管理器、任务栏、图标"
+    },
+    {
+      "name": "页面 schema",
+      "page": "dev/page-test.html",
+      "query": "selftest=1",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "YR.UI.page(tree, host) 渲染结果与直接 new 逐字一致"
+    },
+    {
+      "name": "富文本 XSS",
+      "page": "dev/editor-xss.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "23 条净化样本 + 三条全局不变量"
+    },
+    {
+      "name": "全球化 i18n",
+      "page": "dev/i18n-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "伪本地化、缺键回退、排序、零外部请求"
+    },
+    {
+      "name": "API 文档",
+      "page": "api/api.html",
+      "query": "selftest=1",
+      "ok": "API 自检：(\\d+) 项全过",
+      "why": "索引与源码元数据一致、搜索可用"
+    },
+    {
+      "name": "打包器",
+      "page": "tools/packer/packer.html",
+      "query": "selftest=1",
+      "ok": "页面自检：(\\d+) 项全过",
+      "why": "控件清单自洽、依赖闭包、体积口径"
+    }
+  ]
+}

@@ -23,6 +23,8 @@
 | `make-fixtures.ps1` | 由 `testdata\**\*.json` 派生 `.json.js` 孪生与 `index.json`；`-Check` 只验是否同步（给 CI） | **已实现** |
 | `check-global.ps1` | 全球化门禁（静态）：`src\` 里零外部请求、CSS 无绝对路径、无 cookie/session 状态、时间只走 UTC；`-List` 打规则与允许清单 | **已实现** |
 | `check-global.config.json` | 全球化配置：扫描目录、允许的外部域名、四条规则（id / 说明 / 作用范围 / 正则 / 例外含理由）。**加例外改这里不改脚本** | **已实现** |
+| `selftest.ps1` | 一键盘页面自检：无头打开 11 个自检页，抠出"全过"那句与项数，出一张表；`-Only` 过滤、`-List` 只看清单 | **已实现** |
+| `selftest.config.json` | 页面清单与判定：每页一条 `ok` 正则（匹配到才算过），外加浏览器候选与等待时间。**加一页只改这里** | **已实现** |
 | `packer\packer.html` | 分批组包页面（选控件 → 出 `packs\*.json`），单文件自包含 | **已实现** |
 
 ## 用法
@@ -228,6 +230,41 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 当前实测：**四条全 0 违规**（首跑即绿，说明既有代码本来就守住了）；用探针验过能咬——故意写 `cdn.example.com`、`url(/img/x.png)`、`document.cookie`、`getHours()`、`toLocaleDateString()` 五个点位，报到 5 处并 `exit 1`，而同一行里的 `www.w3.org` 命名空间正确放行。
 
 **不串 `check-all`**：与 `check-a11y`、`bench` 同一类，要不要变成七环得先改散在 6 个文档与 CI 工作流里的"六环"口径，等业主拍板。
+
+## 页面自检一键盘（`selftest.ps1`）
+
+仓库里有 11 个自检页、合计 **391 条断言**，以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
+
+```powershell
+powershell -File tools\selftest.ps1           # 全跑，出一张表，有败项返回 1
+powershell -File tools\selftest.ps1 -Only '表格*'   # 只跑名字匹配的
+powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，不起浏览器
+```
+
+```
+  ✓ fixture 全量       76 项  tests/runner.html
+  ✓ 内核 core           7 项  dev/core-test.html
+  ✓ 表格 grid          94 项  dev/table-test.html
+  ✓ 表单 form          45 项  dev/form-test.html
+  ✓ 容器 container     57 项  dev/container-test.html
+  ✓ 桌面 desk          21 项  dev/desk-test.html
+  ✓ 页面 schema        12 项  dev/page-test.html
+  ✓ 富文本 XSS         23 项  dev/editor-xss.html
+  ✓ 全球化 i18n        20 项  dev/i18n-test.html
+  ✓ API 文档           13 项  api/api.html
+  ✓ 打包器             23 项  tools/packer/packer.html
+页面自检全绿：11 页、391 项断言。
+```
+
+三个实现取舍：
+
+1. **只认绿句**，不去猜"红没红"。每页在 `selftest.config.json` 里写一条 `ok` 正则，**匹配到才算过**；没匹配到一律当失败，并顺手捞页面里最近的失败行（`有 N 项不过`、`✗…`、`Uncaught`）。页面白屏、断言没跑完、正则写错，全都表现为红，不会假绿。
+2. **项数从页面里读，不写死**（`共 (\d+) 项` 这类），加断言不用改脚本，只改页面自己。
+3. **每页独立临时 profile**。无头模式下复用正在运行的 Edge 实例会让 `--virtual-time-budget` 失效、dump 出半成品；`Start-Process -Wait` + 重定向到文件再读，是老坑（见 `shot.ps1` 注释）。
+
+门禁能咬验过：临时加一条"绝不存在的绿句"的探针页，跑出 `✗ + 没找到"全过"那句` 并 `exit 1`，探针与配置随即还原。
+
+**不串 `check-all`**：要起浏览器、跑一轮 20 秒上下，属"想跑的时候跑"，与 `bench`、`check-a11y` 同一类。
 
 ## 测试数据（`make-fixtures.ps1`）
 
