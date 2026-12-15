@@ -52,11 +52,7 @@
    * @returns {void}
    */
   function emit(self, type, data) {
-    self.host.dispatchEvent(new CustomEvent('yr:' + type, {
-      detail: Object.assign({ target: self, type: type }, data || {}),
-      bubbles: true,
-      cancelable: false
-    }));
+    return UI.emit(self.host, type, Object.assign({ target: self, type: type }, data || {}), false);
   }
 
   /**

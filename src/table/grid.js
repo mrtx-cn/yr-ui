@@ -233,7 +233,7 @@
           val = idx + 1 === val ? 0 : idx + 1;
           paint();
           // 与 input / combo 同一套：编辑框发 yr:change，grid 收到就提交
-          box.dispatchEvent(new CustomEvent('yr:change', { bubbles: true }));
+          UI.emit(box, 'change');
         });
         wrap.appendChild(b);
         btns.push(b);
@@ -276,7 +276,7 @@
       out.textContent = el.value;
     });
     el.addEventListener('change', function () {
-      box.dispatchEvent(new CustomEvent('yr:change', { bubbles: true }));
+      UI.emit(box, 'change');
     });
     box.appendChild(el);
     box.appendChild(out);
@@ -404,13 +404,7 @@
    * @returns {boolean} 未被拦下返回 true
    */
   function emit(self, type, data, cancelable) {
-    var ev = new CustomEvent('yr:' + type, {
-      detail: Object.assign({ target: self, type: type }, data || {}),
-      bubbles: true,
-      cancelable: !!cancelable
-    });
-    self.host.dispatchEvent(ev);
-    return !ev.defaultPrevented;
+    return UI.emit(self.host, type, Object.assign({ target: self, type: type }, data || {}), !!cancelable);
   }
 
   /**

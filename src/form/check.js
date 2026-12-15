@@ -56,13 +56,7 @@
    * @returns {boolean} 未被拦下返回 true
    */
   function emit(self, type, data) {
-    var ev = new CustomEvent('yr:' + type, {
-      detail: { target: self, type: type, data: data || {} },
-      bubbles: true,
-      cancelable: type === 'beforechange'
-    });
-    self.host.dispatchEvent(ev);
-    return !ev.defaultPrevented;
+    return UI.emit(self.host, type, { target: self, type: type, data: data || {} }, type === 'beforechange');
   }
 
   /**

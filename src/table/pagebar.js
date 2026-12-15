@@ -50,10 +50,7 @@
    * @returns {void}
    */
   function emit(self, type, data) {
-    self.host.dispatchEvent(new CustomEvent('yr:' + type, {
-      detail: Object.assign({ target: self, type: type }, data || {}),
-      bubbles: true
-    }));
+    return UI.emit(self.host, type, Object.assign({ target: self, type: type }, data || {}));
   }
 
   /**

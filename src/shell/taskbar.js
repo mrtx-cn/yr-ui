@@ -47,10 +47,7 @@
    * @returns {void}
    */
   function emit(self, type, data) {
-    self.host.dispatchEvent(new CustomEvent('yr:' + type, {
-      detail: { target: self, type: type, data: data || {} },
-      bubbles: true
-    }));
+    return UI.emit(self.host, type, { target: self, type: type, data: data || {} });
   }
 
   /**

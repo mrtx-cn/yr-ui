@@ -51,13 +51,7 @@
    * @returns {boolean} 未被拦下返回 true
    */
   function emit(self, type, data) {
-    var ev = new CustomEvent('yr:' + type, {
-      detail: Object.assign({ target: self, type: type }, data || {}),
-      bubbles: true,
-      cancelable: type === 'beforeclose'
-    });
-    self.host.dispatchEvent(ev);
-    return !ev.defaultPrevented;
+    return UI.emit(self.host, type, Object.assign({ target: self, type: type }, data || {}), type === 'beforeclose');
   }
 
   /**

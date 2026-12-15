@@ -463,7 +463,10 @@ $verText = 'YRUI ' + $cfg.version
 
 $indexMods = New-Object System.Collections.ArrayList
 $indexMembers = New-Object System.Collections.ArrayList
-$kw = @{}
+# 倒排表用显式泛型字典，不用 `@{}` + `$kw[$t] = New-Object ArrayList`：
+# 那种写法在 PS 里会踩"索引赋值把 ArrayList 展开"的坑，整个表会退化成一个值数组，
+# 生成出来的 kw 只剩两三个键（api.html 的语义检索断言当场红）。类型写死，行为才可预期。
+$kw = New-Object 'System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[string]]'
 $nameHit = @{}
 $hashParts = New-Object System.Collections.ArrayList
 
@@ -505,8 +508,12 @@ foreach ($mod in $mods) {
         foreach ($t in (Get-Tokens ($m.n + ' ' + (Split-Camel $m.n)))) { $nameHit[$t] = $true }
         $tokens = Get-Tokens ($m.n + ' ' + (Split-Camel $m.n) + ' ' + $first)
         foreach ($t in $tokens) {
-            if (-not $kw.ContainsKey($t)) { $kw[$t] = New-Object System.Collections.ArrayList }
-            if (-not $kw[$t].Contains($mod.id + '#' + $m.n)) { [void]$kw[$t].Add($mod.id + '#' + $m.n) }
+            if (-not $kw.ContainsKey($t)) {
+                $kw[$t] = New-Object 'System.Collections.Generic.List[string]'
+            }
+            $bucket = $kw[$t]
+            $id = $mod.id + '#' + $m.n
+            if (-not $bucket.Contains($id)) { $bucket.Add($id) }
         }
     }
 }
@@ -520,6 +527,13 @@ foreach ($key in ($kw.Keys | Sort-Object)) {
     # 不剪枝。早先试过"只出现一次的二字词删掉"，一来省不了多少（多数滑窗词本来就在多条描述里出现），
     # 二来把「滚到」「顶部」这种唯一但精确的词删了，语义查询就废了——召回比那几 KB 值钱
     $kwOrdered[$key] = @($kw[$key])
+}
+
+# 倒排表规模自检：正常是八百到一千二百个键。掉到几十个以内说明切词或收集坏了
+# （踩过一次：索引照生成，"描述查询"全空，api.html 三项断言红——不设下限就一直静默退化）
+if ($kw.Keys.Count -lt 100) {
+    Say ('倒排表只有 ' + $kw.Keys.Count + ' 个键，正常是八百以上：切词或收集坏了，先修再发布') 'Red'
+    exit 1
 }
 
 $index = [ordered]@{

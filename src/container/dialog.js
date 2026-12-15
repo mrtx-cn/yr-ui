@@ -78,13 +78,8 @@
    * @returns {boolean} 未被拦下返回 true
    */
   function emit(self, type) {
-    var ev = new CustomEvent('yr:' + type, {
-      detail: { target: self, type: type },
-      bubbles: true,
-      cancelable: type === 'beforeclose'
-    });
-    self.el.dispatchEvent(ev);
-    return !ev.defaultPrevented;
+    // 对话框的事件不带载荷（原来就没有 data 这一层），只报"谁、什么事"
+    return UI.emit(self.el, type, { target: self, type: type }, type === 'beforeclose');
   }
 
   /**

@@ -167,6 +167,7 @@
   // 组合，也不用记第三个参数到底是什么。
   // ---------------------------------------------------------------------
   var EVENTS = new WeakMap();
+  var SEQ = 0;
 
   /**
    * 绑定事件。
@@ -187,7 +188,9 @@
       map = new Map();
       EVENTS.set(el, map);
     }
-    var key = type + '|' + (options.capture ? '1' : '0');
+    // key 里带序号：同一 type+capture 绑第二次时不能把第一条的记录顶掉，
+    // 否则 off 只撤得掉后一条，前一条变成谁都管不着的野监听
+    var key = type + '|' + (options.capture ? '1' : '0') + '|' + (++SEQ);
     map.set(key, ctrl);
 
     return function () {
@@ -211,12 +214,15 @@
     if (!map) {
       return;
     }
-    var key = type + '|' + (capture ? '1' : '0');
-    var ctrl = map.get(key);
-    if (ctrl) {
-      ctrl.abort();
-      map.delete(key);
-    }
+    // 一个 type+capture 可能绑过好几个（同一控件同一事件挂了两个处理函数很常见），
+    // 所以要全部撤掉，不能只撤最后一个——按 key 只存一个 ctrl 的写法会漏。
+    var prefix = type + '|' + (capture ? '1' : '0') + '|';
+    map.forEach(function (ctrl, key) {
+      if (key.indexOf(prefix) === 0) {
+        ctrl.abort();
+        map.delete(key);
+      }
+    });
   };
 
   /**
@@ -233,6 +239,30 @@
       ctrl.abort();
     });
     map.clear();
+  };
+
+  /**
+   * 发一个 `yr:<type>` 事件。
+   *
+   * 控件的事件分发原来各写各的：有的把载荷塞进 `detail.data`、有的平铺进 `detail`，
+   * cancelable 有的按 `before` 前缀猜、有的写死一个名字，返回值有 true/false 也有 undefined。
+   * 这里只统一"怎么发"——detail 的形状由调用方决定，行为与返回值口径一并固定：
+   * 返回 `true` 表示没被 `preventDefault` 拦下。
+   *
+   * @param {EventTarget} el 派发目标
+   * @param {string} type 事件名，不带 `yr:` 前缀
+   * @param {Object} [detail] 载荷（原样塞进 event.detail）
+   * @param {boolean} [cancelable] 是否可被拦下
+   * @returns {boolean} 未被拦下返回 true
+   */
+  UI.emit = function (el, type, detail, cancelable) {
+    var ev = new CustomEvent('yr:' + type, {
+      detail: detail || {},
+      bubbles: true,
+      cancelable: !!cancelable
+    });
+    el.dispatchEvent(ev);
+    return !ev.defaultPrevented;
   };
 
   // ---------------------------------------------------------------------
@@ -1070,6 +1100,51 @@
     var node = UI.el('div', { text: '<b>x</b>' });
     if (node.textContent !== '<b>x</b>' || node.children.length !== 0) {
       throw new Error('文本被当成 HTML 解析了');
+    }
+  });
+
+  UI.selfTest.extend('core: emit() 的返回值与拦截口径', function () {
+    // 事件名走变量：`gen-api` 会把 emit 后面的字面量当成事件契约登记，探针名不该进契约
+    var host = UI.el('div');
+    var name = 'probe';
+    var got = null;
+    UI.on(host, 'yr:' + name, function (e) {
+      got = e.detail;
+      e.preventDefault();
+    });
+    if (UI.emit(host, name, { a: 1 }, true) !== false) {
+      throw new Error('cancelable 的事件被拦下了，emit 却还返回 true');
+    }
+    if (!got || got.a !== 1) {
+      throw new Error('detail 没原样带出来');
+    }
+    UI.off(host, 'yr:' + name);
+    // 不可拦的事件：同一个处理函数再 preventDefault 也没用，必须返回 true
+    var name2 = 'probe2';
+    UI.on(host, 'yr:' + name2, function (e) {
+      e.preventDefault();
+    });
+    if (UI.emit(host, name2, null, false) !== true) {
+      throw new Error('不可拦的事件不该被拦下');
+    }
+    UI.offAll(host);
+  });
+
+  UI.selfTest.extend('core: on() 同一事件绑两次，off() 两条都撤', function () {
+    var host = UI.el('div');
+    var name = 'probe';
+    var a = 0;
+    var b = 0;
+    UI.on(host, 'yr:' + name, function () { a++; });
+    UI.on(host, 'yr:' + name, function () { b++; });
+    UI.emit(host, name);
+    if (a !== 1 || b !== 1) {
+      throw new Error('两次绑定没都生效');
+    }
+    UI.off(host, 'yr:' + name);
+    UI.emit(host, name);
+    if (a !== 1 || b !== 1) {
+      throw new Error('off() 漏撤一条：第二绑定的记录把第一条顶掉了');
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -123,9 +123,7 @@
    * @returns {void}
    */
   function broadcast() {
-    document.dispatchEvent(new CustomEvent('yr:skin', {
-      detail: { theme: state.theme, pref: state.pref, fscale: state.fscale }
-    }));
+    UI.emit(document, 'skin', { theme: state.theme, pref: state.pref, fscale: state.fscale });
   }
 
   /**

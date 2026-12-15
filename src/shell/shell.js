@@ -76,12 +76,7 @@
    * @returns {boolean} 未被取消返回 true
    */
   function emit(self, type, data, cancelable) {
-    var ev = new CustomEvent('yr:' + type, {
-      detail: { target: self, type: type, data: data || {} },
-      cancelable: !!cancelable,
-      bubbles: true
-    });
-    return self.host.dispatchEvent(ev);
+    return UI.emit(self.host, type, { target: self, type: type, data: data || {} }, !!cancelable);
   }
 
   /**
