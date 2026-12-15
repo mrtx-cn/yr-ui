@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 全球化自检 — 伪本地化 / 缺键 / 排序</title>
+<!-- 首帧防闪：唯一允许的内联脚本（皮肤与令牌.md 第四节） -->
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/container/tabs.css">
+<link rel="stylesheet" href="../src/container/dialog.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<style>
+  /* 自检页自己的样式，不算控件 CSS */
+  body {
+    margin: 0;
+    padding: 24px 28px 40px;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    line-height: var(--yr-line-height);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: var(--yr-font-size-title);
+  }
+
+  p.sub {
+    margin: 0 0 16px;
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+
+  #chk {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+  }
+
+  #chk b {
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  #chk .ok::before {
+    content: "✓ ";
+    color: var(--yr-color-ok);
+  }
+
+  #chk .no::before {
+    content: "✕ ";
+    color: var(--yr-color-danger);
+  }
+
+  #chk .no {
+    color: var(--yr-color-danger);
+  }
+
+  #chk .note::before {
+    content: "· ";
+    color: var(--yr-color-fg-weak);
+  }
+
+  #chk .note {
+    color: var(--yr-color-fg-weak);
+  }
+
+  .box {
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+  }
+
+  .box > h2 {
+    margin: 0 0 8px;
+    font-size: var(--yr-font-size-base);
+    font-weight: 600;
+  }
+
+  .box > .hint {
+    margin: 0 0 10px;
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+
+  /* 伪本地化时故意把可用宽度收窄，逼出"假设字数"的毛病 */
+  #gridHost {
+    max-width: 680px;
+  }
+
+  table.map {
+    border-collapse: collapse;
+    font-size: var(--yr-font-size-sm);
+  }
+
+  table.map th, table.map td {
+    padding: 4px 10px 4px 0;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--yr-color-line);
+  }
+
+  table.map td.mono {
+    font-family: var(--yr-font-mono);
+    color: var(--yr-color-fg-weak);
+  }
+</style>
+</head>
+<body>
+
+<h1>全球化自检</h1>
+<p class="sub">
+  对应 <code>docs\全球化约定.md</code> 第六节验收清单里能自动断言的部分：<b>伪本地化</b>（文案加长 40% 布局不破）、
+  <b>缺键可见</b>、<b>排序正确</b>、<b>零外部请求</b>、<b>无绝对路径</b>。
+  一条页面自己验不了（<code>语言切换不刷新</code>，框架还没有 <code>t()</code> 运行时），列在最后当待定。
+</p>
+
+<div id="chk">正在跑…</div>
+
+<div class="box">
+  <h2>伪本地化样本</h2>
+  <p class="hint">
+    伪文本规则：原文外面套 <code>⟦!!! … !!!⟧</code>，并按原文长度补 <code>·</code> 到 <b>+40%</b>
+    （德语/俄语的真实膨胀幅度，见 1.2 那张表）。下面每个控件都喂伪文本，断"文字不被裁、该滚的滚、该换行的换行"。
+  </p>
+  <table class="map">
+    <thead><tr><th>原文</th><th>伪文本</th></tr></thead>
+    <tbody id="map"></tbody>
+  </table>
+</div>
+
+<div class="box">
+  <h2>标签页（标题不裁字，溢出靠横向滚动）</h2>
+  <div id="tabsHost"></div>
+</div>
+
+<div class="box">
+  <h2>表格（两行表头，长标题换行或被截断时必须给 title）</h2>
+  <div id="gridHost"></div>
+</div>
+
+<div class="box">
+  <h2>对话框（标题与按钮不溢出）</h2>
+  <div id="dlgHost"></div>
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/container/tabs.js"></script>
+<script src="../src/container/dialog.js"></script>
+<script src="../src/table/grid.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = YR.UI;
+
+    /* ===== 伪文本生成器 =====
+       膨胀率必须可自证：只有"真的加长了"才能把布局问题逼出来，写死一串长文本反而看不出倍数。 */
+    var GROW = 1.4;
+
+    /**
+     * 把原文伪本地化。
+     * @param {string} s 原文
+     * @returns {string} 包了 ⟦!!! !!!⟧ 并且长度达到原文 140% 的伪文本
+     */
+    function pseudo(s) {
+      var need = Math.ceil(s.length * GROW) - s.length;
+      var pad = need > 0 ? new Array(need + 1).join('·') : '';
+      return '⟦!!! ' + s + pad + ' !!!⟧';
+    }
+
+    var TAB_TITLES = ['出库单明细', '入库单审核', '盘点差异处理', '库存预警设置', '供应商档案'];
+    var COLS = [
+      { field: 'code', title: '编号', width: 110 },
+      { field: 'name', title: '名称（含规格型号）', width: 200 },
+      { field: 'qty', title: '数量（单位）', width: 130 },
+      { field: 'amt', title: '金额（元）', width: 120 },
+      { field: 'memo', title: '备注说明栏', width: 180 }
+    ];
+    var DLG_TITLE = '确定要作废这张单据吗';
+
+    var cases = [];
+
+    /**
+     * 记一条断言。
+     * @param {string} name 断言名
+     * @param {boolean} pass 是否通过
+     * @param {string} [extra] 失败原因或补充说明
+     * @returns {void}
+     */
+    function ok(name, pass, extra) {
+      cases.push({ name: name, pass: !!pass, extra: extra || '', kind: pass ? 'ok' : 'no' });
+    }
+
+    /**
+     * 记一条待定/说明（不计入通过率）。
+     * @param {string} name 说明
+     * @returns {void}
+     */
+    function note(name) {
+      cases.push({ name: name, pass: true, extra: '', kind: 'note' });
+    }
+
+    /**
+     * 元素里的文字有没有被裁掉。
+     * @param {Element} el 被测元素
+     * @returns {boolean} 宽高都不溢出即 true
+     */
+    function fits(el) {
+      if (!el) {
+        return false;
+      }
+      return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+    }
+
+    /**
+     * 取计算样式里的溢出方式。
+     * @param {Element} el 元素
+     * @returns {string} overflow-x 计算值
+     */
+    function ovx(el) {
+      return el ? getComputedStyle(el).overflowX : '';
+    }
+
+    /* ===== 样本搭建 ===== */
+    var tabsEl = document.getElementById('tabsHost');
+    var tabs = new YR.UI.tabs(tabsEl, {
+      items: TAB_TITLES.map(function (t, i) {
+        return { id: 't' + i, title: pseudo(t) };
+      }),
+      active: 't0'
+    });
+    tabs.mount();
+
+    var rowsData = [
+      { code: 'A10', name: pseudo('螺栓'), qty: 3, amt: 12.5, memo: '' },
+      { code: 'A2', name: pseudo('垫片'), qty: 1, amt: 3, memo: '' },
+      { code: 'B1', name: pseudo('轴承'), qty: 2, amt: 8, memo: '' }
+    ];
+    var grid = new YR.UI.grid(document.getElementById('gridHost'), {
+      columns: COLS.map(function (c) {
+        return { field: c.field, title: pseudo(c.title), width: c.width };
+      }),
+      data: rowsData
+    });
+    grid.mount();
+
+    var dlg = YR.UI.dialog({
+      title: pseudo(DLG_TITLE),
+      content: pseudo('共 3 条记录将被作废，作废后不可恢复'),
+      mode: 'confirm'
+    });
+    dlg.open();
+
+    /* ===== 伪文本映射表 ===== */
+    (function () {
+      var tb = document.getElementById('map');
+      TAB_TITLES.concat(COLS.map(function (c) { return c.title; })).forEach(function (s) {
+        var tr = document.createElement('tr');
+        var td1 = document.createElement('td');
+        td1.textContent = s;
+        var td2 = document.createElement('td');
+        td2.className = 'mono';
+        td2.textContent = pseudo(s);
+        tr.appendChild(td1);
+        tr.appendChild(td2);
+        tb.appendChild(tr);
+      });
+    }());
+
+    /* ===== 断言 ===== */
+    UI.ready(function () {
+      // 截图脚本可以指定主题（?theme=light|dark），与其它自检页同一套 query 约定
+      var want = (location.search.match(/[?&]theme=(light|dark)/) || [])[1];
+      if (want) {
+        UI.skin.setTheme(want);
+      }
+
+      // 1. 生成器自证
+      var p10 = pseudo('一二三四五六七八九十');
+      ok('伪文本长度 ≥ 原文 140%（10 字 → ' + p10.length + ' 字）', p10.length >= 14, '疑似膨胀率没生效');
+      ok('伪文本带 ⟦!!! … !!!⟧ 包裹（一眼认出是伪的）',
+        p10.indexOf('⟦!!! ') === 0 && p10.slice(-4) === '!!!⟧');
+
+      // 2. 标签页：标题不裁字；溢出靠横向滚动，不许换行破版
+      var tabs2 = tabsEl.querySelectorAll('[role="tab"]');
+      ok('标签页渲染出 ' + tabs2.length + ' 个标签 = 样本 ' + TAB_TITLES.length,
+        tabs2.length === TAB_TITLES.length);
+      var tabBad = [];
+      Array.prototype.forEach.call(tabs2, function (b) {
+        var t = b.querySelector('.yr-tabs__t') || b;
+        if (!fits(t)) {
+          tabBad.push((t.textContent || '').slice(0, 6));
+        }
+      });
+      ok('每个标签的标题都不被裁字', tabBad.length === 0, tabBad.join(' / '));
+      var bar = tabsEl.querySelector('.yr-tabs__bar');
+      ok('标签条：溢出时横向滚动（overflow-x=' + ovx(bar) + '），不换行',
+        !!bar && (/auto|scroll/.test(ovx(bar)) || bar.scrollWidth <= bar.clientWidth + 1),
+        bar ? ('scrollWidth ' + bar.scrollWidth + ' / clientWidth ' + bar.clientWidth) : '找不到标签条');
+
+      // 3. 表格：两行表头，长标题要么换行放得下，要么截断但必须给 title
+      var headEl = document.querySelector('#gridHost .yr-grid__head');
+      var hcs = headEl ? headEl.querySelectorAll('.yr-grid__hc') : [];
+      var missing = COLS.filter(function (c) {
+        return !headEl || !headEl.querySelector('[data-f="' + c.field + '"]');
+      }).map(function (c) { return c.field; });
+      ok('5 个数据列表头都在（表头共 ' + hcs.length + ' 格，含序号列）', missing.length === 0, missing.join(' / '));
+      var cutNoTitle = [];
+      var wrapped = 0;
+      Array.prototype.forEach.call(hcs, function (th) {
+        var ht = th.querySelector('.yr-grid__ht') || th;
+        var cut = !fits(ht);
+        if (cut && !ht.getAttribute('title') && !th.getAttribute('title')) {
+          cutNoTitle.push((ht.textContent || '').trim().slice(0, 8));
+        }
+        if (th.clientHeight > 30) {
+          wrapped += 1;
+        }
+      });
+      ok('表头裁字的一个都没有裸奔（要么放得下、要么带 title）', cutNoTitle.length === 0, cutNoTitle.join(' / '));
+      note('表头里被换行放到两行以上的：' + wrapped + ' / ' + hcs.length + ' 格（两行表头是允许的，不作为判据）');
+
+      // 4. 对话框：标题与按钮不溢出
+      var dlgEl = document.querySelector('[role="dialog"]');
+      ok('对话框已渲染', !!dlgEl);
+      if (dlgEl) {
+        var dtitle = dlgEl.querySelector('.yr-dlg__title') || dlgEl.querySelector('header') || dlgEl;
+        ok('对话框标题不被裁字', fits(dtitle), (dtitle.textContent || '').slice(0, 10));
+        var dbtns = dlgEl.querySelectorAll('button');
+        var badBtn = [];
+        Array.prototype.forEach.call(dbtns, function (b) {
+          if (!fits(b)) {
+            badBtn.push((b.textContent || '').slice(0, 6));
+          }
+        });
+        ok('对话框按钮 ' + dbtns.length + ' 个都不溢出', dbtns.length > 0 && badBtn.length === 0, badBtn.join(' / '));
+        var dr = dlgEl.getBoundingClientRect();
+        var outside = Array.prototype.filter.call(dbtns, function (b) {
+          var r = b.getBoundingClientRect();
+          return r.right > dr.right + 1 || r.left < dr.left - 1;
+        });
+        ok('按钮没有跑出对话框边界', outside.length === 0, outside.length + ' 个越界');
+        // 量完就关：模态遮罩会盖住整页，留在截图上什么也看不见
+        dlg.close();
+        note('对话框量完已关闭（模态遮罩会盖住整页，不适合留在截图上）');
+      }
+
+      // 5. 缺键可见：回退链最后一级是键名本身，不许空白
+      var miss = UI.ext('i18n.miss@1');
+      var k = 'grid.empty';
+      ok('缺键返回键名本身（' + k + '），不是空白', miss(k) === k, String(miss(k)));
+      ok('缺键函数原样返回入参（空串/undefined 都不改造、不炸）',
+        miss('') === '' && miss(undefined) === undefined);
+      // 渲染侧：用"当前语言 → en-US → 键名"的回退链拼一个最小实现，验证漏翻时界面上看得见键名
+      var dict = { 'hint.ok': '全部通过' };
+      var tr = function (key) {
+        return dict[key] !== undefined ? dict[key] : miss(key);
+      };
+      var probe = document.createElement('span');
+      probe.textContent = tr('grid.empty');
+      document.body.appendChild(probe);
+      ok('漏翻的键在界面上显示为键名「' + probe.textContent + '」而非空白',
+        probe.textContent === 'grid.empty' && probe.textContent !== '');
+      document.body.removeChild(probe);
+
+      // 6. 排序：走 grid 真实的比较器（zh-CN 拼音序 + numeric:true）
+      var g2 = new YR.UI.grid(document.createElement('div'), {
+        columns: [{ field: 'v', title: 'v' }],
+        data: [{ v: '张' }, { v: '阿' }, { v: '王' }, { v: '李' }]
+      });
+      g2.sort('v');
+      var cn = g2.getData().map(function (r) { return r.v; }).join('');
+      ok('中文按拼音序（阿→李→王→张），实际 ' + cn, cn === '阿李王张', '码位序会排成 张李王阿');
+
+      g2.setData([{ v: 'A10' }, { v: 'A2' }, { v: 'A1' }]);
+      g2.sort('v', 'asc');
+      var num = g2.getData().map(function (r) { return r.v; }).join(',');
+      ok('数字混合串按数值序（A1→A2→A10），实际 ' + num, num === 'A1,A2,A10', '纯码位序会排成 A1,A10,A2');
+
+      g2.setData([{ v: 'B' }, { v: null }, { v: 'A' }]);
+      g2.sort('v', 'asc');
+      ok('空值参与排序不抛错', g2.getData().length === 3);
+      note('排序语言目前写死 zh-CN（grid 的 localeCompare），多条语言时要改成读 <html lang> —— 见本页末"待定"');
+
+      // 7. 零外部请求：页面上每个引用都不许指向别的域名
+      var refs = document.querySelectorAll('link[href], script[src], img[src], iframe[src]');
+      var remote = Array.prototype.filter.call(refs, function (n) {
+        var u = n.getAttribute('href') || n.getAttribute('src') || '';
+        return /^(https?:)?\/\//i.test(u) || /^https?:/i.test(u);
+      });
+      ok('本页 ' + refs.length + ' 个引用全部本地（零外部请求）', refs.length > 0 && remote.length === 0,
+        remote.map(function (n) { return n.getAttribute('href') || n.getAttribute('src'); }).join(' '));
+      var res = performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
+      var resRemote = res.filter(function (r) { return !/^(file:|data:|blob:)/.test(r.name); });
+      ok('实际发出的 ' + res.length + ' 个资源请求也全在本地', resRemote.length === 0,
+        resRemote.map(function (r) { return r.name; }).join(' '));
+
+      // 8. 无绝对路径：本页自身引用的都是相对路径
+      var abs = Array.prototype.filter.call(refs, function (n) {
+        var u = n.getAttribute('href') || n.getAttribute('src') || '';
+        return /^\//.test(u);
+      });
+      ok('本页引用全是相对路径（放到子目录也能跑）', abs.length === 0, abs.length + ' 个绝对路径');
+
+      report();
+    });
+
+    /**
+     * 把结果摊到体检框。
+     * @returns {void}
+     */
+    function report() {
+      var box = document.getElementById('chk');
+      var hard = cases.filter(function (c) { return c.kind !== 'note'; });
+      var bad = hard.filter(function (c) { return !c.pass; });
+      box.textContent = '';
+      var head = document.createElement('b');
+      head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + hard.length + ' 项'
+        + (cases.length > hard.length ? '（另 ' + (cases.length - hard.length) + ' 条说明）' : '');
+      head.dataset.test = bad.length ? 'fail' : 'ok';
+      box.appendChild(head);
+      cases.forEach(function (c) {
+        var line = document.createElement('div');
+        line.className = c.kind;
+        line.textContent = c.name + (c.kind === 'no' && c.extra ? '：' + c.extra : '');
+        box.appendChild(line);
+      });
+    }
+  }());
+</script>
+</body>
+</html>

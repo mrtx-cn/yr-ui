@@ -548,6 +548,9 @@
         if (n.group) {
           cell.classList.add('is-group');
           cell.textContent = n.title || '';
+          if (n.title) {
+            cell.title = n.title;   // 分组表头同理：截断要给 title 兜底（全球化约定 1.2）
+          }
         } else {
           self._leafHead(cell, n.col);
         }
@@ -587,13 +590,20 @@
       cell.appendChild(UI.el('span', { class: 'yr-grid__ht', text: col.title || '#' }));
       return;
     }
+
     // 列字母按 Excel 习惯排（序号列与勾选列不算一个字）。版式跟参照件一致：
     // 上行列字母、下行标题，字母是等宽小字——报坐标时「C3 那格」一句就能定位
     var box = UI.el('span', { class: 'yr-grid__hbox' });
     if (o.colLetter) {
       box.appendChild(UI.el('span', { class: 'yr-grid__hl', text: this._letter(col) }));
     }
-    box.appendChild(UI.el('span', { class: 'yr-grid__ht', text: col.title || '' }));
+    var ht = UI.el('span', { class: 'yr-grid__ht', text: col.title || '' });
+    // 表头是 ellipsis 截断（grid.css），按 docs\全球化约定.md 1.2 的硬规定必须给 title 兜底，
+    // 否则德语/俄语那种长三到五成的标题被截了就永远看不到全称
+    if (col.title) {
+      ht.title = col.title;
+    }
+    box.appendChild(ht);
     cell.appendChild(box);
     if (col.sortable !== false && o.sortable) {
       cell.classList.add('is-sortable');
