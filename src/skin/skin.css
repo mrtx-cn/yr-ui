@@ -12,18 +12,18 @@
   --yr-color-surface: #ffffff;
   --yr-color-surface-2: #f7f9fc;
   --yr-color-fg: #1b1f27;
-  --yr-color-fg-weak: #6a7382;
+  --yr-color-fg-weak: #656e7c;
   --yr-color-fg-invert: #ffffff;
   --yr-color-line: #e1e5ec;
   --yr-color-line-strong: #b6bfcd;
-  --yr-color-accent: #0b6bff;
+  --yr-color-accent: #0062f8;
   --yr-color-accent-weak: #e7f0ff;
   --yr-color-accent-fg: #ffffff;
-  --yr-color-ok: #0f9d58;
+  --yr-color-ok: #0c7d46;
   --yr-color-ok-weak: #e6f6ed;
-  --yr-color-warn: #c97611;
+  --yr-color-warn: #a05e0e;
   --yr-color-warn-weak: #fdf3e3;
-  --yr-color-danger: #d92d2d;
+  --yr-color-danger: #ce2525;
   --yr-color-danger-weak: #fdecec;
   --yr-color-mask: rgba(15, 19, 27, 0.42);
 
