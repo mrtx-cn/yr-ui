@@ -19,6 +19,12 @@
   // 列表里显示的名字只取最后一段、洗掉路径符与控制字符——显示名永远不参与拼地址。
   var BAD = /[\\/:*?"<>|\u0000-\u001f]/g;
   var NAME_MAX = 120;
+  // 危险扩展名：可执行、脚本、网页。用户自己的机器上可能真有这些文件要传，
+  // 但"接口收 .exe 上传"这件事九成九不是业务需要，默认拦下并明说（allowDanger 可放行）。
+  var DANGER = /\.(exe|scr|com|pif|dll|msi|bat|cmd|ps1|vbs|hta|jar|js|mjs|html?|svg|sh)$/i;
+  // 改扩展名的：名字叫 .jpg，浏览器嗅出来的内容类型还是可执行/脚本/网页。
+  // `file.type` 是浏览器按扩展名给的，不可全信，但"名实不符"这一档它反而是唯一线索。
+  var BADTYPE = /x-ms(download|dos|i)|x-bat|x-sh|javascript|html/i;
 
   /**
    * 净化文件名，只留给人看的那部分。
@@ -98,13 +104,16 @@
    * （文件类型、大小、内容都可以在请求里伪造，见 docs\安全基线.md）。
    * @param {string|Element} host 宿主元素（容器）
    * @param {{multiple?:boolean, accept?:string, maxSize?:number, maxCount?:number,
-   *          url?:string, field?:string, method?:string, headers?:Object, data?:Object,
-   *          auto?:boolean, withCredentials?:boolean, disabled?:boolean, required?:boolean,
-   *          tip?:string}} [opts] 配置
+   *          allowDanger?:boolean, url?:string, field?:string, method?:string, headers?:Object,
+   *          data?:Object, auto?:boolean, withCredentials?:boolean, disabled?:boolean,
+   *          required?:boolean, tip?:string}} [opts] 配置
    *   `url` 不给时只收文件不发送，由调用方自己拿去传（预览、转 base64、走网关都行）
+   *   `allowDanger` 默认 false：可执行/脚本/网页类扩展名（含改了扩展名、浏览器仍嗅成这类内容的）一律拦下并提示，置 true 则放行但发 `yr:warn`
    * @example
    * var up = new YR.UI.upload('#host', { url: '/api/file', maxSize: 5 * 1024 * 1024 });
    * up.on('yr:done', function (e) { console.warn(e.detail.data.items); });
+   * // 事件挂在宿主上，按事件模型的定案写法用 YR.UI.on（控件本身不提供 on 方法）
+   * YR.UI.on(up.host, 'yr:done', function (e) { console.warn(e.detail.data.items); });
    */
   function Upload(host, opts) {
     if (!(this instanceof Upload)) {
@@ -119,6 +128,7 @@
       accept: '',
       maxSize: 0,
       maxCount: 0,
+      allowDanger: false,
       url: '',
       field: 'file',
       method: 'POST',
@@ -338,6 +348,15 @@
         self._msg('“' + clean(file.name) + '”类型不对，只收 ' + o.accept);
         emit(self, 'reject', { file: file, reason: 'accept' });
         return;
+      }
+      // 危险类型：默认拦，`allowDanger` 放行但仍发一次 warn 让调用方看得见
+      if (DANGER.test(file.name) || BADTYPE.test(file.type)) {
+        if (!o.allowDanger) {
+          self._msg('“' + clean(file.name) + '”是危险类型，已拦下');
+          emit(self, 'reject', { file: file, reason: 'danger' });
+          return;
+        }
+        emit(self, 'warn', { file: file });
       }
       var item = {
         id: 'u' + (++Upload._seq),
@@ -604,6 +623,7 @@
       { name: 'accept', type: 'string', required: false, desc: '`.png,.pdf` / `image/*` / 完整 MIME' },
       { name: 'maxSize', type: 'number', required: false, desc: '单文件上限（字节），0 为不限' },
       { name: 'maxCount', type: 'number', required: false, desc: '个数上限，0 为不限' },
+      { name: 'allowDanger', type: 'boolean', required: false, desc: '放行可执行/脚本/网页类型，默认 false（拦下）' },
       { name: 'url', type: 'string', required: false, desc: '上传地址；不填只收不发' },
       { name: 'field', type: 'string', required: false, desc: '表单字段名，默认 file' },
       { name: 'method', type: 'string', required: false, desc: '请求方法，默认 POST' },
