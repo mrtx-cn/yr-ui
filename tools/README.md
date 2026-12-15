@@ -234,7 +234,7 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 
 ## 页面自检一键盘（`selftest.ps1`）
 
-仓库里有 20 个自检页、合计 **678 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
+仓库里有 21 个自检页、合计 **693 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
 
 ```powershell
 powershell -File tools\selftest.ps1           # 全跑，出一张表，有败项返回 1
@@ -263,7 +263,7 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
   ✓ API 文档           13 项  api/api.html
   ✓ Gecko 门禁         10 项  dev/gecko-gate.html
   ✓ 打包器              23 项  tools/packer/packer.html
-页面自检全绿：20 页、678 项断言。
+页面自检全绿：21 页、693 项断言。
 ```
 
 三个实现取舍：
@@ -312,7 +312,7 @@ powershell -File tools\gecko-gate.ps1                  # 出图到 docs\img\geck
 powershell -File tools\gecko-gate.ps1 -Width 1280 -Height 800
 ```
 
-Firefox 的 `--screenshot` **只在 load 之后拍一次，没有"再等 N 毫秒"的开关**（不像 Edge 的 `--virtual-time-budget`）。所以 `dev\gecko-gate.html` 的 10 条断言全部**同步**做完、load 之前就把结论写进 DOM，静态快照里读得到"全部通过 / 共 10 项"。异步的 678 项仍在 Edge 侧跑。
+Firefox 的 `--screenshot` **只在 load 之后拍一次，没有"再等 N 毫秒"的开关**（不像 Edge 的 `--virtual-time-budget`）。所以 `dev\gecko-gate.html` 的 10 条断言全部**同步**做完、load 之前就把结论写进 DOM，静态快照里读得到"全部通过 / 共 10 项"。异步的 693 项仍在 Edge 侧跑。
 
 判定走两条腿：
 

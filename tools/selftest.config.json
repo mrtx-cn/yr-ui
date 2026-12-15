@@ -142,6 +142,13 @@
       "why": "同一份样式表与 18 个组件脚本在真 Gecko 里能不能解析、控件骨架在不在、用到的现代特性齐不齐（真验靠 tools\\gecko-gate.ps1 出图；这里用 any=1 让 Edge 也跑一遍其余断言）"
     },
     {
+      "name": "导出预览页 export",
+      "page": "dev/export-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "E5：单文件自包含、资源按序内联、schema 内联且 </script> 掐不断、标题转义、linked 模式只写相对路径"
+    },
+    {
       "name": "打包器",
       "page": "tools/packer/packer.html",
       "query": "selftest=1",
