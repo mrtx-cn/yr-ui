@@ -135,6 +135,13 @@
       "why": "索引与源码元数据一致、搜索可用"
     },
     {
+      "name": "分批加载 require",
+      "page": "dev/require-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "UI.require：注入顺序（CSS 先于 JS）、幂等、并发去重、依赖先行、未知 id reject 且失败后可再要。载荷用 dev\\rq\\ 的 fixture 分片，不依赖 dist\\ 产物"
+    },
+    {
       "name": "Gecko 门禁",
       "page": "dev/gecko-gate.html",
       "query": "any=1",

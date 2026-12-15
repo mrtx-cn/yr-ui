@@ -1,0 +1,2 @@
+/* 分批加载自检：CSS 先于 JS 的顺序断言靠这一片——它一解析就能被 styleSheets 看到。 */
+.rq-probe { color: rgb(1, 2, 3); }

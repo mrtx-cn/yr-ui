@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分批加载 require · YRUI</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  body { margin: 0; padding: 20px 24px 40px; font: 13px/1.65 var(--yr-font-family); background: var(--yr-color-bg); color: var(--yr-color-fg); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--yr-color-fg-weak); margin-bottom: 12px; max-width: 760px; }
+  #chk { border: 1px solid var(--yr-color-line); border-radius: 8px; padding: 10px 12px; background: var(--yr-color-surface); }
+  #chk .sum { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  #chk .ok { color: var(--yr-color-ok); }
+  #chk .no { color: var(--yr-color-danger); }
+  #chk li { margin: 2px 0; }
+  em { font-style: normal; color: var(--yr-color-fg-weak); }
+</style>
+</head>
+<body>
+<h1>分批加载 <code>YR.UI.require</code></h1>
+<div class="sub">桌面入口包（lite 9.65 KB）不带任何控件，控件全靠这一条按需拉——这条一直是"有实现、
+没测试"。本页用 <code>dev\rq\</code> 里几份体积极小的 fixture 分片当载荷（不依赖 <code>dist\</code> 产物，
+干净克隆也跑得动），把注入顺序、幂等、并发去重、依赖先行、失败不卡死逐条量出来。</div>
+
+<div id="chk"><div class="sum">跑着呢…</div></div>
+
+<script src="../src/core/core.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var rows = [];
+  var fail = 0;
+  var box = document.getElementById('chk');
+
+  /**
+   * 记一条断言。
+   * @param {string} name 断言名
+   * @param {boolean} ok 是否通过
+   * @param {string} detail 实测值
+   * @returns {void}
+   */
+  function one(name, ok, detail) {
+    if (!ok) { fail++; }
+    rows.push({ name: name, ok: ok, detail: detail });
+  }
+
+  function paint() {
+    var html = '<div class="sum ' + (fail ? 'no' : 'ok') + '">' +
+      (fail ? '有 ' + fail + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项</div><ol>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<li class="' + (rows[i].ok ? 'ok' : 'no') + '">' +
+        (rows[i].ok ? '✓' : '✗') + ' ' + rows[i].name + ' <em>— ' + rows[i].detail + '</em></li>';
+    }
+    box.innerHTML = html + '</ol>';
+  }
+
+  var UI = window.YR && window.YR.UI;
+  one('UI.require / config / all 三个入口都在',
+    !!UI && typeof UI.require === 'function' && typeof UI.require.config === 'function' &&
+    typeof UI.require.all === 'function',
+    UI ? 'require ' + typeof UI.require + ' · config ' + typeof UI.require.config +
+      ' · all ' + typeof UI.require.all : 'UI 没注册');
+
+  // 注水清单：file:// 下读不到 JSON 文件，走 __YRU_MANIFEST__（测试与数据.md 双通路）
+  window.__YRU_MANIFEST__ = {
+    chunks: [
+      { id: 'rq-a', js: 'a.js', css: 'a.css', ver: '1', cssVer: '1' },
+      { id: 'rq-b', js: 'b.js', dep: ['rq-a'], ver: '1' },
+      { id: 'rq-c', js: 'c.js', ver: '1' }
+    ]
+  };
+  UI.require.config({ base: 'rq/' });
+  window.__RQ__ = [];
+
+  /**
+   * 按幂等标记取注入出来的节点。
+   * @param {string} id 分片 id
+   * @returns {{css: Object, js: Object, cssCount: number, jsCount: number}} 节点与计数
+   */
+  function byMark(id) {
+    return {
+      css: document.querySelector('link[data-yrui-ctl="' + id + '"]'),
+      js: document.querySelector('script[data-yrui-ctl="' + id + '"]'),
+      cssCount: document.querySelectorAll('link[data-yrui-ctl="' + id + '"]').length,
+      jsCount: document.querySelectorAll('script[data-yrui-ctl="' + id + '"]').length
+    };
+  }
+
+  var seq = Promise.resolve();
+
+  // 1) 依赖先行：要 rq-b，先得把 dep 里的 rq-a 拉下来并执行
+  seq = seq.then(function () {
+    return UI.require('rq-b').then(function (r) {
+      var order = window.__RQ__.join(',');
+      var i = window.__RQ__.indexOf('a');
+      var j = window.__RQ__.indexOf('b');
+      one('带 dep 的分片：依赖先执行、自己后执行，Promise 兑现为数组',
+        Array.isArray(r) && i >= 0 && j > i, '__RQ__=[' + order + '] · 结果长度 ' + (r && r.length));
+    });
+  });
+
+  // 2) CSS 与 JS 都注入，且带幂等标记
+  seq = seq.then(function () {
+    var m = byMark('rq-a');
+    one('CSS 与 JS 都注入，且打上 data-yrui-ctl 幂等标记',
+      !!m.css && !!m.js, 'link ' + (m.css ? '有' : '无') + ' · script ' + (m.js ? '有' : '无'));
+  });
+
+  // 3) CSS 先于 JS：先出裸元素再"跳"成有样式，比慢一点更难看
+  seq = seq.then(function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('link[data-yrui-ctl]'));
+    var scripts = Array.prototype.slice.call(document.querySelectorAll('script[data-yrui-ctl]'));
+    var head = Array.prototype.slice.call(document.head.children);
+    var iCss = head.indexOf(links[0]);
+    var iJs = head.indexOf(scripts[0]);
+    one('CSS 的 link 排在 JS 的 script 之前', iCss >= 0 && iJs >= 0 && iCss < iJs,
+      'head 里 link#' + iCss + ' < script#' + iJs);
+  });
+
+  // 4) 已加载的再 require：立刻兑现，不重复注入
+  seq = seq.then(function () {
+    var before = byMark('rq-a').jsCount;
+    return UI.require('rq-a').then(function () {
+      var after = byMark('rq-a').jsCount;
+      one('再 require 同一片：不重复注入（幂等）',
+        before === 1 && after === 1, '注入前后 script 数 ' + before + ' → ' + after);
+    });
+  });
+
+  // 5) 并发同一片：两个 Promise 同时要一份没加载过的分片，脚本只应执行一次
+  seq = seq.then(function () {
+    return Promise.all([UI.require('rq-c'), UI.require('rq-c')]).then(function () {
+      var hits = window.__RQ__.filter(function (x) { return x === 'c'; }).length;
+      one('并发两次 require 同一片：两条都兑现、脚本只执行一次',
+        hits === 1 && byMark('rq-c').jsCount === 1,
+        '执行 ' + hits + ' 次 · script 数 ' + byMark('rq-c').jsCount);
+    });
+  });
+
+  // 6) 数组形式：结果数组长度与入参一致
+  seq = seq.then(function () {
+    return UI.require(['rq-a', 'rq-b', 'rq-c']).then(function (r) {
+      one('数组形式 require：返回结果数组、长度与入参一致',
+        Array.isArray(r) && r.length === 3, '长度 ' + (r ? r.length : '—'));
+    });
+  });
+
+  // 7) 未知 id：必须在清单查找处 reject，且错误带上 id
+  seq = seq.then(function () {
+    return UI.require('rq-nope').then(function () {
+      one('未知 id 必须 reject，错误带 id 与清单名', false, '却兑现了');
+    }, function (err) {
+      one('未知 id 必须 reject，错误带 id 与清单名',
+        !!(err && err.id === 'rq-nope' && /manifest/.test(err.message)),
+        (err && err.message) || '无错误');
+    });
+  });
+
+  // 8) 失败不卡死：同一个未知 id 再要一次仍 reject（PENDING 已清，不留僵任务）
+  seq = seq.then(function () {
+    return UI.require('rq-nope').then(function () {
+      one('失败过的 id 再要一次仍 reject（不留僵任务）', false, '第二次却兑现了');
+    }, function (err) {
+      one('失败过的 id 再要一次仍 reject（不留僵任务）', !!(err && err.id === 'rq-nope'), '仍 reject');
+    });
+  });
+
+  // 9) config 可重复调用：不抛、返回 undefined、已加载的不重拉
+  seq = seq.then(function () {
+    var threw = '';
+    var back = null;
+    try { back = UI.require.config({ base: 'rq/' }); } catch (e) { threw = e.message; }
+    return UI.require('rq-a').then(function () {
+      one('config 可重复调用：不抛、返回 undefined、已加载的不重拉',
+        !threw && back === undefined && byMark('rq-a').jsCount === 1,
+        threw ? '抛了：' + threw : '返回 ' + String(back) + ' · script 数 ' + byMark('rq-a').jsCount);
+    });
+  });
+
+  seq.then(paint, function (err) {
+    one('整条链没在中间炸掉', false, (err && err.message) || '未知异常');
+    paint();
+  });
+})();
+</script>
+</body>
+</html>
