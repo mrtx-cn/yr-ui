@@ -14,6 +14,7 @@
 | `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
 | `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径（绝对路径，或只写 `node` 这类命令名按 PATH 找）、压缩参数、单片告警线（`chunkWarnKB`）与按控件的告警线覆盖（`chunkWarnOverrides`）。**运维改这里，脚本里没有硬编码** | **已实现** |
 | `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
+| `six-shot.ps1` | 把一页产物按六档尺寸（375×667 / 402×874 / 430×932 / 568×320 / 667×375 / 812×375）各拍一张，并拼 `index.html` 联络表：`-Page` / `-Out` / `-Sizes` / `-Firefox`。用**真 Firefox** 而不是 Edge——无头 Edge 窗口有最小宽度（传 360 实际是 496），量不了手机档；每档换干净 profile，共用会让后一个进程挤前一个、静默不出图 | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
 | `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过。`-All` 追加可读性 + 全球化（八环），`-WithBench` 再追加性能（九环） | **已实现** |
@@ -234,7 +235,7 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 
 ## 页面自检一键盘（`selftest.ps1`）
 
-仓库里有 21 个自检页、合计 **693 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
+仓库里有 21 个自检页、合计 **694 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
 
 ```powershell
 powershell -File tools\selftest.ps1           # 全跑，出一张表，有败项返回 1
@@ -263,7 +264,7 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
   ✓ API 文档           13 项  api/api.html
   ✓ Gecko 门禁         10 项  dev/gecko-gate.html
   ✓ 打包器              23 项  tools/packer/packer.html
-页面自检全绿：21 页、693 项断言。
+页面自检全绿：21 页、694 项断言。
 ```
 
 三个实现取舍：

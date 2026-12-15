@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **预览页窄屏等比缩 + 六档出图**（`tools\six-shot.ps1`）：产物按桌面宽度摆的绝对坐标，手机上硬看就是横向溢出；现在窄屏把整个版心缩一档（只改 `transform`，不动任何 layout 坐标），手机上看到的是"整张缩小"而不是只露左边一截，`resize` 时重算。原点放**左上**、左右外边距清零——`margin:auto` 是按未缩放的版心算的，照它居中会让缩放后的框偏出右边几个像素（第一版就是差这 7px）。出图用**真 Firefox**：无头 Edge 的窗口有最小宽度（传 360 出来是 496），量不了手机档；每档换一份干净 profile，共用一份会让后一个进程挤前一个、静默不出图。示例页实测 375×667 / 402×874 / 430×932 / 568×320 / 667×375 / 812×375 六档全部装得下。
 - **导出预览页**（`editor\export.js` + 工具栏「导出预览」/ 菜单 文件 → 导出预览页… `Ctrl+Shift+E`）：客户不看 JSON，投标验收时把一页甩过去、双击就看到成品。`ED.exportHtml(page, assets, opts)` 把一页 schema 与框架运行时糊成一个 HTML，两种模式——`inline`（css/js 正文逐份内联，`<style data-src>` / `<script data-src>` 留痕可回查）与 `linked`（只写 `src/…` 相对路径，旁边得带 `src\`）；`ED.exportAssets(doc)` 只从 `../src/` 抠运行时清单，编辑器自己的 js 一律不进产物。真页面验过：示例页 20 份 css + 21 份 js 拍成 **466 KB 单文件**，Edge 与真 Gecko（Firefox 162 无头）都能双击打开渲染正常，亮色主题、表格与控件齐全。四个坑：① **内联的 js 里有 `'</script'` 字面量**（富文本净化的自检那句），照原样塞进 `<script>` 会把标签提前掐断、剩下的代码全被当正文渲染（第一次导出来就是满屏源码文本），内联前一律把 `</script`/`</style` 转成 `<\/script`；② `UI.page` 收的是**节点**（root），整份 page 对象丢进去会被当成一个空分组、白屏；③ 运行时只写 `left/top/width/height`，`position:absolute` 一直是编辑器画布那条 CSS 管着的，产物里得自带一份最小底板（`editor:preview-base`），否则节点一个接一个往下堆；④ 版心不能只量顶层 layout——分组写着 300 宽、里头的控件可能摆到 342，要递归累加父子偏移，渲染完再按真实 DOM 收一次（控件不带 `layout.w` 时按内容撑开，表格最典型）。主题**钉死**不跟系统（`data-yr-theme` + `skin.setTheme`），否则在深色机器上打开就变脸。判据 `dev\export-test.html` **15 项**，一键自检 **21 页 693 项**。
 
 ### Changed
