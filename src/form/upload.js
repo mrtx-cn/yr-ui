@@ -4,7 +4,7 @@
  * @name        上传
  * @group       表单
  * @dep         core,util,skin
- * @size-budget 10.5 3.2
+ * @size-budget 11.5 3.4
  * @since       1.1.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
