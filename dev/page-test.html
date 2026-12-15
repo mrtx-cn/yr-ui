@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 页面 schema — E0 渲染校验</title>
+<script>
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var t = q.get('theme') || localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      var p = localStorage.getItem('yr-palette') || 'dm';
+      document.documentElement.dataset.yrPalette = (p === 'ios' || p === 'iso') ? 'ios' : 'dm';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/form/combo.css">
+<link rel="stylesheet" href="../src/form/date.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<style>
+  body {
+    margin: 0;
+    padding: var(--yr-space-6);
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+  h1 {
+    font-size: var(--yr-font-size-lg);
+    margin-block: 0 var(--yr-space-2);
+  }
+  h2 {
+    font-size: var(--yr-font-size-base);
+    margin-block: var(--yr-space-5) var(--yr-space-2);
+    color: var(--yr-color-fg-weak);
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--yr-space-5);
+    max-inline-size: 1100px;
+  }
+  .pane {
+    padding: var(--yr-space-4);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+    box-shadow: var(--yr-shadow-1);
+  }
+  .yr-node--group {
+    display: grid;
+    gap: var(--yr-space-3);
+  }
+  #chk {
+    margin-block-start: var(--yr-space-5);
+    padding: var(--yr-space-3) var(--yr-space-4);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+    box-shadow: var(--yr-shadow-1);
+    font-size: var(--yr-font-size-sm);
+    line-height: 1.7;
+    max-inline-size: 760px;
+  }
+  #chk b {
+    display: block;
+    margin-block-end: var(--yr-space-1);
+  }
+  #chk .ok::before {
+    content: '✓ ';
+    color: var(--yr-color-ok);
+  }
+  #chk .no::before {
+    content: '✗ ';
+    color: var(--yr-color-danger);
+  }
+</style>
+</head>
+<body>
+
+<h1>页面 schema（E0）</h1>
+<p>左边是 <code>YR.UI.page(schema, '#app')</code> 渲染的，右边是同一份 props 直接 <code>new</code> 出来的。
+两份 DOM 逐个节点比对外观与文本，必须一模一样——这就是 E0 的判据。</p>
+
+<div class="pair">
+  <div class="pane">
+    <h2>schema 渲染</h2>
+    <div id="app"></div>
+  </div>
+  <div class="pane">
+    <h2>直接 new</h2>
+    <div id="app2"></div>
+  </div>
+</div>
+
+<div id="chk"></div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/form/check.js"></script>
+<script src="../src/form/combo.js"></script>
+<script src="../src/form/date.js"></script>
+<script src="../src/table/grid.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+
+    // 仓库清单：schema 与手工 new 共用同一份，否则比出来的差异是数据造出来的
+    var WARE = [
+      { v: 'a1', text: '宜昌一号仓' },
+      { v: 'a2', text: '宜昌二号仓' },
+      { v: 'b1', text: '武汉中心仓' }
+    ];
+    var ROWS = [
+      { code: 'RK-20260001', name: '入库单 #1', qty: 12 },
+      { code: 'RK-20260002', name: '出库单 #2', qty: 7 },
+      { code: 'RK-20260003', name: '调拨单 #3', qty: 30 }
+    ];
+    var COLS = [
+      { field: 'code', title: '编号', width: 130 },
+      { field: 'name', title: '名称', minWidth: 160 },
+      { field: 'qty', title: '数量', width: 90, type: 'num', align: 'right' }
+    ];
+
+    /**
+     * 校验用的页面 schema。字段形状照 docs\编辑器适配约定.md 第五节：
+     * 只出现 id / type / props / children，props 里全是可 JSON 序列化的值。
+     * @type {Object}
+     */
+    var SCHEMA = {
+      schema: 1,
+      id: 'page-main',
+      title: '客户档案（E0 校验用）',
+      root: {
+        id: 'g1',
+        children: [
+          {
+            id: 'n1',
+            type: 'input',
+            props: { value: '宜昌亚荣软件开发有限公司', placeholder: '填公司全称', maxlength: 40 }
+          },
+          { id: 'n2', type: 'combo', props: { items: WARE, value: 'a1', filter: true } },
+          {
+            id: 'n3',
+            type: 'check',
+            props: { mode: 'switch', value: true, options: [{ value: 1, label: '自动打印小票' }] }
+          },
+          { id: 'n4', type: 'date', props: { value: '2026-12-15' } },
+          {
+            id: 'n5',
+            type: 'grid',
+            props: { height: 220, columns: COLS, data: ROWS }
+          }
+        ]
+      }
+    };
+
+    /**
+     * 同一份 props 直接 new 一遍，作为对照。
+     * @param {Element} host 宿主
+     * @returns {Array<Object>} 实例数组
+     */
+    function manual(host) {
+      function box() {
+        var d = document.createElement('div');
+        host.appendChild(d);
+        return d;
+      }
+      return [
+        new UI.input(box(), { value: '宜昌亚荣软件开发有限公司', placeholder: '填公司全称', maxlength: 40 }),
+        new UI.combo(box(), { items: WARE, value: 'a1', filter: true }),
+        new UI.check(box(), { mode: 'switch', value: true, options: [{ value: 1, label: '自动打印小票' }] }),
+        new UI.date(box(), { value: '2026-12-15' }),
+        new UI.grid(box(), { height: 220, columns: COLS, data: ROWS })
+      ];
+    }
+
+    /**
+     * 抹掉每次创建都会变的属性（控件用自增序号拼 id / for / aria-*），
+     * 剩下的才该逐字相同。
+     * @param {string} html outerHTML
+     * @returns {string} 归一化后的串
+     */
+    function norm(html) {
+      return html
+        .replace(/\s(?:id|for|aria-controls|aria-labelledby|aria-describedby|aria-owns)="[^"]*"/g, '')
+        .replace(/\sdata-yr-id="[^"]*"/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    var rows = [];
+
+    /**
+     * 记一条断言。
+     * @param {string} name 名称
+     * @param {Function} fn 返回实际值
+     * @param {string} expect 期望值
+     * @returns {void}
+     */
+    function one(name, fn, expect) {
+      var got;
+      try {
+        got = fn();
+      } catch (err) {
+        rows.push([name, false, err.message]);
+        return;
+      }
+      var ok = typeof expect === 'undefined' ? !!got : String(got) === expect;
+      rows.push([name, ok, ok ? '' : '期望 ' + expect + '，实得 ' + got]);
+    }
+
+    UI.ready(function () {
+      var qs = new URLSearchParams(location.search);
+      var want = qs.get('theme');
+      if (want === 'light' || want === 'dark') {
+        UI.skin.setTheme(want);
+      }
+
+      manual(document.getElementById('app2'));
+
+      UI.page(SCHEMA.root, '#app').then(function (handle) {
+        window.__page = handle;
+
+        // 节点清单：1 个分组 + 5 个控件
+        one('schema 渲染出 6 个节点（1 分组 + 5 控件）', function () {
+          return handle.nodes.length;
+        }, '6');
+        one('控件节点按 type 正确注册成实例', function () {
+          var bad = handle.nodes.filter(function (n) {
+            if (!n.type) { return false; }
+            return !(n.inst && n.inst.constructor === UI.get(n.type));
+          });
+          return bad.length + '/' + handle.nodes.filter(function (n) { return !!n.type; }).length;
+        }, '0/5');
+        one('schema 的 id 落到 data-yr-id 上', function () {
+          return document.querySelectorAll('#app [data-yr-id]').length;
+        }, '6');
+
+        // 逐节点比对 DOM：这是 E0 的核心判据
+        one('5 个控件与直接 new 的 DOM 逐节点一致', function () {
+          var left = handle.nodes.filter(function (n) { return !!n.type; });
+          var right = Array.prototype.slice.call(document.querySelectorAll('#app2 > div'));
+          if (left.length !== right.length) {
+            return '个数 ' + left.length + ' vs ' + right.length;
+          }
+          for (var i = 0; i < left.length; i++) {
+            var a = norm(left[i].el.outerHTML);
+            var b = norm(right[i].outerHTML);
+            if (a !== b) {
+              // 把第一处分歧的位置点出来，否则只知道"不一样"没法查
+              var at = 0;
+              while (at < a.length && a[at] === b[at]) { at++; }
+              return '第 ' + (i + 1) + ' 个（' + left[i].type + '）@' + at +
+                ' schema「' + a.slice(Math.max(0, at - 24), at + 40) +
+                '」 new「' + b.slice(Math.max(0, at - 24), at + 40) + '」';
+            }
+          }
+          return 'same';
+        }, 'same');
+
+        // props 真的生效
+        one('input 的 value 来自 schema', function () {
+          return document.querySelector('#app .yr-input__el').value;
+        }, '宜昌亚荣软件开发有限公司');
+        one('combo 选中「宜昌一号仓」', function () {
+          return document.querySelector('#app .yr-combo__view').textContent.trim();
+        }, '宜昌一号仓');
+        one('check 的开关默认勾上', function () {
+          return document.querySelector('#app .yr-check__el').checked + '';
+        }, 'true');
+        one('date 显示 2026-12-15', function () {
+          return document.querySelector('#app .yr-date__view').textContent.trim();
+        }, '2026-12-15');
+        one('grid 解析出 3 行', function () {
+          var g = handle.nodes.filter(function (n) { return n.type === 'grid'; })[0];
+          return g.inst.getData().length;
+        }, '3');
+        one('分组的子节点按 schema 顺序排', function () {
+          var kids = document.querySelectorAll('#app > .yr-node--group > [data-yr-id]');
+          return Array.prototype.map.call(kids, function (k) {
+            return k.getAttribute('data-yr-id');
+          }).join(',');
+        }, 'n1,n2,n3,n4,n5');
+
+        // children 挂在控件节点上：E1 才做插槽，现在必须忽略并告警
+        var spare = document.createElement('div');
+        document.body.appendChild(spare);
+        return UI.page({
+          children: [{
+            id: 'x1', type: 'input', props: { value: 'a' }, children: [{ id: 'x2', type: 'input' }]
+          }]
+        }, spare).then(function (h) {
+          one('控件节点上的子节点被忽略（插槽留 E1）', function () {
+            return h.el.querySelectorAll('[data-yr-id]').length;
+          }, '1'); // 只有 x1 自己；x2 不该出现
+          h.destroy();
+          if (spare.parentNode) { spare.parentNode.removeChild(spare); }
+
+          // 销毁：DOM 清空、实例注销
+          one('destroy 后挂载点清空、实例注销', function () {
+            var el = handle.nodes[1].el;
+            handle.destroy();
+            return (document.getElementById('app').children.length === 0) + '/' + (UI.instanceOf(el) === undefined);
+          }, 'true/true');
+        });
+      }, function (err) {
+        rows.push(['schema 渲染', false, err.message]);
+      }).then(function () {
+        report();
+      });
+    });
+
+    /**
+     * 把断言结果摊到体检框里。
+     * @returns {void}
+     */
+    function report() {
+      var box = document.getElementById('chk');
+      var bad = rows.filter(function (r) { return !r[1]; });
+      box.textContent = '';
+      var head = document.createElement('b');
+      head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var line = document.createElement('div');
+        line.className = r[1] ? 'ok' : 'no';
+        line.textContent = r[0] + (r[1] ? '' : '：' + r[2]);
+        box.appendChild(line);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

@@ -392,6 +392,121 @@
   };
 
   // ---------------------------------------------------------------------
+  // 六之二、页面 schema 解释器（M4 / E0，契约见 docs\编辑器适配约定.md 第五节）
+  // ---------------------------------------------------------------------
+
+  /**
+   * 按页面 schema 渲染控件树。
+   * 只认 `id` / `type` / `props` / `children` 四个字段，`props` 原样交给控件构造器——
+   * 解释器不认识任何控件的私有属性，加控件不用改这里。
+   * 不带 `type` 的节点是纯分组容器，子节点按顺序排进去；带 `type` 的节点还挂着子节点时，
+   * 只记一条告警并忽略：容器插槽属于 E1，不在这里假装支持嵌套。
+   * @param {Object|Array<Object>} tree 页面根节点（或节点数组）
+   * @param {Element|string} host 挂载点元素或选择器
+   * @returns {Promise<{el: Element, nodes: Array<Object>, destroy: Function}>} 渲染句柄
+   * @example
+   * YR.UI.page({ children: [{ type: 'input', props: { label: '客户' } }] }, '#main');
+   */
+  UI.page = function (tree, host) {
+    var box = typeof host === 'string' ? UI.$(host) : host;
+    if (!box) {
+      return Promise.reject(new Error('[YRUI] page 找不到挂载点'));
+    }
+    var roots = Array.isArray(tree) ? tree : (tree ? [tree] : []);
+    var seen = new Set();
+    var need = [];
+
+    /**
+     * 先扫一遍：把没加载的控件攒起来，一次 require 掉，并顺手查 id 重复。
+     * @param {Array<Object>} list 节点数组
+     * @returns {void}
+     */
+    function collect(list) {
+      for (var i = 0; i < list.length; i++) {
+        var node = list[i];
+        if (!node) { continue; }
+        if (node.id) {
+          if (seen.has(node.id)) {
+            UI.ext('log@1')('warn', 'page schema 节点 id 重复：' + node.id);
+          }
+          seen.add(node.id);
+        }
+        if (node.type && !REGISTRY.get(node.type) && need.indexOf(node.type) < 0) {
+          need.push(node.type);
+        }
+        if (node.children && node.children.length) {
+          collect(node.children);
+        }
+      }
+    }
+    collect(roots);
+
+    return (need.length ? UI.require(need) : Promise.resolve()).then(function () {
+      var made = [];
+
+      /**
+       * 逐节点渲染。分组节点自己就是个 div；控件节点的 el 直接交给构造器当宿主，
+       * 这样生成出来的 DOM 与手工 `new` 完全一致（E0 的判据）。
+       * @param {Array<Object>} list 节点数组
+       * @param {Element} parent 父元素
+       * @returns {void}
+       */
+      function draw(list, parent) {
+        for (var i = 0; i < list.length; i++) {
+          var node = list[i];
+          if (!node) { continue; }
+          var el = document.createElement('div');
+          // 控件节点的 div 不挂自己的类：它要完完全全等于手工 new 出来那个宿主，
+          // 多一个 class 就等于渲染结果与直接 new 不一致（E0 判据）
+          if (node.id) { el.setAttribute('data-yr-id', String(node.id)); }
+          parent.appendChild(el);
+          var rec = { id: node.id, type: node.type, el: el, inst: null };
+          made.push(rec);
+          var kids = node.children || [];
+          if (!node.type) {
+            el.className = 'yr-node yr-node--group';
+          } else {
+            var ctor = REGISTRY.get(node.type);
+            if (!ctor) {
+              throw new Error('[YRUI] page 渲染失败，控件未注册：' + node.type);
+            }
+            rec.inst = new ctor(el, node.props || {});
+            INSTANCES.set(el, rec.inst);
+            if (kids.length) {
+              UI.ext('log@1')('warn',
+                '容器插槽未实现（E1），忽略 ' + node.type + ' 的子节点 ' + kids.length + ' 个', el);
+              kids = [];
+            }
+          }
+          if (kids.length) {
+            draw(kids, el);
+          }
+        }
+      }
+      draw(roots, box);
+
+      return {
+        el: box,
+        nodes: made,
+        destroy: function () {
+          // 逆序销毁：先清子节点的实例与监听，再删父节点，避免中间态里子控件访问已删的宿主
+          for (var i = made.length - 1; i >= 0; i--) {
+            var one = made[i];
+            if (one.inst && typeof one.inst.destroy === 'function') {
+              one.inst.destroy();
+            }
+            INSTANCES.delete(one.el);
+            if (one.el.parentNode) {
+              one.el.parentNode.removeChild(one.el);
+            }
+          }
+          made.length = 0;
+        }
+      };
+    });
+  };
+
+  // ---------------------------------------------------------------------
   // 七、分批加载器（组包规范 13.3 / 13.8）
   // 只从 manifest.json 读路径，不允许业务直连分片地址。
   // ---------------------------------------------------------------------

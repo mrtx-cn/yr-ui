@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `src\core\core.js`：**页面 schema 解释器 `YR.UI.page(tree, host)`**（M4 / E0，契约见 `docs\编辑器适配约定.md` 第五节与 8.3.1）。只认 `id` / `type` / `props` / `children` 四个字段，`props` 原样交给控件构造器——解释器不认识任何控件的私有属性，加控件不用改这里。不带 `type` 的节点是纯分组容器（`div.yr-node--group`），带 `type` 的节点直接把 div 当宿主交给构造器、**不额外挂 class**，所以渲染结果与手工 `new` 逐字相同；未加载的控件先整树扫一遍再一次 `UI.require()` 补齐；`id` 重复只告警不中断；带 `type` 的节点若还挂着 `children`，告警并忽略（容器插槽是 E1）。返回 `{ el, nodes, destroy }`，`destroy()` 逆序销毁并注销实例。
+- `dev\page-test.html`：**E0 判据页**。同一份 props 一边走 schema、一边直接 `new`（input / combo / check / date / grid 五件），逐个节点比 `outerHTML`（先抹掉自增 id / `for` / `aria-*`），并验 props 生效、分组顺序、未实现插槽时子节点被忽略、`destroy` 后 DOM 清空与实例注销，**12 项全过**；不一致时把第一处分歧的位置与两侧片段打出来。
+- `docs\编辑器适配约定.md`：加 8.3.1「E0 已落地」，写清六条渲染规则与体积账（`core` 5.98 → 7.26 KB，全量包 61.88 → 62.38 KB）；`docs\项目目标.md` 的 M4 行标注 E0 已完成、插槽随 E1。
 - `api\api.html`：**API 文档站**。单文件、零外部请求，`file://` 双击即用。左侧 248px 模块树（按分组、带成员数）、顶部两个搜索框、中栏模块详情（参数表 / 返回类型 / 触发事件 / 废弃提示）、右栏 340px 查询结果。取数双通路：`file://` 用 `api.json.js` 注水，http 走 `fetch('index.json')` + 点开才取模块分片。深链 `#<mod>` 直开模块、`?q1=` / `?q2=` 直接跑查询（贴链接、复现问题用）。`?selftest=1` 跑 13 项断言，`file://` 与 http 两条通路各 **13/13**。
 - `docs\img\api-mod.png` / `docs\img\api-search.png`：文档站两张实机截图（模块详情参数表、描述查询 16 条命中）；`README.md` 补「API site」一节、`Numbers` 表加首开体积行、仓库结构补 `api\` 与 `i18n\`。
 - `tools\gen-api.ps1`：**API 元数据生成器**（`docs\API文档与查询.md` 的落地）。读 `src\<group>\<id>.js` 的 JSDoc 与代码结构，产出 `api\index.json`（模块清单 + 成员名 + 生成期切好的关键词倒排）、`api\mod\<id>.json`（单模块完整说明，点开才取）、`api\api.json.js`（`file://` 注水版），`-Dts` 另出 `api\yr-ui.d.ts`，`-Check` 是文档门禁（公开成员缺说明、`@param` 缺说明即返回 1）。成员从 `X.prototype.m = function` / `X.m = function` 认，**事件从 `emit(self, 'name', { payload })` 认**（payload 的键就是事件携带字段），只认七个子集标签 `@param` / `@returns` / `@fires` / `@example` / `@since` / `@deprecated` / `@internal`，下划线成员与 `@internal` 不进公开文档。
