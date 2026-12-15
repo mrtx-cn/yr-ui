@@ -94,7 +94,9 @@ foreach ($f in $files) {
         id    = $id
         title = if ($obj.title) { [string]$obj.title } else { $id }
         path  = $rel
-        bytes = $f.Length
+        # 字节数按 LF 归一化后算：CRLF 检出的机器与 CI 的 LF 检出必须记同一个数，
+        # 否则清单每次在不同平台上都"不一致"
+        bytes = $utf8.GetByteCount((Get-LfText $raw))
         note  = if ($obj.note) { [string]$obj.note } else { '' }
     }
 
