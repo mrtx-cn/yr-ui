@@ -7,6 +7,8 @@
 | `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 文件头、`dist\` 是否误入库 | **已实现** |
 | `check-style.ps1` | 代码风格自检：逐行正则 18 条（eval / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 等）+ 语义校验 5 条（HTML 写入点 JS10–JS13、本地存储 JS09）| **已实现** |
 | `check-style.config.json` | 语义校验配置：`esc()` 函数名白名单、`storageKeys.allow` 键前缀、`maxExprLines`。**改配置不改脚本** | **已实现** |
+| `check-a11y.ps1` | 可读性门禁：读 `src\skin\skin.css` 的令牌声明，按 WCAG 相对亮度算两主题各 11 对配色的比值；正文 4.5:1、大字号底线 3:1；暗色块里出现纯黑纯白也报 | **已实现（单独跑）** |
+| `check-a11y.config.json` | 可读性配置：令牌文件、两条阈值、要比的配色对（用途名 + 前景 + 背景）、暗色禁用色值 | **已实现** |
 | `check-modern.ps1` | 现代性门禁：IE 痕迹 / 打包依赖 / 多余前缀，外加"用到的 CSS·JS 特性 → Firefox 最低版本"对照壳内核（现 152）；`-List` 打全表 | **已实现** |
 | `check-modern.config.json` | 现代性配置：壳内核版本、禁用规则与例外（文件 + 行内正则 + 理由）、特性版本表。**换内核只改这里** | **已实现** |
 | `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
@@ -36,6 +38,9 @@ powershell -File tools\check-style.ps1
 
 # 扩展点门禁单独跑：白名单 ↔ 注册 ↔ 取用，外加封掉 console / fetch 绕道
 powershell -File tools\check-ext.ps1
+
+# 可读性门禁单独跑：读皮肤令牌算 WCAG 对比度（两主题 × 11 对），改配色后必跑
+powershell -File tools\check-a11y.ps1
 
 # 现代性门禁单独跑：IE 痕迹 / 打包依赖 / 多余前缀 + 特性版本对照壳内核
 powershell -File tools\check-modern.ps1
@@ -258,7 +263,7 @@ powershell -File tools\bench.ps1 -Quiet
 
 | 落点 | 自动放行的条件 | 不放行时 |
 |---|---|---|
-| JS09 `localStorage/sessionStorage` | 键前缀在 `storageKeys.allow` 里（现为 `yrui.theme` / `yrui.scale` / `yrui.lang` / `yrui.grid.`） | 报违规，先登记用途或行内写 `yr-style-ok JS09 + 理由` |
+| JS09 `localStorage/sessionStorage` | 键前缀在 `storageKeys.allow` 里（现为 `yr-theme` / `yr-fscale` / `yr-palette` / `yrui.grid.`，即 `skin.js` 里 `KEY_*` 的真实值） | 报违规，先登记用途或行内写 `yr-style-ok JS09 + 理由` |
 | JS10 `innerHTML =` | 模板插值全部过 `esc()`；拼接每段是字面量或 `esc()` 结果；纯字面量 | 同上（JS10） |
 | JS11 `insertAdjacentHTML(pos, html)` | 同 JS10 | 同上 |
 | JS12 `outerHTML =` | 同 JS10 | 同上 |
@@ -269,6 +274,18 @@ powershell -File tools\bench.ps1 -Quiet
 跑完会多打一行：`语义校验：HTML 写入点与本地存储 N 处（自证 X / 人工登记 Y）`。**Y 涨了就说明又多了人工豁免，要复盘。**
 
 第三类是行内逃生口：某一行确实必须破例时，在该行写上 `yr-style-ok <规则号> <理由>`（如 `// yr-style-ok JS09 仅存主题`）。用在 `innerHTML` 只喂常量表、存储键由调用方传入这类"规则无法自证"的地方；没有理由的逃生口，评审时按违规处理。
+
+## 可读性门禁（`check-a11y.ps1`）
+
+静态算，不开浏览器：读 `src\skin\skin.css` 里 `:root`（亮色）与 `[data-yr-theme="dark"]`（暗色）两个块的 `--yr-color-*` 声明，`var()` 会顺着解析，然后按 WCAG 相对亮度算对比度。
+
+- 判定分两级，都写在 `check-a11y.config.json`：**正文 4.5:1**（低于它但 ≥3 → 记「仅够大字号」，黄字提示）、**大字号底线 3:1**（低于它 → 红字失败、退出码 1）。这条两级线是承认"状态徽标用小字但字重加粗"这种既有用法，不是放宽标准。
+- 要比哪些配色也是配置：`label` + `fg` + `bg`，现在 11 对（正文/次文/链接/主按钮文字/三组状态色压自身弱底）。加一对不用改脚本。
+- 暗色块里直接写 `#000` / `#fff` 也报错（刺眼，`皮肤与令牌.md` 第六节）。
+- 只算令牌声明值：半透明叠色、渐变、遮罩压在别的东西上都不在范围内，那类只能靠人眼。
+- **目前不串 `check-all`**：并进去就变七环，`六环` 的口径散在 6 个文档和 CI 工作流里（工作流还得走网页端改）。要并是业主一句话的事。
+
+配套的肉眼版是 `dev\skin-preview.html`：色块 + 文字层级 + 状态色 + 间距/圆角/阴影 + 页内对比度表，切主题与缩放当场变。
 
 ## 启动器不写死（`check-all.ps1` / `check-license.ps1`）
 
@@ -309,3 +326,5 @@ npm install --no-save terser esbuild   →  check-all.ps1（六环）
 - [x] 现代性门禁 `check-modern.ps1`：IE 痕迹 / 多余前缀 / 特性版本对照壳内核，规则与版本表在 `check-modern.config.json`
 - [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常六环不该为它变慢，发版前单独跑
 - [x] `check-style.ps1` 的 JS09/JS10 从"只提示"升级成语义校验（插值过 `esc()` / 键前缀白名单自动放行，JS11–JS13 补齐 `insertAdjacentHTML`/`outerHTML`/`srcdoc` 三个同类落点），白名单落在 `check-style.config.json`
+- [x] 可读性门禁 `check-a11y.ps1` + `dev\skin-preview.html`（令牌肉眼版），清出一处真硬伤：暗色主按钮文字只有 2.82:1
+- [ ] 可读性门禁要不要并进 `check-all`（并进去就是七环：要改 6 处文档口径 + CI 工作流，工作流只能走网页端改）

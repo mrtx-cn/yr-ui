@@ -1,0 +1,25 @@
+{
+  "$comment": "可读性门禁配置。脚本只负责读令牌、算 WCAG 对比度，判定标准与检查对象都在这里。",
+  "tokenFile": "src\\skin\\skin.css",
+  "bodyRatio": 4.5,
+  "largeRatio": 3.0,
+  "$commentRatio": "bodyRatio = 正文要求（皮肤与令牌.md 第六条 4.5:1）；largeRatio = 大字号（≥18px 或 14px 粗体）底线 3:1。某对低于 largeRatio 直接判失败，介于两者之间记「仅够大字号」。",
+  "themes": [
+    { "name": "亮色", "selector": ":root" },
+    { "name": "暗色", "selector": "[data-yr-theme=\"dark\"]" }
+  ],
+  "pairs": [
+    { "fg": "--yr-color-fg", "bg": "--yr-color-bg", "label": "正文 / 页面底" },
+    { "fg": "--yr-color-fg", "bg": "--yr-color-surface", "label": "正文 / 卡片" },
+    { "fg": "--yr-color-fg", "bg": "--yr-color-surface-2", "label": "正文 / 次层" },
+    { "fg": "--yr-color-fg-weak", "bg": "--yr-color-surface", "label": "次要文字 / 卡片" },
+    { "fg": "--yr-color-fg-weak", "bg": "--yr-color-bg", "label": "次要文字 / 页面底" },
+    { "fg": "--yr-color-accent", "bg": "--yr-color-surface", "label": "链接 / 卡片" },
+    { "fg": "--yr-color-accent", "bg": "--yr-color-bg", "label": "链接 / 页面底" },
+    { "fg": "--yr-color-accent-fg", "bg": "--yr-color-accent", "label": "主按钮文字" },
+    { "fg": "--yr-color-ok", "bg": "--yr-color-ok-weak", "label": "成功文字 / 弱底" },
+    { "fg": "--yr-color-warn", "bg": "--yr-color-warn-weak", "label": "警告文字 / 弱底" },
+    { "fg": "--yr-color-danger", "bg": "--yr-color-danger-weak", "label": "错误文字 / 弱底" }
+  ],
+  "darkForbidden": ["#000", "#000000", "#fff", "#ffffff"]
+}

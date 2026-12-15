@@ -49,6 +49,7 @@ $Rules = @(
     @{ Id = 'JS06'; Scope = 'js';  Pattern = '\b(Array|Object|String|Number|Boolean|Function|Date|RegExp|Promise|Map|Set|WeakMap|WeakSet|Element|HTMLElement|Node|Event|EventTarget|Document|Window|Math|JSON)\.prototype\s*\.?\s*\w*\s*='; Msg = '禁止修改原生原型（自家构造器的 prototype 不算）' }
     @{ Id = 'JS07'; Scope = 'js';  Pattern = '\balert\s*\(|\bconfirm\s*\(';        Msg = '禁用 alert/confirm（APP 壳不支持，用 dialog 控件）' }
     @{ Id = 'JS08'; Scope = 'js';  Pattern = 'console\.log\s*\(';                  Msg = 'src\ 里不许留 console.log（可用 [YRUI] 前缀的 error/warn）' }
+    @{ Id = 'JS14'; Scope = 'js';  Pattern = 'style\s*=\s*["'']';                  Msg = 'HTML 字符串里不许拼内联样式（CSP 无 unsafe-inline，写了也不生效）：改用 class 或 el.style.xxx 赋值' }
     @{ Id = 'CSS01'; Scope = 'css'; Pattern = '#[0-9a-fA-F]{3,8}\b';                Msg = '控件 CSS 不许写死颜色，用 var(--yr-*)' }
     @{ Id = 'CSS02'; Scope = 'css'; Pattern = 'rgba?\s*\(';                        Msg = '控件 CSS 不许写死 rgb/rgba，用令牌' }
     @{ Id = 'CSS03'; Scope = 'css'; Pattern = 'hsla?\s*\(';                        Msg = '控件 CSS 不许写死 hsl/hsla，用令牌' }

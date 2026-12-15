@@ -10,11 +10,11 @@
     ]
   },
   "storageKeys": {
-    "$comment": "localStorage / sessionStorage 允许的键前缀。新增用途先在这里登记并写理由，否则要 yr-style-ok。",
+    "$comment": "localStorage / sessionStorage 允许的键前缀。新增用途先在这里登记并写理由，否则要 yr-style-ok。前缀必须是代码里真实使用的键（skin.js 的 KEY_THEME / KEY_FSCALE / KEY_PALETTE）。",
     "allow": [
-      { "prefix": "yrui.theme", "why": "主题偏好（皮肤与令牌.md 定的两项之一）" },
-      { "prefix": "yrui.scale", "why": "界面缩放" },
-      { "prefix": "yrui.lang", "why": "语言偏好" },
+      { "prefix": "yr-theme", "why": "主题偏好 light/dark/auto（skin.js KEY_THEME）" },
+      { "prefix": "yr-fscale", "why": "界面缩放档位 1 / 1.1 / 1.2 / 1.3（skin.js KEY_FSCALE）" },
+      { "prefix": "yr-palette", "why": "配色方案 dm / ios（skin.js KEY_PALETTE）" },
       { "prefix": "yrui.grid.", "why": "表格列宽与排序，按 storageKey 分段，避免多张表互相覆盖" }
     ]
   },

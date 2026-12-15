@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 皮肤令牌预览 — 颜色 / 尺寸 / 对比度</title>
+<!-- 首帧防闪：唯一允许的内联脚本（皮肤与令牌.md 第四节） -->
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      var f = localStorage.getItem('yr-fscale') || '1';
+      document.documentElement.dataset.yrFscale = (f === '1') ? '' : f;
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  /* 预览页自己的样式，不算控件 CSS，可以写死一点 */
+  body {
+    margin: 0;
+    padding: 24px 28px 48px;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    line-height: var(--yr-line-height);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: var(--yr-font-size-title);
+  }
+
+  h2 {
+    margin: 32px 0 12px;
+    font-size: var(--yr-font-size-lg);
+  }
+
+  p.note {
+    margin: 0 0 16px;
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--yr-space-2);
+    align-items: center;
+    padding: var(--yr-space-3);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+  }
+
+  .bar button {
+    height: var(--yr-size-ctl-h-sm);
+    padding: 0 var(--yr-space-3);
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface);
+    color: var(--yr-color-fg);
+    font: inherit;
+    font-size: var(--yr-font-size-sm);
+    cursor: pointer;
+  }
+
+  .bar button.is-on {
+    border-color: var(--yr-color-accent);
+    background: var(--yr-color-accent-weak);
+    color: var(--yr-color-accent);
+  }
+
+  .bar span.gap {
+    width: var(--yr-space-4);
+  }
+
+  .colors {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+    gap: var(--yr-space-3);
+  }
+
+  .sw {
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+    overflow: hidden;
+  }
+
+  .sw i {
+    display: block;
+    height: 56px;
+    border-bottom: 1px solid var(--yr-color-line);
+  }
+
+  .sw b {
+    display: block;
+    padding: var(--yr-space-2) var(--yr-space-3) 0;
+    font-size: var(--yr-font-size-sm);
+    font-weight: 600;
+  }
+
+  .sw code {
+    display: block;
+    padding: 0 var(--yr-space-3) var(--yr-space-2);
+    color: var(--yr-color-fg-weak);
+    font-family: var(--yr-font-mono);
+    font-size: var(--yr-font-size-sm);
+  }
+
+  table.grid {
+    border-collapse: collapse;
+    width: 100%;
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+  }
+
+  table.grid th,
+  table.grid td {
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border-bottom: 1px solid var(--yr-color-line);
+    text-align: start;
+    font-size: var(--yr-font-size-sm);
+    vertical-align: middle;
+  }
+
+  table.grid th {
+    color: var(--yr-color-fg-weak);
+    font-weight: 600;
+  }
+
+  table.grid tr:last-child td {
+    border-bottom: 0;
+  }
+
+  table.grid td.num {
+    font-family: var(--yr-font-mono);
+    text-align: end;
+  }
+
+  .ok {
+    color: var(--yr-color-ok);
+  }
+
+  .bad {
+    color: var(--yr-color-danger);
+  }
+
+  .ladder > div {
+    margin-bottom: var(--yr-space-2);
+  }
+
+  .ladder .sm {
+    font-size: var(--yr-font-size-sm);
+  }
+
+  .ladder .base {
+    font-size: var(--yr-font-size-base);
+  }
+
+  .ladder .lg {
+    font-size: var(--yr-font-size-lg);
+  }
+
+  .ladder .xl {
+    font-size: var(--yr-font-size-xl);
+  }
+
+  .ladder .title {
+    font-size: var(--yr-font-size-title);
+  }
+
+  .ladder .weak {
+    color: var(--yr-color-fg-weak);
+  }
+
+  .ladder .link {
+    color: var(--yr-color-accent);
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--yr-space-3);
+    align-items: center;
+  }
+
+  .box {
+    padding: var(--yr-space-3) var(--yr-space-4);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+  }
+
+  .sp {
+    display: flex;
+    align-items: center;
+    gap: var(--yr-space-2);
+  }
+
+  .sp i {
+    display: block;
+    height: 10px;
+    background: var(--yr-color-accent-weak);
+    border: 1px solid var(--yr-color-accent);
+    border-radius: 2px;
+  }
+
+  .sp code {
+    font-family: var(--yr-font-mono);
+    font-size: var(--yr-font-size-sm);
+    color: var(--yr-color-fg-weak);
+  }
+
+  .sh {
+    width: 132px;
+    padding: var(--yr-space-4) var(--yr-space-3);
+    text-align: center;
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+    font-size: var(--yr-font-size-sm);
+  }
+
+  .state {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--yr-space-3);
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--yr-space-1);
+    padding: 0 var(--yr-space-2);
+    border-radius: var(--yr-radius-pill);
+    font-size: var(--yr-font-size-sm);
+    line-height: calc(var(--yr-size-ctl-h-sm) * 0.7);
+  }
+
+  .tag.ok {
+    background: var(--yr-color-ok-weak);
+    color: var(--yr-color-ok);
+  }
+
+  .tag.warn {
+    background: var(--yr-color-warn-weak);
+    color: var(--yr-color-warn);
+  }
+
+  .tag.danger {
+    background: var(--yr-color-danger-weak);
+    color: var(--yr-color-danger);
+  }
+
+  .tag.accent {
+    background: var(--yr-color-accent-weak);
+    color: var(--yr-color-accent);
+  }
+
+  .btn {
+    height: var(--yr-size-ctl-h);
+    padding: 0 var(--yr-space-4);
+    border: 0;
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-accent);
+    color: var(--yr-color-accent-fg);
+    font: inherit;
+  }
+
+  .btn.ghost {
+    border: 1px solid var(--yr-color-line-strong);
+    background: var(--yr-color-surface);
+    color: var(--yr-color-fg);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+  }
+
+  .motion {
+    width: 132px;
+    height: 40px;
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-accent-weak);
+    border: 1px solid var(--yr-color-accent);
+    transition: transform var(--yr-motion-base) var(--yr-motion-ease);
+  }
+
+  .motion:hover {
+    transform: translateX(24px);
+  }
+</style>
+</head>
+<body>
+
+<h1>YRUI 皮肤令牌预览</h1>
+<p class="note">全部取值来自 <code>src/skin/skin.css</code>，页面不复制任何颜色字面量。切主题 / 切缩放后色块、对比度表、间距都会跟着变——改令牌后刷一下这一页，肉眼就能验（皮肤与令牌.md 第十节）。</p>
+
+<div class="bar">
+  <button type="button" data-theme="light">亮色</button>
+  <button type="button" data-theme="dark">暗色</button>
+  <span class="gap"></span>
+  <button type="button" data-scale="1">100%</button>
+  <button type="button" data-scale="1.1">110%</button>
+  <button type="button" data-scale="1.2">120%</button>
+  <button type="button" data-scale="1.3">130%</button>
+</div>
+
+<h2>一、颜色令牌</h2>
+<p class="note">色块底色就是令牌值；下面一行是变量名与当前计算值（暗色主题下显示暗色块的值）。</p>
+<div class="colors" id="colors"></div>
+
+<h2>二、对比度自查</h2>
+<p class="note">按 WCAG 相对亮度算，正文要求 ≥ 4.5:1，大字号（≥18px 或 14px 粗体）≥ 3:1（皮肤与令牌.md 第六节）。这是页内自查，正式门禁是 <code>tools/check-a11y.ps1</code>。</p>
+<table class="grid" id="contrast">
+  <thead>
+    <tr><th>用途</th><th>前景 / 背景</th><th class="num">比值</th><th>判定</th></tr>
+  </thead>
+  <tbody></tbody>
+</table>
+<p class="note" id="contrast-sum" style="margin-top: 8px"></p>
+
+<h2>三、文字层级与状态色</h2>
+<div class="box ladder">
+  <div class="title">标题 20px · --yr-font-size-title</div>
+  <div class="xl">小标题 18px · --yr-font-size-xl</div>
+  <div class="lg">正文强调 16px · --yr-font-size-lg</div>
+  <div class="base">正文 14px · --yr-font-size-base（fg on surface）</div>
+  <div class="sm weak">次要说明 12px · fg-weak（这条最容易掉进 4.5 以下，改色先看这里）</div>
+  <div class="base link">链接色 · --yr-color-accent</div>
+</div>
+
+<div class="state" style="margin-top: 12px">
+  <span class="tag ok">成功 已完成</span>
+  <span class="tag warn">警告 待确认</span>
+  <span class="tag danger">错误 校验失败</span>
+  <span class="tag accent">提示 新</span>
+</div>
+
+<div class="state" style="margin-top: 12px">
+  <button type="button" class="btn">主按钮 accent / accent-fg</button>
+  <button type="button" class="btn ghost">次按钮 ghost</button>
+  <button type="button" class="btn" disabled>禁用态</button>
+</div>
+
+<h2>四、尺寸与间距</h2>
+<p class="note">所有尺寸都乘 <code>--fscale</code>，切上面的 110% / 120% / 130% 看是否等比例长。</p>
+<div class="box">
+  <div class="sp"><i style="width: var(--yr-space-1)"></i><code>--yr-space-1</code></div>
+  <div class="sp"><i style="width: var(--yr-space-2)"></i><code>--yr-space-2</code></div>
+  <div class="sp"><i style="width: var(--yr-space-3)"></i><code>--yr-space-3</code></div>
+  <div class="sp"><i style="width: var(--yr-space-4)"></i><code>--yr-space-4</code></div>
+  <div class="sp"><i style="width: var(--yr-space-5)"></i><code>--yr-space-5</code></div>
+  <div class="sp"><i style="width: var(--yr-space-6)"></i><code>--yr-space-6</code></div>
+</div>
+
+<div class="row" style="margin-top: 12px">
+  <div class="box" style="border-radius: var(--yr-radius-sm)">radius-sm</div>
+  <div class="box" style="border-radius: var(--yr-radius-md)">radius-md</div>
+  <div class="box" style="border-radius: var(--yr-radius-lg)">radius-lg</div>
+  <div class="box" style="border-radius: var(--yr-radius-pill); padding-inline: 24px">radius-pill</div>
+</div>
+
+<div class="row" style="margin-top: 12px">
+  <div class="box" style="height: var(--yr-size-ctl-h-sm); display: flex; align-items: center">
+    控件高-sm 26px
+  </div>
+  <div class="box" style="height: var(--yr-size-ctl-h); display: flex; align-items: center">
+    控件高 32px（触控设备 36px）
+  </div>
+  <div class="box" style="display: flex; align-items: center; gap: var(--yr-space-2)">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="var(--yr-color-accent)" stroke-width="1.5"></circle>
+    </svg>
+    图标 16px
+  </div>
+</div>
+
+<h2>五、阴影与动效</h2>
+<div class="row">
+  <div class="sh" style="box-shadow: var(--yr-shadow-1)">shadow-1 贴边</div>
+  <div class="sh" style="box-shadow: var(--yr-shadow-2)">shadow-2 浮层</div>
+  <div class="sh" style="box-shadow: var(--yr-shadow-3)">shadow-3 对话框</div>
+</div>
+<div class="row" style="margin-top: 12px">
+  <div class="motion" title="鼠标悬停看 --yr-motion-base 的位移"></div>
+  <span class="note" style="margin: 0">悬停这块：位移用 <code>--yr-motion-base</code>（<code>prefers-reduced-motion</code> 下压到 1ms）。</span>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+
+    var root = document.documentElement;
+
+    var COLORS = [
+      ['--yr-color-bg', '页面底色'],
+      ['--yr-color-surface', '卡片面'],
+      ['--yr-color-surface-2', '次层面'],
+      ['--yr-color-fg', '正文'],
+      ['--yr-color-fg-weak', '次要文字'],
+      ['--yr-color-fg-invert', '反色文字'],
+      ['--yr-color-line', '分隔线'],
+      ['--yr-color-line-strong', '强分隔线'],
+      ['--yr-color-accent', '强调色'],
+      ['--yr-color-accent-weak', '强调弱底'],
+      ['--yr-color-accent-fg', '强调上的文字'],
+      ['--yr-color-ok', '成功'],
+      ['--yr-color-ok-weak', '成功弱底'],
+      ['--yr-color-warn', '警告'],
+      ['--yr-color-warn-weak', '警告弱底'],
+      ['--yr-color-danger', '错误'],
+      ['--yr-color-danger-weak', '错误弱底'],
+      ['--yr-color-mask', '遮罩']
+    ];
+
+    // 与 tools/check-a11y.config.json 的 pairs 保持一致：改这里也要改那边
+    var PAIRS = [
+      ['--yr-color-fg', '--yr-color-bg', '正文 / 页面底'],
+      ['--yr-color-fg', '--yr-color-surface', '正文 / 卡片'],
+      ['--yr-color-fg-weak', '--yr-color-surface', '次要文字 / 卡片'],
+      ['--yr-color-fg-weak', '--yr-color-bg', '次要文字 / 页面底'],
+      ['--yr-color-accent', '--yr-color-surface', '链接 / 卡片'],
+      ['--yr-color-accent-fg', '--yr-color-accent', '主按钮文字'],
+      ['--yr-color-ok', '--yr-color-ok-weak', '成功文字 / 弱底'],
+      ['--yr-color-warn', '--yr-color-warn-weak', '警告文字 / 弱底'],
+      ['--yr-color-danger', '--yr-color-danger-weak', '错误文字 / 弱底']
+    ];
+
+    function readVar(name) {
+      return getComputedStyle(root).getPropertyValue(name).trim();
+    }
+
+    function parseColor(s) {
+      s = (s || '').trim();
+      if (s.charAt(0) === '#') {
+        var h = s.slice(1);
+        if (h.length === 3) {
+          h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+        }
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 1];
+      }
+      var m = s.match(/rgba?\(([^)]+)\)/);
+      if (!m) { return null; }
+      var p = m[1].split(',').map(function (x) { return parseFloat(x); });
+      return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+    }
+
+    function lum(rgb) {
+      var c = rgb.slice(0, 3).map(function (v) {
+        v = v / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    function ratio(a, b) {
+      var la = lum(a);
+      var lb = lum(b);
+      var hi = Math.max(la, lb);
+      var lo = Math.min(la, lb);
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    function el(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) { n.className = cls; }
+      if (text != null) { n.textContent = text; }
+      return n;
+    }
+
+    function renderColors() {
+      var host = document.getElementById('colors');
+      host.textContent = '';
+      COLORS.forEach(function (c) {
+        var card = el('div', 'sw');
+        var sw = el('i');
+        sw.style.background = 'var(' + c[0] + ')';
+        card.appendChild(sw);
+        card.appendChild(el('b', null, c[1]));
+        card.appendChild(el('code', null, c[0] + ' = ' + readVar(c[0])));
+        host.appendChild(card);
+      });
+    }
+
+    function renderContrast() {
+      var body = document.querySelector('#contrast tbody');
+      body.textContent = '';
+      var worst = 99;
+      PAIRS.forEach(function (p) {
+        var fg = parseColor(readVar(p[0]));
+        var bg = parseColor(readVar(p[1]));
+        var tr = el('tr');
+        tr.appendChild(el('td', null, p[2]));
+        var pair = el('td', null, p[0].replace('--yr-color-', '') + ' / ' + p[1].replace('--yr-color-', ''));
+        tr.appendChild(pair);
+        var v = (fg && bg) ? ratio(fg, bg) : 0;
+        if (v && v < worst) { worst = v; }
+        tr.appendChild(el('td', 'num', v.toFixed(2)));
+        var verdict = el('td');
+        if (v >= 4.5) {
+          verdict.className = 'ok';
+          verdict.textContent = '达标（正文）';
+        } else if (v >= 3) {
+          verdict.className = 'bad';
+          verdict.textContent = '仅够大字号';
+        } else {
+          verdict.className = 'bad';
+          verdict.textContent = '不合格';
+        }
+        tr.appendChild(verdict);
+        body.appendChild(tr);
+      });
+      var sum = document.getElementById('contrast-sum');
+      if (sum) { sum.textContent = '最低 ' + worst.toFixed(2) + ':1'; }
+    }
+
+    function refresh() {
+      renderColors();
+      renderContrast();
+      var t = root.dataset.yrTheme || 'light';
+      var f = root.dataset.yrFscale || '1';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-theme]'), function (b) {
+        b.classList.toggle('is-on', b.dataset.theme === t);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-scale]'), function (b) {
+        b.classList.toggle('is-on', b.dataset.scale === f);
+      });
+    }
+
+    document.querySelector('.bar').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) { return; }
+      try {
+        if (b.dataset.theme) {
+          root.dataset.yrTheme = b.dataset.theme;
+          localStorage.setItem('yr-theme', b.dataset.theme);
+        } else if (b.dataset.scale) {
+          var s = b.dataset.scale;
+          root.dataset.yrFscale = (s === '1') ? '' : s;
+          localStorage.setItem('yr-fscale', s);
+        }
+      } catch (err) {
+        // 隐私模式下写不了 localStorage，照样切当前会话
+      }
+      refresh();
+    });
+
+    refresh();
+  })();
+</script>
+</body>
+</html>
