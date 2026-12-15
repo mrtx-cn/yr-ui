@@ -30,8 +30,8 @@
                       "id":  "expected.mobile-six",
                       "title":  "六档尺寸回归基线",
                       "path":  "expected/mobile-six.json",
-                      "bytes":  1423,
-                      "note":  "尺寸取自 docs\\项目目标.md 第五节验收口径 2。cols/rows/pages/taskbar 目前为 null（pending）：移动形态与桌面壳的任务栏高度尚未定稿，实测后由回归脚本 -Record 回填，禁止手填猜数"
+                      "bytes":  2826,
+                      "note":  "尺寸取自 docs\\项目目标.md 第五节验收口径 2。数字由 tools\\six-baseline.ps1 -Record 在真 Gecko 里实测回填（样张 dev\\mobile-six.html：6 列 60 行、每页 20、带任务栏）；cols 只数数据列（不含 # 行号列），rows 只数完整可见行，taskbar 是任务栏实际高度。禁止手填猜数。"
                   },
                   {
                       "id":  "form.basic",

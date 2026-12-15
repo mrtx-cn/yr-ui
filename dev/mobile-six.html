@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 手机形态六档样张</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/combo.css">
+<link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/shell/taskbar.css">
+<link rel="stylesheet" href="../src/table/pagebar.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<style>
+  /* 样张页自己的骨架：顶栏 + 表格 + 任务栏。手机上一屏正好放得下。 */
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  .m6 {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .m6-top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--yr-space-2);
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border-bottom: 1px solid var(--yr-color-line);
+    font-size: var(--yr-font-size-lg);
+    font-weight: 600;
+  }
+  .m6-top b {
+    flex: 1;
+    font-weight: 600;
+  }
+  .m6-top span {
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+    font-weight: 400;
+  }
+  .m6-mid {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: var(--yr-space-2);
+  }
+  .m6-grid {
+    flex: 1;
+    min-height: 0;
+  }
+  .m6-foot {
+    flex: none;
+  }
+</style>
+</head>
+<body>
+<div class="m6">
+  <div class="m6-top"><b>客户台账</b><span>60 条</span></div>
+  <div class="m6-mid"><div class="m6-grid" id="g"></div></div>
+  <div class="m6-foot" id="foot"></div>
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/form/combo.js"></script>
+<script src="../src/form/check.js"></script>
+<script src="../src/shell/taskbar.js"></script>
+<script src="../src/table/pagebar.js"></script>
+<script src="../src/table/grid.js"></script>
+<script>
+  (function () {
+    'use strict';
+    var ROWS = [];
+    for (var i = 1; i <= 60; i++) {
+      ROWS.push({
+        code: 'C-' + String(i).padStart(3, '0'),
+        cust: '客户' + i,
+        amount: i * 1200,
+        at: '2026-12-0' + (i % 9 + 1) + ' 10:00:00',
+        state: i % 3 === 0 ? '已结清' : '在跟',
+        note: i % 5 === 0 ? '重点客户' : ''
+      });
+    }
+    var grid = new YR.UI.grid('#g', {
+      columns: [
+        { field: 'code', title: '编号', width: 96, frozen: 'left' },
+        { field: 'cust', title: '客户', minWidth: 120 },
+        { field: 'amount', title: '金额', width: 96, type: 'num', align: 'right' },
+        { field: 'at', title: '时间', width: 160 },
+        { field: 'state', title: '状态', width: 82 },
+        { field: 'note', title: '备注', width: 120 }
+      ],
+      rowKey: 'code',
+      rowHeight: 32,
+      paging: { size: 20 },
+      data: ROWS
+    });
+    new YR.UI.taskbar('#foot', { clock: true });
+
+    /**
+     * 量这一屏：可见列数、完整可见行数、分页总页数、任务栏高。
+     * 只读 DOM 尺寸，不写任何测试专用属性——量到的就是用户看到的。
+     * @returns {Object} 指标
+     */
+    function measure() {
+      var host = document.getElementById('g');
+      var scroll = host.querySelector('.yr-grid__scroll');
+      var canvas = host.querySelector('.yr-grid__canvas');
+      var cols = 0;
+      var scrollRect = scroll ? scroll.getBoundingClientRect() : null;
+      if (host && scrollRect) {
+        // 表头一列一行（.yr-grid__hbox），只要跟可视横向范围有交集就算"看得见"；
+        // 完全在右边的列得横向拖才出现，不计入
+        var boxes = host.querySelectorAll('.yr-grid__head .yr-grid__hbox');
+        for (var i = 0; i < boxes.length; i++) {
+          var rb = boxes[i].getBoundingClientRect();
+          if (rb.width > 0 && rb.right > scrollRect.left + 0.5 && rb.left < scrollRect.right - 0.5) { cols++; }
+        }
+      }
+      // 完整可见的行：行底不越过滚动区底边才算（半截露着不算，用户得滚才知道是几行）
+      var rows = 0;
+      if (scroll && canvas) {
+        var box = scroll.getBoundingClientRect();
+        var list = canvas.children;
+        for (var j = 0; j < list.length; j++) {
+          var r = list[j].getBoundingClientRect();
+          if (r.height > 0 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5) { rows++; }
+        }
+      }
+      // 总页数：分页条上最大的那个页码（首末页常在，最大数就是总页数；没有分页条按 1 页算）
+      var pages = 1;
+      var foot = host.querySelector('.yr-grid__foot');
+      if (foot) {
+        var nums = foot.querySelectorAll('[data-p]');
+        for (var k = 0; k < nums.length; k++) {
+          var v = parseInt(nums[k].getAttribute('data-p'), 10);
+          if (v > pages) { pages = v; }
+        }
+      }
+      var bar = document.querySelector('.yr-taskbar');
+      return {
+        cols: cols,
+        rows: rows,
+        pages: pages,
+        taskbar: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+        vw: window.innerWidth,
+        vh: window.innerHeight
+      };
+    }
+
+    /**
+     * 把量到的数字递给外层（样张页在 iframe 里跑，自己量、自己报）。
+     * @returns {void}
+     */
+    function report() {
+      if (window.parent === window) { return; }
+      window.parent.postMessage({
+        six: measure(),
+        token: (location.hash || '').replace('#', '')
+      }, '*');
+    }
+
+    // 字体、图标就位后再量一次，免得把"还没排好"当成 0 行
+    requestAnimationFrame(function () {
+      requestAnimationFrame(report);
+    });
+    window.__six = measure;
+    window.__sixReport = report;
+  }());
+</script>
+</body>
+</html>

@@ -15,6 +15,8 @@
 | `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径（绝对路径，或只写 `node` 这类命令名按 PATH 找）、压缩参数、单片告警线（`chunkWarnKB`）与按控件的告警线覆盖（`chunkWarnOverrides`）。**运维改这里，脚本里没有硬编码** | **已实现** |
 | `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
 | `six-shot.ps1` | 把一页产物按六档尺寸（375×667 / 402×874 / 430×932 / 568×320 / 667×375 / 812×375）各拍一张，并拼 `index.html` 联络表：`-Page` / `-Out` / `-Sizes` / `-Firefox`。用**真 Firefox** 而不是 Edge——无头 Edge 窗口有最小宽度（传 360 实际是 496），量不了手机档；每档换干净 profile，共用会让后一个进程挤前一个、静默不出图 | **已实现** |
+| `six-baseline.ps1` | 六档尺寸**回归**（不是截图）：真 Gecko 里逐档量可见列数 / 完整可见行数 / 分页数 / 任务栏高，跟 `testdata\expected\mobile-six.json` 比，对不上退出 1。`-Record` 实测回填基线、`-Show` 只打印、`-Firefox` 换浏览器路径。数字口径见 `docs\测试与数据.md` 5.3 | **已实现** |
+| `six-baseline.js` | 上一条的驱动：最小 marionette 客户端（长度前缀 JSON over TCP 2828，零依赖）+ 逐档把样张塞进精确尺寸 iframe 去量。`--json` 给上层脚本吃。**为什么不用 Playwright**：它的 Firefox 引擎底层就是 marionette，装它要拽上百兆浏览器，量这四个数用不着 | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
 | `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过。`-All` 追加可读性 + 全球化（八环），`-WithBench` 再追加性能（九环） | **已实现** |
@@ -321,6 +323,24 @@ Firefox 的 `--screenshot` **只在 load 之后拍一次，没有"再等 N 毫�
 2. **Edge 自动回归**：同一页在 `selftest.config.json` 里登记为 `?any=1`，把"必须跑在 Gecko 上"这条放宽，其余 9 条进一键自检，断了会红。
 
 浏览器路径从 `editor\shell.config.json` 的 `browsers.firefox` 取，**字符串或候选数组都认**（按顺序挑第一个存在的）：这台机器塞 D 盘、那台在 Program Files，不用改代码。
+
+## 六档尺寸回归（`six-baseline.ps1`）
+
+截图管"看着对不对"，这个管"数字有没有变"。`docs\项目目标.md` 验收口径 2 要求六档逐一核对列数 / 行数 / 分页数 / 任务栏高度，以前基线里那几列是 `null`，等于空转。
+
+```powershell
+powershell -File tools\six-baseline.ps1            # 量一遍 + 跟基线比（有差退出 1）
+powershell -File tools\six-baseline.ps1 -Record    # 量一遍 + 回填基线（形态真变了才用）
+powershell -File tools\six-baseline.ps1 -Show      # 只打印
+```
+
+链路：`six-baseline.ps1`（命令行与比对）→ `six-baseline.js`（手写 marionette 客户端）→ `dev\six-baseline.html`（量尺）→ `dev\mobile-six.html`（样张：6 列 60 行、每页 20、任务栏）。
+
+三个坑：
+
+1. **不装 Playwright**。它的 Firefox 引擎底层就是 marionette——同一套协议，装它要拽上百兆浏览器。手写一个长度前缀 JSON 的客户端（TCP 2828）就能 `WebDriver:NewSession` / `Navigate` / `ExecuteScript`。
+2. **无头 Firefox 的窗口有最小宽度**（实测传 375 得到 500），手机档根本设不进去。所以样张装在**精确尺寸的 iframe** 里量，媒体查询照样按框宽生效。`file://` 下父子页不同源，数字靠 `postMessage` 递出来，父页不去读 `contentWindow`。
+3. **marionette 的响应是 `[1, id, error, result]`**，结果在**第 4 个元素**。按 `msg[2]` 取会一直拿到 `null`，表现为"六档全没量到"——第一次就这么栽的。另外同一页里连换 iframe 地址，第二档起拿不到回报，干脆**每档整页重开一次**，慢几百毫秒但不会假阴性。
 
 ## 图标（`make-icon.ps1`）
 

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 六档尺寸量尺</title>
+<style>
+  /* 量尺页自己不需要好看：一块空底 + 一个精确尺寸的框。 */
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #111;
+    overflow: hidden;
+  }
+  #f {
+    display: block;
+    border: 0;
+    width: 375px;
+    height: 667px;
+    background: #fff;
+  }
+</style>
+</head>
+<body>
+<iframe id="f" src="about:blank" title="样张"></iframe>
+<script>
+  (function () {
+    'use strict';
+    var got = {};
+    var f = document.getElementById('f');
+
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (d && d.six && d.token) {
+        got[d.token] = d.six;
+      }
+    });
+
+    /**
+     * 把样张装进指定尺寸的框里（浏览器窗口最小宽度有下限，375 这种只能在框里量）。
+     * @param {number} w 宽
+     * @param {number} h 高
+     * @param {string} token 这一档的标记，样张回报时带回来
+     * @returns {boolean} 已发出装框指令
+     */
+    window.__sixFrame = function (w, h, token) {
+      got[token] = null;
+      f.style.width = w + 'px';
+      f.style.height = h + 'px';
+      f.src = 'mobile-six.html#' + token;
+      return true;
+    };
+
+    /**
+     * 取某一档量到的数字。
+     * @param {string} token 标记
+     * @returns {Object|null} 还没回报就是 null
+     */
+    window.__sixGet = function (token) {
+      return got[token] || null;
+    };
+
+    // ?w=375&h=667&t=s375：整页重开一次量一档（同一页里连换 iframe 地址，第二档起
+    // 拿不到回报，索性每档一次干净加载，慢一点但不会假阴性）
+    var q = new URLSearchParams(location.search);
+    if (q.get('w') && q.get('h')) {
+      window.__sixFrame(Number(q.get('w')), Number(q.get('h')), q.get('t') || 's');
+    }
+  }());
+</script>
+</body>
+</html>
