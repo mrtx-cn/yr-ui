@@ -92,6 +92,13 @@
       "why": "E3：切页收存、工程（多页）与单页两种产物形状、页 id 不复用、坏文件不吃掉现有工程"
     },
     {
+      "name": "编辑器壳 ed-shell",
+      "page": "dev/ed-shell-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "E4：自动保存落盘/覆盖/恢复/清掉、目录建不出来不抛、没 nw 时降级成 null"
+    },
+    {
       "name": "编辑器画布页",
       "page": "editor/canvas.html",
       "query": "demo=1",
