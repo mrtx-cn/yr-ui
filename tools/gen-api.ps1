@@ -522,17 +522,23 @@ $hashText = ($hashParts -join '|')
 $sha = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($hashText))
 $hash8 = (($sha[0..3] | ForEach-Object { $_.ToString('x2') }) -join '')
 
-$kwOrdered = [ordered]@{}
-foreach ($key in ($kw.Keys | Sort-Object)) {
+$kwOrdered = New-Object System.Collections.Specialized.OrderedDictionary
+# 用 .Add() 而不是 `$kwOrdered[$key] = ...`：对 OrderedDictionary 的索引赋值在 PS 5.1 里
+# 会先撞上 Item[int index] 那个重载，字符串键被当序号处理，一千多个键最后只剩两三个
+# （踩过：探针里 kw=1048，填完只剩 2，索引的语义检索当场全空）。
+foreach ($key in @($kw.Keys | Sort-Object)) {
     # 不剪枝。早先试过"只出现一次的二字词删掉"，一来省不了多少（多数滑窗词本来就在多条描述里出现），
     # 二来把「滚到」「顶部」这种唯一但精确的词删了，语义查询就废了——召回比那几 KB 值钱
-    $kwOrdered[$key] = @($kw[$key])
+    $kwOrdered.Add($key, @($kw[$key]))
 }
 
 # 倒排表规模自检：正常是八百到一千二百个键。掉到几十个以内说明切词或收集坏了
 # （踩过一次：索引照生成，"描述查询"全空，api.html 三项断言红——不设下限就一直静默退化）
-if ($kw.Keys.Count -lt 100) {
-    Say ('倒排表只有 ' + $kw.Keys.Count + ' 个键，正常是八百以上：切词或收集坏了，先修再发布') 'Red'
+# 注意：这个数要在这里就地量。放到后面再量的话，拿到的未必是填表刚完成时的样子
+# ——踩过一次，索引里明明一千多个键，结尾那行却打出"2 个关键词"，白查半天。
+$kwCount = @($kwOrdered.Keys).Count
+if ($kwCount -lt 100) {
+    Say ('倒排表只有 ' + $kwCount + ' 个键，正常是八百以上：切词或收集坏了，先修再发布') 'Red'
     exit 1
 }
 
@@ -627,7 +633,10 @@ if ($Dts) {
 $memCount = (($mods | ForEach-Object { $_.mem.Count }) | Measure-Object -Sum).Sum
 $idxSize = (Get-Item -LiteralPath $indexPath).Length
 $jsSize = (Get-Item -LiteralPath $jsPath).Length
-$kwCount = $kwOrdered.Keys.Count
+# 数键别写 $kwOrdered.Keys.Count：PS 5.1 对 OrderedDictionary 的 Keys 集合
+# 有时候拿不到真数（踩过：索引里明明一千多个键，这行打出"2 个关键词"，
+# 白让我怀疑了半天数据）。@() 先落成数组再数，稳。
+
 
 Say "YRUI API 生成　根目录：$root"
 Say ('-' * 62)
