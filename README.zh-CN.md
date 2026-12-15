@@ -2,7 +2,6 @@
 
 <p>
   <a href="LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-3da639.svg"></a>
-  <a href="https://github.com/mrtx-cn/yr-ui/actions/workflows/gates.yml"><img alt="门禁" src="https://github.com/mrtx-cn/yr-ui/actions/workflows/gates.yml/badge.svg"></a>
   <a href="https://github.com/mrtx-cn/yr-ui/releases"><img alt="版本" src="https://img.shields.io/badge/version-v0.1.0%20pre--alpha-orange.svg"></a>
   <img alt="全量体积：≤300 KB gzip" src="https://img.shields.io/badge/bundle-%E2%89%A4300%20KB%20gzip-blue.svg">
   <img alt="第三方依赖：0" src="https://img.shields.io/badge/dependencies-0-brightgreen.svg">

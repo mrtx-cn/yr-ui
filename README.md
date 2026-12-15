@@ -2,7 +2,6 @@
 
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3da639.svg"></a>
-  <a href="https://github.com/mrtx-cn/yr-ui/actions/workflows/gates.yml"><img alt="gates" src="https://github.com/mrtx-cn/yr-ui/actions/workflows/gates.yml/badge.svg"></a>
   <a href="https://github.com/mrtx-cn/yr-ui/releases"><img alt="Version" src="https://img.shields.io/badge/version-v0.1.0%20pre--alpha-orange.svg"></a>
   <img alt="Bundle: <= 300 KB gzip" src="https://img.shields.io/badge/bundle-%E2%89%A4300%20KB%20gzip-blue.svg">
   <img alt="Dependencies: 0" src="https://img.shields.io/badge/dependencies-0-brightgreen.svg">
