@@ -3,7 +3,7 @@
     "id":  "index",
     "title":  "fixture 清单",
     "note":  "由 tools\\make-fixtures.ps1 生成，别手改",
-    "count":  14,
+    "count":  15,
     "items":  [
                   {
                       "id":  "error.forbidden-403",
@@ -102,6 +102,13 @@
                       "path":  "grid/wide-cols.json",
                       "bytes":  12016,
                       "note":  "横向滚动、列冻结、列宽拖拽；表宽约 2700px，桌面也要滚"
+                  },
+                  {
+                      "id":  "security.xss-cases",
+                      "title":  "安全 · 富文本净化样本集",
+                      "path":  "security/xss-cases.json",
+                      "bytes":  5774,
+                      "note":  "每条给一段恶意或被剥离的 HTML，喂给 editor.setValue 后取 getValue，断言输出里不许出现 forbid、必须留住 keep。页面见 dev\\editor-xss.html。样本只覆盖净化器该做的事（标签与属性白名单、协议白名单、实体不解码），不覆盖服务端职责。"
                   }
               ]
 }

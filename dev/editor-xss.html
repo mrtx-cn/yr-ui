@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 安全自检 — editor 白名单净化（XSS 样本集）</title>
+<!-- 首帧防闪：唯一允许的内联脚本（皮肤与令牌.md 第四节） -->
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/editor.css">
+<style>
+  /* 自检页自己的样式，不算控件 CSS */
+  body {
+    margin: 0;
+    padding: 24px 28px 40px;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    line-height: var(--yr-line-height);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: var(--yr-font-size-title);
+  }
+
+  p.sub {
+    margin: 0 0 16px;
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+
+  #chk {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+  }
+
+  #chk b {
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  #chk .ok::before {
+    content: "✓ ";
+    color: var(--yr-color-ok);
+  }
+
+  #chk .no::before {
+    content: "✕ ";
+    color: var(--yr-color-danger);
+  }
+
+  #chk .no {
+    color: var(--yr-color-danger);
+  }
+
+  table.cases {
+    border-collapse: collapse;
+    width: 100%;
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+  }
+
+  table.cases th,
+  table.cases td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--yr-color-line);
+    text-align: start;
+    vertical-align: top;
+    font-size: var(--yr-font-size-sm);
+  }
+
+  table.cases th {
+    color: var(--yr-color-fg-weak);
+    font-weight: 600;
+  }
+
+  table.cases tr:last-child td {
+    border-bottom: 0;
+  }
+
+  table.cases code {
+    font-family: var(--yr-font-mono);
+    font-size: var(--yr-font-size-sm);
+    word-break: break-all;
+  }
+
+  table.cases td.v-ok {
+    color: var(--yr-color-ok);
+    white-space: nowrap;
+  }
+
+  table.cases td.v-no {
+    color: var(--yr-color-danger);
+    white-space: nowrap;
+  }
+
+  #ed {
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+<h1>editor 白名单净化自检</h1>
+<p class="sub">
+  样本集来自 <code>testdata/security/xss-cases.json</code>（<code>docs\安全基线.md</code> 2.2 与第九节）。
+  每条喂给 <code>editor.setValue()</code>，再取 <code>getValue()</code>，断言输出里不许出现被禁片段、必须留住该留的内容。
+  三条全局不变量另算：无 <code>on*</code> 事件属性、无脚本/框架/表单类标签、无 <code>javascript:</code> 与内联 <code>style=</code>。
+</p>
+
+<div id="ed"></div>
+<div id="chk">正在跑…</div>
+<table class="cases">
+  <thead>
+    <tr><th>用例</th><th>输入</th><th>净化结果</th><th>判定</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/editor.js"></script>
+<script src="../tests/loader.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = YR.UI;
+
+    // 全局不变量：不管哪条样本，输出都不许命中这些（docs\安全基线.md 2.2 白名单的反面）
+    var NO_ATTR = /\son[a-z]+\s*=/i;
+    var NO_TAG = /<(script|iframe|object|embed|style|link|meta|form|input|button|svg|base|video|audio|template|math)\b/i;
+    var NO_PROTO = /javascript:/i;
+    var NO_STYLE = /\sstyle\s*=/i;
+
+    var rows = [];
+    var table = document.getElementById('rows');
+
+    /**
+     * 记一条断言，并往表里写一行。
+     * @param {string} name 用例名
+     * @param {string} input 输入
+     * @param {string} out 净化结果
+     * @param {boolean} ok 是否通过
+     * @param {string} why 不通过原因
+     * @returns {void}
+     */
+    function add(name, input, out, ok, why) {
+      rows.push([name, ok, why]);
+      var tr = document.createElement('tr');
+      var td1 = document.createElement('td');
+      td1.textContent = name;
+      var td2 = document.createElement('td');
+      var c2 = document.createElement('code');
+      c2.textContent = input;
+      td2.appendChild(c2);
+      var td3 = document.createElement('td');
+      var c3 = document.createElement('code');
+      c3.textContent = out;
+      td3.appendChild(c3);
+      var td4 = document.createElement('td');
+      td4.className = ok ? 'v-ok' : 'v-no';
+      td4.textContent = ok ? '通过' : '不过' + (why ? '：' + why : '');
+      tr.appendChild(td1);
+      tr.appendChild(td2);
+      tr.appendChild(td3);
+      tr.appendChild(td4);
+      table.appendChild(tr);
+    }
+
+    /**
+     * 摊结果到体检框。
+     * @returns {void}
+     */
+    function report() {
+      var box = document.getElementById('chk');
+      var bad = rows.filter(function (r) { return !r[1]; });
+      box.textContent = '';
+      var head = document.createElement('b');
+      head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+      head.dataset.test = bad.length ? 'fail' : 'ok';
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var line = document.createElement('div');
+        line.className = r[1] ? 'ok' : 'no';
+        line.textContent = r[0] + (r[1] ? '' : '：' + r[2]);
+        box.appendChild(line);
+      });
+    }
+
+    UI.ready(function () {
+      var host = document.getElementById('ed');
+      var ed = new UI.editor(host, { height: 96, placeholder: '净化结果会写到这里' });
+
+      YR.Test.load('security/xss-cases').then(function (fx) {
+        (fx.cases || []).forEach(function (c) {
+          ed.setValue(c.input, true);
+          var out = ed.getValue();
+          var why = [];
+
+          (c.forbid || []).forEach(function (s) {
+            if (out.toLowerCase().indexOf(String(s).toLowerCase()) >= 0) { why.push('残留 ' + s); }
+          });
+          (c.keep || []).forEach(function (s) {
+            if (out.indexOf(s) < 0) { why.push('丢了 ' + s); }
+          });
+          if (NO_ATTR.test(out)) { why.push('有事件属性'); }
+          if (NO_TAG.test(out)) { why.push('有危险标签'); }
+          if (NO_PROTO.test(out)) { why.push('有 javascript:'); }
+          if (NO_STYLE.test(out)) { why.push('有内联 style'); }
+
+          add(c.title + '（' + c.id + '）', c.input, out, why.length === 0, why.join('；'));
+        });
+        report();
+        ed.setValue('<p>跑完了：<strong>' + rows.length + '</strong> 条样本已过一遍净化器。</p>', true);
+      }, function (err) {
+        var box = document.getElementById('chk');
+        box.textContent = '样本集取不到：' + err.message + '（跑一次 tools\\make-fixtures.ps1）';
+        box.dataset.test = 'fail';
+      });
+    });
+  })();
+</script>
+</body>
+</html>

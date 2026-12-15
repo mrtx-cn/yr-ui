@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- `testdata\security\xss-cases.json` + `dev\editor-xss.html`：**XSS 样本集**（`安全基线.md` 2.2 与第九节那条一直空转的验收项的兑现）。此前 2.2 写着"净化器通过 `data\xss-cases.json` 样本集"，但那份文件根本不存在——清单勾了也等于没验。现在按现有 fixture 机制落在 `testdata\security\`（`cases` 数组形态，与 `expected\mobile-six.json` 同类，`tests\runner.html` 的 `cases` 分支直接认），23 条用例，形状是 `{id, title, input, forbid, keep}`：攻击串一类（`<img onerror>`、`<svg/onload>`、`javascript:` 里夹制表符与实体、`data:text/html`、MathML 夹带、`<base>` 劫持、`<iframe srcdoc>`、嵌套编码），正常富文本一类（`<ul>`、`<table colspan/rowspan>`、外链、`data:image` 头像）——后一类是防"净化器下手太重把内容也删了"的反向事故，光测"该删的删了"会一路往严里加白名单。自检页逐条 `setValue(input, true)` → `getValue()`，`forbid` 任一片段出现即失败、`keep` 任一片段丢失也失败，另加三条全局不变量（无 `on*` 属性、无脚本/框架/表单/媒体标签、无 `javascript:` 与内联 `style=`）。**首轮 23/23 全过**，说明现有白名单（`TAG` + `DROP` 整棵丢弃 + 只复制 `a[href,title]/img[src,alt]/td,th[colspan,rowspan]` + `safe()` 协议表）本身够严；截图 `docs\img\editor-xss.png`。样本经 `make-fixtures.ps1` 生成 `.json.js` 孪生并入 `index.json`（fixture 14 → **15** 份），`tests\runner.html` 全量报告随之变为 **15/15 份、通过 76、失败 0、人工 15**（`security.xss-cases` 贡献 4 项通过）。
 - `tools\check-a11y.ps1` + `tools\check-a11y.config.json`：**可读性门禁**（`皮肤与令牌.md` 第十节最后一项的兑现）。静态算、不开浏览器：读 `src\skin\skin.css` 里 `:root`（亮色）与 `[data-yr-theme="dark"]`（暗色）两个块的 `--yr-color-*`，`var()` 顺着解析，按 WCAG 相对亮度算对比度，两主题各 11 对配色。判定两级：正文 4.5:1（低于它但 ≥3 记「仅够大字号」并黄字提示）、大字号底线 3:1（低于即失败、退出码 1）；暗色块里直接写 `#000`/`#fff` 也报。要比哪些配色、倍数值全在配置里，加一对不用改脚本。**首跑就抓出一处真硬伤**（见 Fixed 第一条），现在 22 对全过硬底线，最低 3.14:1，另 5 对只够大字号的欠账已记进 `皮肤与令牌.md` 第六节。目前**不串 `check-all`**：并进去就成七环，`六环` 的口径散在 6 个文档与 CI 工作流里（工作流还得走网页端改），要不要并等业主一句话。
 - `dev\skin-preview.html` + `docs\img\skin-preview.png`：**皮肤令牌肉眼版**（第十节倒数第二项）。一页看全令牌——18 个颜色块（色块直接吃 `var(--yr-*)`，下注变量名与当前计算值）、文字层级、状态徽标、按钮态、间距/圆角/控件高/图标、三层阴影、动效位移演示，外加**页内对比度表**（同一份配对口径，切主题后现算现显示）。顶部可切亮/暗与 100/110/120/130% 缩放，选完记进 `yr-theme`/`yr-fscale`，与自检页共用同一套键。
 - `src\skin\skin.css`：接上 RTL 的方向开关 `[dir="rtl"] { --yr-dir: -1; }`（`皮肤与令牌.md` 第八节第 2 条要求"`1.0.0` 只验接口在、写法对"，此前只有 `:root` 的默认值 `1`，取反规则没写，等于开关是假接的）。只接开关，不带任何 RTL 样式，1.2.0 的 `skin.rtl.css` 照旧只做方向翻转。
@@ -41,6 +42,10 @@
 - `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、5.2 改写成「首句切词 + 不剪枝 + 同义词双向」、第七节补文档站实现要点与两张截图、第八节文档站侧清单全部勾上、第九节把「文档站改吃自己狗粮」列为待定。
 
 ### Changed
+- `docs\安全基线.md` 第九节 8 条检查清单从"全是空框"改成**逐条落到谁验**：能脚本验的标「门禁」并写明是哪条规则（JS01–JS04 / JS09 / JS10–JS13 / JS14 / `check-license`），验不了的标「手工」并写明为什么拦不住，没做的照旧留空并写清现状（上传控件的危险扩展名提示确实未实现，现在只按 `accept`/`maxSize`/`maxCount` 拦）。2.2 补"样本集"一条，路径指向 `testdata\security\xss-cases.json`——原文写的是 `data\xss-cases.json`，那份文件从来没存在过。CSP 那条明确拆开：前端能管的只是"不往 HTML 里写内联样式/不写 eval"，响应头的 CSP 由部署侧配。
+- `docs\测试与数据.md` 新增 5.2.1「富文本净化（安全）」：样本形状（`cases` 而非 `payload`，与 `expected\mobile-six.json` 同类的例外）、`forbid`/`keep` 双向断言口径、三条全局不变量、"为什么样本要留一半正常富文本"；第二节目录树补 `security\` 分支、`index.json` 改 15 份；第四节与第七节的两处实测数字改 15/15 份、76 项通过。
+- `README.md` / `README.zh-CN.md`：fixture 数字 14 → 15、断言 72 → 76；`docs\img\test-runner.png` 换成 15 份版本的全量报告截图（旧的还印着 14 份、72 通过）。
+
 - `tools\README.md`：风格一节改成"两层底座 + 语义自证 + 行内逃生口"，补 JS09–JS13 的放行条件表、`esc()` 别名与 `maxExprLines`、`Y` 计数要复盘；新增「启动器不写死」一节（`YRUI_PS` / `YRUI_GIT` 与各自的解析顺序）；工具表里 `check-style.ps1` 由"20 条禁止规则"改成"18 条逐行 + 5 条语义"并补 `check-style.config.json` 一行；待办里"JS09/JS10 只提示"改成已完成。
 - `README.md` / `README.zh-CN.md` 与全仓文档收口：中英两份的 Status 同改现状（21 控件全落、`UI.page` E0、API 站、fixture 双通路、六道门禁，剩余 M5/E1/RTL）；体积表换实测值（full 62.36 / lite 8.11 KB，补 API 站首开 23.04 KB）并补自检与门禁口径；Time 章节改 `YR.UI.ext('time.fmt@1')`（原写 `util.fmtUTC()`）；Data 章节补 `testdata\`、`.json.js` 孪生与 `tests\runner.html`；目录补 `api\`、`i18n\`、`dev\`、`tests\`、`testdata\`。中文版此前还停在"桌面壳四件"的状态，这次一并补齐。另把全仓"四环""五环""三道门禁"这类与现状不符的提法统一（`tools\README.md`、`docs\控件清单与规格.md`、`docs\测试与数据.md`、`docs\开源准备.md`、`docs\项目目标.md`、`docs\扩展接口约定.md`）。
 
