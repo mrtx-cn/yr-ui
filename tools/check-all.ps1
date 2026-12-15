@@ -2,14 +2,16 @@
 # YRUI 一键自检：所有门禁按顺序跑一遍
 #   1. 风格门禁  tools\check-style.ps1
 #   2. 许可门禁  tools\check-license.ps1
-#   3. 扩展点门禁 tools\check-ext.ps1（白名单 ↔ 注册 ↔ 取用，禁 console/fetch 绕道）
-#   4. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
-#   5. 体积门禁  tools\check-size.ps1
+#   3. 现代性门禁 tools\check-modern.ps1（IE 痕迹 / 前缀死代码 / 特性 vs 壳内核 152）
+#   4. 扩展点门禁 tools\check-ext.ps1（白名单 ↔ 注册 ↔ 取用，禁 console/fetch 绕道）
+#   5. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
+#   6. 体积门禁  tools\check-size.ps1
 # 退出码：0 全过 / 1 任一环失败
 # 用法： powershell -File tools\check-all.ps1
 #        powershell -File tools\check-all.ps1 -Only desk     （只组这个包）
 #        powershell -File tools\check-all.ps1 -SkipPack      （只查已生成的 manifest）
-# 规范来源： docs\测试与数据.md、docs\组包规范.md 第八节、docs\扩展接口约定.md 第一节
+# 规范来源： docs\测试与数据.md、docs\组包规范.md 第八节、docs\扩展接口约定.md 第一节、
+#           docs\许可合规与浏览器基线.md 第二节
 # =====================================================================
 [CmdletBinding()]
 param(
@@ -45,12 +47,14 @@ function Step([string]$name, [scriptblock]$work) {
 
 $styleScript = Join-Path $root 'tools\check-style.ps1'
 $licenseScript = Join-Path $root 'tools\check-license.ps1'
+$modernScript = Join-Path $root 'tools\check-modern.ps1'
 $extScript = Join-Path $root 'tools\check-ext.ps1'
 $packScript = Join-Path $root 'tools\pack.ps1'
 $sizeScript = Join-Path $root 'tools\check-size.ps1'
 
 Step '风格门禁' { & powershell -NoProfile -File $styleScript }
 Step '许可门禁' { & powershell -NoProfile -File $licenseScript }
+Step '现代性门禁' { & powershell -NoProfile -File $modernScript }
 Step '扩展点门禁' { & powershell -NoProfile -File $extScript }
 if (-not $SkipPack) {
     if ($Only) {

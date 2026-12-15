@@ -12,7 +12,7 @@
 > A front-end UI framework that runs the same code on PC and mobile.
 > Same source, one desktop, no separate admin for mobile users.
 
-**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `skin`), all **21 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, and five scripted gates (style, license, extension points, pack, size). Remaining: editor (M5), container slots (M4 / E1), RTL patch (1.2.0).
+**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `skin`), all **21 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, and six scripted gates (style, license, browser baseline, extension points, pack, size). Remaining: editor (M5), container slots (M4 / E1), RTL patch (1.2.0).
 
 ## Preview
 
@@ -180,7 +180,7 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 
-Self-tests, run headless against the real code: 234 assertions across 6 pages (table 94, container 57, form 43, desk 21, page 12, core 7), plus 72 fixture checks and 15 manual-review items from `tests\runner.html`. Five gates run on every commit: style (42 files / 17,368 lines, 0 violations), license, extension points, pack, size.
+Self-tests, run headless against the real code: 234 assertions across 6 pages (table 94, container 57, form 43, desk 21, page 12, core 7), plus 72 fixture checks and 15 manual-review items from `tests\runner.html`. Six gates run on every commit: style (42 files / 17,368 lines, 0 violations), license, browser baseline (no IE traces; every CSS/JS feature checked against the shell's Firefox 152 kernel), extension points, pack, size.
 
 ## Quick look
 

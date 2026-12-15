@@ -5,8 +5,9 @@
 ## [Unreleased]
 
 ### Added
-- `tools\check-ext.ps1` + `tools\check-ext.config.json`：**扩展点门禁**（`docs\扩展接口约定.md` 第一节那条"只能经 ext() 取实现"的纪律，串进 `check-all` 成第三环）。六条规则：R1 文档第二节白名单 ↔ `src\core\util.js` 的 `UI._def(...)` 双向一致；R2 `_def` 只许在默认实现文件里；R3 `ext('id')` 的 id 必须在白名单内；R4 每个扩展点至少一处真实取用（暂时没消费方的在 `unusedOk` 写理由，接上后过期登记也报红）；R5 除默认实现文件外不许直调 `console.*`；R6 `fetch(` / `new XMLHttpRequest` 只许在 `netAllowed` 列出的文件里。`-List` 打清单（id / 注册 / 取用次数 / 在用·登记未用）。注释行整行跳过、字符串字面量先剥再匹配，但取用计数用未剥的原行——id 本身在字符串里，剥完就永远数不到。
-- `docs\扩展接口约定.md`：第一节补"已落地"与六条规则表、`-List` 实测输出、落地时揪出的问题与修法；`tools\README.md` 补「扩展点门禁」一节并把"四环"改"五环"。
+- `tools\check-modern.ps1` + `tools\check-modern.config.json`：**现代性门禁**（`docs\许可合规与浏览器基线.md` 第二节的兑现，串进 `check-all` 第三环）。三件事：① 禁用痕迹——`X-UA-Compatible`、`<!--[if`、`-ms-` 前缀、`attachEvent` / `document.all` / `MSIE` 嗅探、`jquery` / `core-js` / `regeneratorRuntime` / `__babel`；② 前缀死代码——`-webkit-` / `-moz-` 只留确实无标准等价物的（`::-webkit-scrollbar`、`-webkit-text-size-adjust`、字形平滑共 5 处登记放行），其余在 Firefox 里就是死代码；③ 特性版本表——把源码用到的 CSS / JS 特性对上 Firefox 最低版本，高于壳内核（152）报错，标 `unsupported` 的直接报错（**View Transitions 属于这一类**，正是第二节 2.4 要防的事）。壳内核版本、规则、例外（文件 + 行内正则 + 理由）、两张版本表全在配置里，换内核只改配置。按行匹配并跳过注释行——按整文件跑正则时 `var(--yr-color-mask)` 会被 `mask:` 误命中，改逐行后误报归零。实测：9 项特性在用（最高 `color-mix()` 要 Firefox 113）、例外 5 处、0 违规；用假探针（`-ms-overflow-style` + `view-transition-name`）验过能正确报 2 处并返回 1。
+- `tools\check-ext.ps1` + `tools\check-ext.config.json`：**扩展点门禁**（`docs\扩展接口约定.md` 第一节那条"只能经 ext() 取实现"的纪律，串进 `check-all`（现第四环））。六条规则：R1 文档第二节白名单 ↔ `src\core\util.js` 的 `UI._def(...)` 双向一致；R2 `_def` 只许在默认实现文件里；R3 `ext('id')` 的 id 必须在白名单内；R4 每个扩展点至少一处真实取用（暂时没消费方的在 `unusedOk` 写理由，接上后过期登记也报红）；R5 除默认实现文件外不许直调 `console.*`；R6 `fetch(` / `new XMLHttpRequest` 只许在 `netAllowed` 列出的文件里。`-List` 打清单（id / 注册 / 取用次数 / 在用·登记未用）。注释行整行跳过、字符串字面量先剥再匹配，但取用计数用未剥的原行——id 本身在字符串里，剥完就永远数不到。
+- `docs\扩展接口约定.md`：第一节补"已落地"与六条规则表、`-List` 实测输出、落地时揪出的问题与修法；`tools\README.md` 补「扩展点门禁」一节并把"四环"改"五环"（本轮再加现代性，现六环）。
 - `testdata\` + `tests\`：**静态测试数据与测试入口落地**（`docs\测试与数据.md` 的兑现，14 份 fixture）。`grid\` 八份（空表 / 20 行单页 / 500 行 25 页 / 10000 行 1.1 MB / 5 层树 / 30 列 / 中文长文本 / 特殊字符含 emoji·零宽·组合符·RTL 混排·HTML 片段）、`form\` 两份（正常态与 4 项全错的校验失败）、`error\` 三份（超时 / 500 带 traceId / 403 不提示重试）、`expected\mobile-six.json`（六档结构已落，数字 `null` + `state: pending`——形态没定稿，手填就是假基线）。
 - `tools\make-fixtures.ps1`：把每份 `.json` 派生 `.json.js`（`YR_FIXTURES['id'] = {...}`）+ 清单 `index.json` / `index.json.js`，`-Check` 只比对不落盘（CI 用）。生成物**内嵌原始 json 文本、不重新序列化**（中文不会变 `\uXXXX`，1.1 MB 的 huge 也省一遍解析），并顺手校验 `id` 等于路径点分名、`schema` 存在、清单与目录一致。
 - `tests\loader.js`：双通路加载器——http 走 `fetch('testdata/<path>.json')`，`file://` 注入 `<path>.json.js` 读注水对象（`fetch` 在 `file://` 下被 CORS 拦，而"测试页双击能开、不起服务器"是定死的原则）。接口 `YR.Test.load(path)` / `YR.Test.index()` / `YR.Test.clear()`。
@@ -28,6 +29,9 @@
 - 索引口径两次修订（写进 `docs\API文档与查询.md` 5.2 与第六节）：① 全量描述切词 → 1849 个词、gz 19.2 KB 太重；② 「只出现一次的二字词剪掉」→ 587 个词、gz 10.3 KB，但把「滚到」「顶部」这类唯一而精确的词剪了，语义查询废掉；③ **定案：只取成员名 + 说明第一句（按 `。；` 切）建倒排、不剪枝**，召回与体积都站得住。同义词同时改为**双向展开**，否则搜「弹窗」打不中文本里只写「对话框」的成员。
 - `src\core\core.js` / `util.js` / `src\skin\skin.js`：文件头各补一句模块说明。这三个是命名空间模块，原先只有 `yrui · core` 这种标题行，文档门禁判「模块缺说明」——按「源码是唯一真相」的原则补在源码里，不在生成器里塞特例。
 - `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、5.2 改写成「首句切词 + 不剪枝 + 同义词双向」、第七节补文档站实现要点与两张截图、第八节文档站侧清单全部勾上、第九节把「文档站改吃自己狗粮」列为待定。
+
+### Changed
+- `README.md` 与全仓文档收口：Status 改为现状（21 控件全落、`UI.page` E0、API 站、fixture 双通路、门禁全绿，剩余 M5/E1/RTL）；Numbers 表换实测值（full 62.36 / lite 8.11 KB）并补自检与门禁口径；Time 章节改 `YR.UI.ext('time.fmt@1')`（原写 `util.fmtUTC()`）；Data 章节补 `testdata\`、`.json.js` 孪生与 `tests\runner.html`；Repository layout 补 `tests\` 与 `testdata\`。同时把全仓"四环""三道门禁"这类与现状不符的提法统一（`tools\README.md`、`docs\控件清单与规格.md`、`docs\测试与数据.md`、`docs\开源准备.md`、`docs\项目目标.md`、`docs\扩展接口约定.md`）。
 
 ### Fixed
 - `src\table\grid.js`：9 处告警直调 `global.console.warn/error`，绕过 `log@1`——业务把日志接到自己的上报系统时，这些"超出 maxRows""格式化器出错""拖拽不支持"的告警全都收不到。统一改走 `UI.ext('log@1')(level, msg, data)`，前缀 `[YRUI]` 由默认实现加，不再手写。

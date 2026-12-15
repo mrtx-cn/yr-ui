@@ -6,22 +6,24 @@
 |---|---|---|
 | `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 文件头、`dist\` 是否误入库 | **已实现** |
 | `check-style.ps1` | 代码风格自检：20 条禁止规则（eval / innerHTML / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 / BOM / CRLF 等） | **已实现** |
+| `check-modern.ps1` | 现代性门禁：IE 痕迹 / 打包依赖 / 多余前缀，外加"用到的 CSS·JS 特性 → Firefox 最低版本"对照壳内核（现 152）；`-List` 打全表 | **已实现** |
+| `check-modern.config.json` | 现代性配置：壳内核版本、禁用规则与例外（文件 + 行内正则 + 理由）、特性版本表。**换内核只改这里** | **已实现** |
 | `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
 | `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径、压缩参数、单片告警线（`chunkWarnKB`）与按控件的告警线覆盖（`chunkWarnOverrides`）。**运维改这里，脚本里没有硬编码** | **已实现** |
 | `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 扩展点 → 组包 → 体积，五环串起来跑，末尾汇总哪环没过 | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过 | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
-| `check-ext.ps1` | 校验已发布扩展点 id 未被移除 | 待写 |
-| `bench.ps1` | 跑固定性能场景，与 `bench-out\baseline.json` 比对（劣化 >10% 失败） | 待写 |
-| `make-fixtures.ps1` | 生成静态测试 JSON（0 行 / 1 行 / 50 行 / 10000 行 / 脏数据 / 多语言） | 待写 |
+| `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
+| `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
+| `make-fixtures.ps1` | 由 `testdata\**\*.json` 派生 `.json.js` 孪生与 `index.json`；`-Check` 只验是否同步（给 CI） | **已实现** |
 | `packer\packer.html` | 分批组包页面（选控件 → 出 `packs\*.json`），单文件自包含 | **已实现** |
 
 ## 用法
 
 ```powershell
-# 提交前跑这一条就够：风格 + 许可 + 扩展点 + 组包 + 体积，五环全过才算绿
+# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 组包 + 体积，六环全过才算绿
 powershell -File tools\check-all.ps1
 
 # 只查最小包（调样式时最常用）
@@ -33,6 +35,12 @@ powershell -File tools\check-style.ps1
 
 # 扩展点门禁单独跑：白名单 ↔ 注册 ↔ 取用，外加封掉 console / fetch 绕道
 powershell -File tools\check-ext.ps1
+
+# 现代性门禁单独跑：IE 痕迹 / 打包依赖 / 多余前缀 + 特性版本对照壳内核
+powershell -File tools\check-modern.ps1
+
+# 看全部现代性规则与"特性 → Firefox 最低版本"表，不判定
+powershell -File tools\check-modern.ps1 -List
 
 # 只看九个扩展点谁在注册、谁被取用、谁还闲着
 powershell -File tools\check-ext.ps1 -List
@@ -144,7 +152,7 @@ powershell -File tools\shot.ps1 -Url '...' -Out 'docs\img\x.png' -WaitMs 10000
 
 ## 扩展点门禁（`check-ext.ps1`）
 
-`docs\扩展接口约定.md` 第一节的唯一硬纪律是"框架内部只能经 `ext(id)` 取实现"。这条靠人盯不住（谁少打一个 `ext` 都不会报错，只是替换了不生效），所以做成门禁，串进 `check-all` 第三环。
+`docs\扩展接口约定.md` 第一节的唯一硬纪律是"框架内部只能经 `ext(id)` 取实现"。这条靠人盯不住（谁少打一个 `ext` 都不会报错，只是替换了不生效），所以做成门禁，串进 `check-all` 第四环。
 
 ```powershell
 powershell -File tools\check-ext.ps1         # 判定，有违规返回 1
@@ -157,6 +165,29 @@ powershell -File tools\check-ext.ps1 -List   # 只打清单：谁注册、谁被
 
 1. **注释行整行跳过，字符串字面量先剥掉再匹配。** 否则文档示例里写的 `fetch('/api/…')`、选择器里的 `console` 都会误报；但**取用计数要拿未剥的原行**，因为 id 本身就在字符串里，剥完就永远数不到（第一版就这么全 0 过）。
 2. **`unusedOk` 是双向的。** 登记了却已经有人取用，同样报红——提醒把过期登记删掉，否则这份清单会慢慢变成"豁免垃圾场"。
+
+## 现代性门禁（`check-modern.ps1`）
+
+`docs\许可合规与浏览器基线.md` 第二节写了浏览器基线，壳是 GeckoView（Firefox 152 内核）。纸面基线靠人记不住，做成门禁，串进 `check-all` 第三环。
+
+```powershell
+powershell -File tools\check-modern.ps1         # 判定，有违规返回 1
+powershell -File tools\check-modern.ps1 -List   # 打全部规则 + 特性版本表，不判定
+```
+
+三件事一起卡：
+
+1. **禁用痕迹**：`X-UA-Compatible`、`<!--[if`、`-ms-` 前缀、`attachEvent` / `document.all` / `MSIE` 嗅探、`jquery` / `core-js` / `regeneratorRuntime` / `__babel`。
+2. **前缀死代码**：`-webkit-` / `-moz-` 只留确实没有标准等价物的（`::-webkit-scrollbar`、`-webkit-text-size-adjust`、字形平滑），其余在 Firefox 里就是死代码。
+3. **特性版本**：把源码里用到的 CSS / JS 特性对上 Firefox 最低版本，与配置里的壳内核版本比。标注 `unsupported` 的直接报错——**View Transitions 就属于这一类**（第二节 2.4 那条：Chrome 里试出来的效果，壳里直接失效）。
+
+配置在 `tools\check-modern.config.json`：`shell.firefox` / `rules`（每条带 why 与 allow）/ `cssFeatures` / `jsFeatures`（每条带 minFirefox）。三个实现取舍：
+
+1. **例外必须写进配置，不许在脚本里开口子。** 一条 allow = 文件（可通配）+ 行内正则 + 理由，缺理由的例外在评审时一眼能看见。
+2. **按行扫，不按整文件扫。** 早先按整文件跑正则时，`var(--yr-color-mask)` 会被 `mask:` 误命中；改成逐行匹配并跳过注释行后误报归零。
+3. **`unsupported` 与 `minFirefox` 分两路判定。** 前者是"壳里根本没有，必须换实现"，后者是"版本不够才轮得到"，报错文案分开写；`unsupported` 那条的 `minFirefox` 只是填表占位，不参与比较。
+
+当前实测：9 项特性在用（最高的 `color-mix()` 要 Firefox 113），例外放行 5 处，0 违规。
 
 ## 测试数据（`make-fixtures.ps1`）
 
@@ -227,6 +258,7 @@ powershell -File tools\bench.ps1 -Quiet
 
 ## 待办
 
-- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（五环全绿才允许提交）
-- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常五环不该为它变慢，发版前单独跑
+- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（六环全绿才允许提交）
+- [x] 现代性门禁 `check-modern.ps1`：IE 痕迹 / 多余前缀 / 特性版本对照壳内核，规则与版本表在 `check-modern.config.json`
+- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常六环不该为它变慢，发版前单独跑
 - [ ] `check-style.ps1` 的 JS09/JS10 目前只提示，后续可结合 `util.esc` 调用链做更准的判断

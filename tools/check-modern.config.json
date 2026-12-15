@@ -1,0 +1,147 @@
+{
+  "_note": "现代性门禁配置。规则与判定阈值全部在这里改，脚本里不写死。改完直接跑 tools\\check-modern.ps1 验证。",
+  "shell": {
+    "name": "GeckoView（Firefox 152 内核）",
+    "firefox": 152
+  },
+  "scan": {
+    "root": "src",
+    "extensions": [".js", ".css"]
+  },
+  "rules": [
+    {
+      "id": "ie-meta",
+      "why": "不支持 IE，页面不写兼容模式声明",
+      "scope": "any",
+      "severity": "error",
+      "pattern": "X-UA-Compatible",
+      "allow": []
+    },
+    {
+      "id": "ie-conditional",
+      "why": "不支持 IE，没有条件注释分支",
+      "scope": "any",
+      "severity": "error",
+      "pattern": "<!--\\[if",
+      "allow": []
+    },
+    {
+      "id": "ie-prefix",
+      "why": "-ms- 前缀属性在新基线里无意义（滚动条用 scrollbar-width）",
+      "scope": "css",
+      "severity": "error",
+      "pattern": "(^|[;{\\s])-ms-[a-z-]+\\s*:",
+      "allow": []
+    },
+    {
+      "id": "ie-api",
+      "why": "IE 专有 API（attachEvent / document.all / IE 版本嗅探）",
+      "scope": "js",
+      "severity": "error",
+      "pattern": "attachEvent|document\\.all|navigator\\.userAgent[^\\n]*MSIE",
+      "allow": []
+    },
+    {
+      "id": "bundler",
+      "why": "零依赖、零构建：不引 jQuery，不用 polyfill / babel / core-js 产物",
+      "scope": "any",
+      "severity": "error",
+      "pattern": "jquery|core-js|regeneratorRuntime|__babel",
+      "allow": []
+    },
+    {
+      "id": "prefix-webkit",
+      "why": "WebKit 前缀只在确有无标准等价物时保留，其余删掉（Firefox 里是死代码）",
+      "scope": "css",
+      "severity": "error",
+      "pattern": "-webkit-[a-z-]+",
+      "allow": [
+        {
+          "file": "src/core/core.css",
+          "pattern": "::-webkit-scrollbar",
+          "why": "Chromium 里隐藏滚动条的兜底；Firefox 由 scrollbar-width 生效"
+        },
+        {
+          "file": "src/core/core.css",
+          "pattern": "-webkit-text-size-adjust|-webkit-font-smoothing|-moz-osx-font-smoothing",
+          "why": "字号自适应与字形平滑，无标准等价属性"
+        },
+        {
+          "file": "src/container/tabs.css",
+          "pattern": "::-webkit-scrollbar",
+          "why": "标签栏滚动条隐藏，Firefox 由 scrollbar-width 生效"
+        },
+        {
+          "file": "src/form/combo.css",
+          "pattern": "::-webkit-scrollbar",
+          "why": "下拉列表滚动条隐藏，Firefox 由 scrollbar-width 生效"
+        }
+      ]
+    },
+    {
+      "id": "prefix-moz",
+      "why": "-moz- 前缀只在确有无标准等价物时保留",
+      "scope": "css",
+      "severity": "error",
+      "pattern": "-moz-[a-z-]+",
+      "allow": [
+        {
+          "file": "src/core/core.css",
+          "pattern": "-moz-osx-font-smoothing",
+          "why": "macOS 字形平滑，Firefox 专有，无标准等价属性"
+        }
+      ]
+    }
+  ],
+  "cssFeatures": [
+    { "id": ":has()", "pattern": ":has\\(", "minFirefox": 121, "note": "父级反选子元素，用得多会拖慢样式重算" },
+    { "id": "color-mix()", "pattern": "color-mix\\(", "minFirefox": 113, "note": "主题色派生，省一堆色值" },
+    { "id": "scrollbar-width", "pattern": "scrollbar-width\\s*:", "minFirefox": 64, "note": "隐藏滚动条" },
+    { "id": "scrollbar-gutter", "pattern": "scrollbar-gutter\\s*:", "minFirefox": 97, "note": "预留滚动条位置防跳动" },
+    { "id": "aspect-ratio", "pattern": "aspect-ratio\\s*:", "minFirefox": 89, "note": "图标格、预览图" },
+    { "id": "backdrop-filter", "pattern": "backdrop-filter\\s*:", "minFirefox": 103, "note": "ios 主题的玻璃标题栏；不加 -webkit- 前缀" },
+    { "id": "@container", "pattern": "@container", "minFirefox": 110, "note": "容器查询，形态切换用（现在按容器宽度算的是 JS）" },
+    { "id": "subgrid", "pattern": "subgrid", "minFirefox": 71, "note": "子网格对齐" },
+    { "id": "inset", "pattern": "(^|[;{\\s])inset\\s*:", "minFirefox": 66, "note": "top/right/bottom/left 简写" },
+    { "id": "gap（flex/grid）", "pattern": "(^|[;{\\s])gap\\s*:", "minFirefox": 63, "note": "布局间距，替代负 margin" },
+    { "id": "popover API", "pattern": "showPopover|hidePopover|popovertarget", "minFirefox": 125, "note": "可选；Dialog / Tip 目前是自研浮层" },
+    { "id": ":is() / :where()", "pattern": ":is\\(|:where\\(", "minFirefox": 78, "note": "选择器分组与零权重重置" },
+    { "id": "oklch() / lab()", "pattern": "oklch\\(|lab\\(|lch\\(", "minFirefox": 113, "note": "广色域色值；现在令牌用 hex/rgb" },
+    { "id": "@layer", "pattern": "@layer\\s", "minFirefox": 97, "note": "级联层，替代选择器权重军备竞赛" },
+    { "id": "text-wrap: balance", "pattern": "text-wrap\\s*:\\s*balance", "minFirefox": 121, "note": "标题换行平衡" },
+    { "id": "CSS 嵌套", "pattern": "^\\s*&", "minFirefox": 117, "note": "源码按扁平写法维护，不用嵌套" },
+    { "id": "accent-color", "pattern": "accent-color\\s*:", "minFirefox": 92, "note": "原生控件着色（复选框、进度条）" },
+    { "id": "clamp()", "pattern": "clamp\\(", "minFirefox": 75, "note": "字号自适应" },
+    { "id": "dvh / svh", "pattern": "[0-9]dvh|[0-9]svh|[0-9]dvw", "minFirefox": 101, "note": "移动端真实视口高度（地址栏伸缩）" },
+    { "id": ":focus-visible", "pattern": ":focus-visible", "minFirefox": 85, "note": "键盘焦点才出焦点环" },
+    { "id": "scroll-snap", "pattern": "scroll-snap", "minFirefox": 68, "note": "翻页吸附" },
+    { "id": "mask-image", "pattern": "mask-image|(^|[;{\\s])mask\\s*:", "minFirefox": 53, "note": "图标着色与渐隐遮罩" },
+    {
+      "id": "View Transitions",
+      "pattern": "view-transition|startViewTransition",
+      "minFirefox": 152,
+      "unsupported": true,
+      "note": "壳里不支持：窗口切换动画改用 transform + opacity 或 WAAPI"
+    }
+  ],
+  "jsFeatures": [
+    { "id": "可选链 ?.", "pattern": "\\?\\.", "minFirefox": 74 },
+    { "id": "空值合并 ??", "pattern": "\\?\\?(?!=)", "minFirefox": 72 },
+    { "id": "逻辑赋值 ||= &&= ??=", "pattern": "(\\|\\||&&|\\?\\?)\\=", "minFirefox": 79 },
+    { "id": "Array.prototype.at()", "pattern": "\\.at\\(", "minFirefox": 90 },
+    { "id": "Object.hasOwn()", "pattern": "Object\\.hasOwn\\(", "minFirefox": 92 },
+    { "id": "structuredClone()", "pattern": "structuredClone\\(", "minFirefox": 94 },
+    { "id": "String.prototype.replaceAll()", "pattern": "\\.replaceAll\\(", "minFirefox": 77 },
+    { "id": "Array.findLast()", "pattern": "\\.findLast", "minFirefox": 104 },
+    { "id": "Intl.Segmenter", "pattern": "Intl\\.Segmenter", "minFirefox": 125 },
+    { "id": "ResizeObserver", "pattern": "ResizeObserver", "minFirefox": 69 },
+    { "id": "IntersectionObserver", "pattern": "IntersectionObserver", "minFirefox": 55 },
+    { "id": "requestIdleCallback", "pattern": "requestIdleCallback", "minFirefox": 55 },
+    { "id": "AbortSignal.timeout()", "pattern": "AbortSignal\\.timeout", "minFirefox": 100 },
+    { "id": "crypto.randomUUID()", "pattern": "randomUUID", "minFirefox": 95 },
+    { "id": "dialog.showModal()", "pattern": "showModal\\(", "minFirefox": 98 },
+    { "id": "Element.animate()（WAAPI）", "pattern": "\\.animate\\(", "minFirefox": 48 },
+    { "id": "类私有字段 #x", "pattern": "^\\s{2,}#[A-Za-z_]\\w*\\s*[=;(]", "minFirefox": 90 },
+    { "id": "类静态块 static {}", "pattern": "^\\s*static\\s*\\{", "minFirefox": 93 }
+  ]
+}
