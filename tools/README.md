@@ -136,6 +136,27 @@ powershell -File tools\shot.ps1 -Url '...' -Out 'docs\img\x.png' -WaitMs 10000
 
 顺带两条经验：每次截图用独立的 `--user-data-dir`（临时目录，截完删），免得撞上正在运行的 Edge 实例；`--virtual-time-budget` 管的是页面内的虚拟时间，页面里 `requestAnimationFrame`、字体、图片都靠它等齐，抓断言页给 6000 起。
 
+## 测试数据（`make-fixtures.ps1`）
+
+`docs\测试与数据.md` 定的双通路：http 下测试页 `fetch` 取 `.json`，`file://` 下 `fetch` 被 CORS 拦掉，所以每份 fixture 旁边要有一份 `.json.js`（`YR_FIXTURES['id'] = {...}`）。两份文件**绝不许手工维护**，都由本脚本从 json 派生。
+
+```powershell
+# 改了 testdata\ 下任何 json 之后跑一次：生成 .json.js + index.json + index.json.js
+powershell -File tools\make-fixtures.ps1
+
+# 只检查是否同步（CI 用），不同步返回 1
+powershell -File tools\make-fixtures.ps1 -Check
+```
+
+顺手校验三件事，任一不满足就返回 1：`id` 字段必须等于路径点分名（`grid/multi-page.json` → `grid.multi-page`）、必须有 `schema`、`index.json` 必须与目录一致。
+
+两个实现取舍：
+
+1. **内嵌原始 json 文本，不重新序列化。** 省掉大文件的解析与重排，中文也不会被转成 `\uXXXX`；`huge.json` 1.1 MB，这一步省得实在。
+2. **`-Check` 不比字节数比 id 集合。** `index.json` 里带着 `bytes`（给人看体量），但比对只认 `id:bytes` 拼串，避免时间戳类字段让每次跑都"不同步"。
+
+测试页入口：`tests\runner.html`（`?run=1` 全跑、`?run=1&report=1` 出全量报告给 CI 抓 `data-test`）。
+
 ## 性能门禁（`bench.ps1`）
 
 `docs\性能基线.md` 第六节定的是"不许拍脑袋"，6.1 定的是一条硬门禁：与基线比，指标劣化超阈值就是失败。本脚本是执行者：无头打开 `dev\perf-probe.html` 的各场景，从结果表按指标名取值，写一份流水，再与基线逐项比。

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YRUI · 测试数据</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --bg2: #1b1e24;
+    --line: #2a2f38;
+    --fg: #e6e8ec;
+    --fg2: #98a2b3;
+    --ok: #3ecf8e;
+    --no: #ff6b6b;
+    --warn: #e0b341;
+    --accent: #5b9dff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 13px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg2);
+  }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  header .meta { color: var(--fg2); }
+  header .sp { flex: 1; }
+  button {
+    font: inherit;
+    color: var(--fg);
+    background: #232833;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  main { display: flex; height: calc(100% - 49px); }
+  aside {
+    width: 300px;
+    border-right: 1px solid var(--line);
+    overflow: auto;
+    padding: 8px 0;
+  }
+  .grp { padding: 8px 18px 4px; color: var(--fg2); font-size: 12px; }
+  .item {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 5px 18px;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+  }
+  .item:hover { background: #1f232b; }
+  .item.on { background: #202632; border-left-color: var(--accent); }
+  .item .id { color: var(--fg2); font-size: 12px; }
+  .item .st { margin-left: auto; font-size: 12px; }
+  section { flex: 1; overflow: auto; padding: 18px 24px; }
+  h2 { margin: 0 0 4px; font-size: 16px; }
+  .sub { color: var(--fg2); margin-bottom: 14px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--fg2); font-weight: 500; font-size: 12px; }
+  td code { color: #b9c4d6; }
+  .ok { color: var(--ok); }
+  .no { color: var(--no); }
+  .warn { color: var(--warn); }
+  pre {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    background: #101216;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    max-height: 320px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #b9c4d6;
+  }
+  #sum { color: var(--fg2); }
+  #sum b { color: var(--fg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>YRUI · 测试数据</h1>
+  <span class="meta" id="cnt">载入中…</span>
+  <span class="sp"></span>
+  <span id="sum"></span>
+  <button id="run">全跑</button>
+</header>
+<main>
+  <aside id="list"></aside>
+  <section id="detail">
+    <h2>选一份 fixture</h2>
+    <p class="sub">左侧按目录分组。校验的是「数据契约」（schema / id / title / payload）与 `expect` 里的数量，
+      共 9 项自动判定，其余标「人工核对」——不断言，只列出来给人看。</p>
+    <p class="sub">fixture 与各自的 <code>.json.js</code> 都由 <code>tools\make-fixtures.ps1</code> 派生，
+      不手工维护两份；<code>file://</code> 与 http 两条通路都要能跑。</p>
+  </section>
+</main>
+<script src="loader.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var elList = document.getElementById('list');
+  var elDetail = document.getElementById('detail');
+  var elCnt = document.getElementById('cnt');
+  var elSum = document.getElementById('sum');
+  var idx = null;
+  var result = {};   // id → { pass, fail, manual }
+
+  /**
+   * 数一份 payload 里有多少行 / 列 / 字段，供与 expect 比。
+   * @param {Object} payload fixture 的 payload
+   * @returns {Object} 计数结果
+   */
+  function counts(payload) {
+    var p = payload || {};
+    var rows = Array.isArray(p.rows) ? p.rows : null;
+    var cols = Array.isArray(p.columns) ? p.columns : null;
+    var fields = Array.isArray(p.fields) ? p.fields : null;
+    return {
+      rows: rows ? rows.length : (fields ? fields.length : 0),
+      cols: cols ? cols.length : 0,
+      fields: fields ? fields.length : 0,
+      pageSize: p.pageSize || 0
+    };
+  }
+
+  /**
+   * 跑一份 fixture 的自动校验。
+   * @param {Object} fx fixture 对象
+   * @param {Object} meta 清单里的元信息（用来核对 id）
+   * @returns {Array<Object>} 每条 `{ name, state, msg }`，state 为 `ok` / `no` / `manual`
+   */
+  function check(fx, meta) {
+    var out = [];
+    var expect = fx.expect || {};
+    var c = counts(fx.payload);
+
+    out.push(fx.schema === 1
+      ? { name: 'schema', state: 'ok', msg: '1' }
+      : { name: 'schema', state: 'no', msg: '应为 1，实为 ' + fx.schema });
+    out.push(fx.id === meta.id
+      ? { name: 'id 与清单一致', state: 'ok', msg: fx.id }
+      : { name: 'id 与清单一致', state: 'no', msg: '清单是 ' + meta.id + '，文件里是 ' + fx.id });
+    out.push(fx.title
+      ? { name: 'title 非空', state: 'ok', msg: fx.title }
+      : { name: 'title 非空', state: 'no', msg: '缺中文说明，测试页列表会显示成 id' });
+    // 基线类 fixture（expected\）按 5.3 的结构是 cases，没有 payload：`docs\测试与数据.md` 第四节
+    // 的 payload 必填是针对"喂给控件的数据"，基线不喂控件，别为凑契约硬塞一个空 payload
+    if (Array.isArray(fx.cases)) {
+      out.push(fx.cases.length
+        ? { name: 'cases 非空', state: 'ok', msg: fx.cases.length + ' 档' + (fx.state ? ' · state=' + fx.state : '') }
+        : { name: 'cases 非空', state: 'no', msg: '基线一档都没有' });
+      return out;
+    }
+    out.push(fx.payload && typeof fx.payload === 'object'
+      ? { name: 'payload 存在', state: 'ok', msg: '行 ' + c.rows + ' / 列 ' + c.cols + ' / 字段 ' + c.fields }
+      : { name: 'payload 存在', state: 'no', msg: 'payload 缺失或不是对象' });
+
+    // expect 里的数量必须与 payload 对得上，对不上说明数据或期望有一边错了
+    if (typeof expect.rowCount === 'number') {
+      out.push(expect.rowCount === c.rows
+        ? { name: 'expect.rowCount', state: 'ok', msg: expect.rowCount }
+        : { name: 'expect.rowCount', state: 'no', msg: '期望 ' + expect.rowCount + '，实际 ' + c.rows });
+    }
+    if (typeof expect.topRows === 'number') {
+      out.push(expect.topRows === c.rows
+        ? { name: 'expect.topRows', state: 'ok', msg: expect.topRows }
+        : { name: 'expect.topRows', state: 'no', msg: '期望 ' + expect.topRows + '，实际 ' + c.rows });
+    }
+    if (typeof expect.firstPageRows === 'number') {
+      var first = c.pageSize > 0 ? Math.min(c.pageSize, c.rows) : c.rows;
+      out.push(expect.firstPageRows === first
+        ? { name: 'expect.firstPageRows', state: 'ok', msg: first }
+        : { name: 'expect.firstPageRows', state: 'no', msg: '期望 ' + expect.firstPageRows + '，按 pageSize 应为 ' + first });
+    }
+    if (typeof expect.columnCount === 'number') {
+      out.push(expect.columnCount === c.cols
+        ? { name: 'expect.columnCount', state: 'ok', msg: expect.columnCount }
+        : { name: 'expect.columnCount', state: 'no', msg: '期望 ' + expect.columnCount + '，实际 ' + c.cols });
+    }
+    if (typeof expect.fieldCount === 'number') {
+      out.push(expect.fieldCount === c.fields
+        ? { name: 'expect.fieldCount', state: 'ok', msg: expect.fieldCount }
+        : { name: 'expect.fieldCount', state: 'no', msg: '期望 ' + expect.fieldCount + '，实际 ' + c.fields });
+    }
+    if (typeof expect.pageCount === 'number') {
+      var pages = c.pageSize > 0 ? Math.ceil(c.rows / c.pageSize) : 1;
+      out.push(expect.pageCount === pages
+        ? { name: 'expect.pageCount', state: 'ok', msg: pages }
+        : { name: 'expect.pageCount', state: 'no', msg: '期望 ' + expect.pageCount + '，按 pageSize 应为 ' + pages });
+    }
+    if (typeof expect.pagerVisible === 'boolean') {
+      var pager = c.pageSize > 0 && c.rows > c.pageSize;
+      out.push(expect.pagerVisible === pager
+        ? { name: 'expect.pagerVisible', state: 'ok', msg: String(pager) }
+        : { name: 'expect.pagerVisible', state: 'no', msg: '期望 ' + expect.pagerVisible + '，按行数与 pageSize 应为 ' + pager });
+    }
+
+    // 剩下的（渲染类、安全类）没法在数据层断言，明确标人工，不假装通过
+    Object.keys(expect).forEach(function (k) {
+      if (['rowCount', 'topRows', 'firstPageRows', 'columnCount', 'fieldCount', 'pageCount', 'pagerVisible'].indexOf(k) >= 0) { return; }
+      out.push({ name: 'expect.' + k, state: 'manual', msg: JSON.stringify(expect[k]) });
+    });
+    return out;
+  }
+
+  function tally(rows) {
+    var t = { pass: 0, fail: 0, manual: 0, fails: [] };
+    rows.forEach(function (r) {
+      if (r.state === 'ok') { t.pass++; }
+      else if (r.state === 'no') { t.fail++; t.fails.push(r.name + '：' + r.msg); }
+      else { t.manual++; }
+    });
+    return t;
+  }
+
+  function sumUp() {
+    var pass = 0;
+    var fail = 0;
+    var manual = 0;
+    Object.keys(result).forEach(function (k) {
+      pass += result[k].pass;
+      fail += result[k].fail;
+      manual += result[k].manual;
+    });
+    var done = Object.keys(result).length;
+    elSum.textContent = '已跑 ' + done + ' / ' + (idx ? idx.count : 0) +
+      ' · 通过 ' + pass + ' · 失败 ' + fail + ' · 人工 ' + manual;
+    elSum.className = fail ? 'no' : (done && done === (idx ? idx.count : 0) ? 'ok' : '');
+    var table = document.getElementById('out');
+    if (table) { table.setAttribute('data-test', fail ? 'fail' : 'ok'); }
+  }
+
+  /**
+   * 载入并校验一份，结果写进 `result`。
+   * @param {Object} meta 清单条目
+   * @returns {Promise<Array<Object>>} 校验结果
+   */
+  function runOne(meta) {
+    return YR.Test.load(meta.path.replace(/\.json$/, '')).then(function (fx) {
+      var rows = check(fx, meta);
+      result[meta.id] = tally(rows);
+      return rows;
+    }, function (err) {
+      var rows = [{ name: '载入', state: 'no', msg: err.message }];
+      result[meta.id] = tally(rows);
+      return rows;
+    });
+  }
+
+  function show(meta) {
+    runOne(meta).then(function (rows) {
+      var t = tally(rows);
+      var h = '<h2>' + esc(meta.title) + '</h2>';
+      h += '<div class="sub"><code>' + esc(meta.id) + '</code> · ' + esc(meta.path) +
+        ' · ' + meta.bytes + ' 字节 · ' + (meta.note ? esc(meta.note) : '（note 空）') + '</div>';
+      h += '<div class="sub" id="out" data-test="' + (t.fail ? 'fail' : 'ok') + '">通过 <b class="ok">' +
+        t.pass + '</b> · 失败 <b class="' + (t.fail ? 'no' : 'ok') + '">' + t.fail +
+        '</b> · 人工核对 <b class="warn">' + t.manual + '</b></div>';
+      h += '<table><thead><tr><th style="width:200px">项</th><th style="width:90px">判定</th><th>说明</th></tr></thead><tbody>';
+      rows.forEach(function (r) {
+        var label = r.state === 'ok' ? '通过' : (r.state === 'no' ? '失败' : '人工核对');
+        h += '<tr><td>' + esc(r.name) + '</td><td class="' + r.state + '">' + label +
+          '</td><td>' + esc(r.msg) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+      elDetail.innerHTML = h;   // yr-style-ok 拼的是固定结构 + esc 过的文本
+      // 预览单独造节点：一份 1.1 MB 的 fixture 不能整个塞进 DOM
+      var pre = document.createElement('pre');
+      pre.textContent = previewText(meta);
+      elDetail.appendChild(pre);
+      sumUp();
+      paintList();
+    });
+  }
+
+  var fxCache = {};
+
+  function previewText(meta) {
+    var fx = fxCache[meta.id];
+    if (!fx) { return '（未载入）'; }
+    var c = counts(fx.payload);
+    var lines = [];
+    lines.push('payload 计数：行 ' + c.rows + ' · 列 ' + c.cols + ' · 字段 ' + c.fields +
+      (c.pageSize ? ' · pageSize ' + c.pageSize : ''));
+    var rows = (fx.payload && fx.payload.rows) || [];
+    if (rows.length) {
+      lines.push('前 2 行：');
+      lines.push(JSON.stringify(rows.slice(0, 2), null, 2));
+    }
+    var fields = (fx.payload && fx.payload.fields) || [];
+    if (fields.length) {
+      lines.push('字段：');
+      lines.push(JSON.stringify(fields, null, 2));
+    }
+    if (fx.payload && fx.payload.columns) {
+      lines.push('列：' + fx.payload.columns.map(function (x) { return x.field; }).join(', '));
+    }
+    return lines.join('\n');
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function paintList() {
+    var cur = location.hash.replace(/^#/, '');
+    Array.prototype.forEach.call(elList.querySelectorAll('.item'), function (a) {
+      var on = a.getAttribute('data-id') === cur;
+      a.className = 'item' + (on ? ' on' : '');
+      var r = result[a.getAttribute('data-id')];
+      var st = a.querySelector('.st');
+      st.className = 'st ' + (!r ? '' : (r.fail ? 'no' : 'ok'));
+      st.textContent = !r ? '' : (r.fail ? '✕ ' + r.fail : '✓');
+    });
+  }
+
+  function buildList() {
+    var groups = {};
+    idx.items.forEach(function (it) {
+      var g = it.path.split('/')[0];
+      (groups[g] = groups[g] || []).push(it);
+    });
+    Object.keys(groups).forEach(function (g) {
+      var h = document.createElement('div');
+      h.className = 'grp';
+      h.textContent = g + '（' + groups[g].length + '）';
+      elList.appendChild(h);
+      groups[g].forEach(function (it) {
+        var a = document.createElement('div');
+        a.className = 'item';
+        a.setAttribute('data-id', it.id);
+        a.setAttribute('data-path', it.path);
+        a.innerHTML = '<span>' + esc(it.title) + '</span><span class="id">' + esc(it.path) +
+          '</span><span class="st"></span>';   // yr-style-ok 内容全部来自 esc 过的清单字段
+        a.addEventListener('click', function () {
+          location.hash = it.path.replace(/\.json$/, '');
+        });
+        elList.appendChild(a);
+      });
+    });
+  }
+
+  function route() {
+    var cur = location.hash.replace(/^#/, '');
+    if (!cur) { return; }
+    var meta = null;
+    for (var i = 0; i < idx.items.length; i++) {
+      if (idx.items[i].path.replace(/\.json$/, '') === cur) { meta = idx.items[i]; break; }
+    }
+    if (meta) { show(meta); } else { elDetail.innerHTML = '<h2>没有这份 fixture</h2><p class="sub">#' + esc(cur) + '</p>'; }   // yr-style-ok 同一句，文本已 esc
+  }
+
+  /**
+   * 全量报告：逐份列通过 / 失败与失败明细。CI 里抓这张表的 `data-test` 判成败。
+   * @returns {void}
+   */
+  function paintReport() {
+    var h = '<h2>全量报告</h2><div class="sub" id="out" data-test="';
+    var anyFail = Object.keys(result).some(function (k) { return result[k].fail > 0; });
+    h += anyFail ? 'fail' : 'ok';
+    h += '">共 ' + idx.count + ' 份 fixture，判定见下表。失败项会写出具体名字与原因。</div>';
+    h += '<table><thead><tr><th style="width:230px">fixture</th><th style="width:70px">通过</th>' +
+      '<th style="width:70px">失败</th><th style="width:70px">人工</th><th>失败明细</th></tr></thead><tbody>';
+    idx.items.forEach(function (it) {
+      var r = result[it.id] || { pass: 0, fail: 0, manual: 0, fails: ['未跑'] };
+      h += '<tr><td><code>' + esc(it.id) + '</code></td><td class="' + (r.fail ? 'no' : 'ok') + '">' +
+        r.pass + '</td><td class="' + (r.fail ? 'no' : '') + '">' + r.fail + '</td><td class="warn">' +
+        r.manual + '</td><td>' + (r.fails.length ? esc(r.fails.join('；')) : '—') + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    elDetail.innerHTML = h;   // yr-style-ok 全是固定结构 + esc 过的文本
+  }
+
+  function runAll() {
+    var chain = Promise.resolve();
+    idx.items.forEach(function (it) {
+      chain = chain.then(function () { return runOne(it); });
+    });
+    chain.then(function () {
+      sumUp();
+      paintList();
+      if (/\breport=1\b/.test(location.search)) {
+        paintReport();
+        return;
+      }
+      if (!location.hash && idx.items.length) { location.hash = idx.items[0].path.replace(/\.json$/, ''); }
+    });
+  }
+
+  function boot() {
+    YR.Test.index().then(function (data) {
+      idx = data;
+      elCnt.textContent = idx.count + ' 份 fixture · schema ' + idx.schema;
+      buildList();
+      route();
+      if (/\?run=1/.test(location.search)) { runAll(); }
+      else { sumUp(); }
+    }, function (err) {
+      elCnt.textContent = '清单读不到';
+      elDetail.innerHTML = '<h2>index 读不到</h2><p class="sub">' + esc(err.message) +
+        '</p><p class="sub">先跑 <code>powershell -File tools\\make-fixtures.ps1</code>。</p>';   // yr-style-ok 同上
+    });
+    window.addEventListener('hashchange', route);
+    document.getElementById('run').addEventListener('click', runAll);
+  }
+
+  // show 里要用到已载入的 fixture 做预览，这里把 load 结果顺手存一份
+  var origLoad = YR.Test.load;
+  YR.Test.load = function (p) {
+    return origLoad.call(YR.Test, p).then(function (fx) {
+      if (fx && fx.id) { fxCache[fx.id] = fx; }
+      return fx;
+    });
+  };
+
+  boot();
+})();
+</script>
+</body>
+</html>
