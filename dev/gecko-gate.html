@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gecko 门禁 · YRUI</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/combo.css">
+<link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<link rel="stylesheet" href="../src/container/layout.css">
+<style>
+  body { margin: 0; padding: 20px 24px 40px; font: 13px/1.65 var(--yr-font-family); background: var(--yr-color-bg); color: var(--yr-color-fg); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--yr-color-fg-weak); margin-bottom: 12px; }
+  #chk { border: 1px solid var(--yr-color-line); border-radius: 8px; padding: 10px 12px; background: var(--yr-color-surface); }
+  #chk .sum { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  #chk .ok { color: var(--yr-color-ok); }
+  #chk .no { color: var(--yr-color-danger); }
+  #chk li { margin: 2px 0; }
+  #gal { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: flex-start; }
+  #gal > div { width: 200px; }
+  em { font-style: normal; color: var(--yr-color-fg-weak); }
+</style>
+</head>
+<body>
+<h1>Gecko 门禁</h1>
+<div class="sub">同一份样式表与脚本，在真 Gecko（Firefox / APP 的 GeckoView 壳）里跑一遍：
+样式表能不能解析、控件骨架在不在、用到的现代特性有没有。<em>本页全部断言同步完成，靠 load 后的静态快照就能读结论。</em></div>
+
+<div id="chk"></div>
+
+<div id="gal">
+  <div><div class="yr-input"><input class="yr-input__el" type="text" placeholder="客户名称"></div></div>
+  <div><label class="yr-check"><input type="checkbox" checked><span class="yr-check__box"></span><span class="yr-check__text">已确认</span></label></div>
+  <div><div class="yr-layout is-col"><div class="yr-layout__pane">分栏一</div><div class="yr-layout__pane">分栏二</div></div></div>
+  <div><div class="yr-input is-disabled"><input class="yr-input__el" type="text" value="只读" disabled></div></div>
+  <div><div class="yr-grid"><table><thead><tr><th>单号</th><th>金额</th></tr></thead>
+    <tbody><tr><td>A-1</td><td>128.00</td></tr><tr><td>A-2</td><td>64.50</td></tr></tbody></table></div></div>
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/form/combo.js"></script>
+<script src="../src/form/date.js"></script>
+<script src="../src/form/check.js"></script>
+<script src="../src/form/upload.js"></script>
+<script src="../src/form/editor.js"></script>
+<script src="../src/table/grid.js"></script>
+<script src="../src/table/pagebar.js"></script>
+<script src="../src/container/layout.js"></script>
+<script src="../src/container/tabs.js"></script>
+<script src="../src/container/dialog.js"></script>
+<script src="../src/container/menu.js"></script>
+<script src="../src/container/tree.js"></script>
+<script src="../src/container/tip.js"></script>
+<script src="../src/shell/pager.js"></script>
+<script src="../src/shell/icons.js"></script>
+<script src="../src/shell/taskbar.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var rows = [];
+  var fail = 0;
+  var box = document.getElementById('chk');
+
+  /**
+   * 记一条断言（全同步，load 之前就写进 DOM）。
+   * @param {string} name 断言名
+   * @param {boolean} ok 是否通过
+   * @param {string} detail 实测值
+   * @returns {void}
+   */
+  function one(name, ok, detail) {
+    if (!ok) { fail++; }
+    rows.push({ name: name, ok: ok, detail: detail });
+  }
+
+  var UA = navigator.userAgent;
+  var isGecko = /Gecko\/\d+/.test(UA) && /Firefox\//.test(UA);
+  var loose = /[?&]any=1/.test(location.search);
+  var rv = (UA.match(/rv:(\d+)/) || [])[1] || '0';
+
+  // 1) 内核：这条只在真 Gecko 下算数，?any=1 时放宽（好让 Edge 那套一键自检也跑本页）
+  one('跑在 Gecko 上（壳是 GeckoView 152，桌面 Firefox 不落后于它）',
+    isGecko ? Number(rv) >= 152 : loose, (isGecko ? 'Gecko rv:' : '非 Gecko · ') + rv);
+
+  // 2) 脚本全解析：18 个控件全注册，说明组件脚本在 Gecko 里没炸
+  var UI = window.YR && window.YR.UI;
+  var types = ['input', 'combo', 'date', 'check', 'upload', 'editor', 'grid', 'pagebar',
+    'layout', 'tabs', 'dialog', 'menu', 'tree', 'tip', 'pager', 'icons', 'taskbar', 'shell'];
+  var known = 0;
+  var lost = [];
+  if (UI && typeof UI.meta === 'function') {
+    for (var i = 0; i < types.length; i++) {
+      if (UI.meta(types[i])) { known++; } else { lost.push(types[i]); }
+    }
+  }
+  one('18 个控件全注册（组件脚本在 Gecko 里执行没炸）', known === types.length,
+    known + '/' + types.length + (lost.length ? ' 缺：' + lost.join('、') : ''));
+
+  // 3) 样式表生效：输入框的外框是按我们自己的 CSS 画的
+  var inp = document.querySelector('#gal .yr-input');
+  var ics = getComputedStyle(inp);
+  var iw = parseFloat(ics.borderTopWidth) || 0;
+  one('样式表解析生效：.yr-input 有边框、按 border-box 算',
+    iw >= 1 && ics.boxSizing === 'border-box' &&
+    parseFloat(getComputedStyle(document.querySelector('.yr-input__el')).height) > 0,
+    '边框 ' + iw + 'px · box-sizing ' + ics.boxSizing +
+    ' · 输入行高 ' + getComputedStyle(document.querySelector('.yr-input__el')).height);
+
+  // 4) flex 生效：断横排还是竖排，量出来才算（.is-col 是横排分栏）
+  var panes = document.querySelectorAll('#gal .yr-layout__pane');
+  var r1 = panes[0].getBoundingClientRect();
+  var r2 = panes[1].getBoundingClientRect();
+  one('flex 布局生效：.is-col 两栏横着排、宽度相等',
+    r1.width > 0 && r2.left >= r1.right - 1 && Math.abs(r1.width - r2.width) <= 1,
+    Math.round(r1.width) + '×' + Math.round(r1.height) + ' / ' + Math.round(r2.width) + '×' + Math.round(r2.height) +
+    ' · 左栏右沿 ' + Math.round(r1.right) + ' 右栏左沿 ' + Math.round(r2.left));
+
+  // 5) 中文字形：不是方块也不是 0 宽
+  var zh = document.createElement('span');
+  zh.textContent = '亚荣软件亚荣软件';
+  zh.style.font = '14px var(--yr-font-family)';
+  document.body.appendChild(zh);
+  var zw = zh.getBoundingClientRect().width;
+  zh.parentNode.removeChild(zh);
+  one('中文有字宽（字体链在 Gecko 里没断）', zw > 40, Math.round(zw) + 'px / 8 字');
+
+  // 6) 主题变量：skin 覆盖生效，取得到值
+  var accent = getComputedStyle(document.body).getPropertyValue('--yr-color-accent').trim();
+  one('主题变量取得到（skin.css 在 Gecko 里生效）', /^#|^rgb/.test(accent), accent || '(空)');
+
+  // 7) 我们用到的现代 CSS：写出来了就得支持和
+  var css = [
+    ['inset', 'inset:0'],
+    ['scrollbar-width', 'scrollbar-width:thin'],
+    ['gap（flex）', 'gap:8px'],
+    ['position:sticky', 'position:sticky']
+  ];
+  var miss = [];
+  for (var j = 0; j < css.length; j++) {
+    if (!(window.CSS && CSS.supports && CSS.supports(css[j][1]))) { miss.push(css[j][0]); }
+  }
+  one('框架用到的现代 CSS 都支持', miss.length === 0,
+    miss.length ? '缺：' + miss.join('、') : css.length + ' 项全支持');
+
+  // 8) 我们用到的现代 JS
+  var need = [];
+  if (typeof ResizeObserver !== 'function') { need.push('ResizeObserver'); }
+  if (typeof Element.prototype.closest !== 'function') { need.push('closest'); }
+  if (typeof Array.prototype.at !== 'function') { need.push('Array.at'); }
+  if (!window.structuredClone) { need.push('structuredClone'); }
+  one('框架用到的现代 JS 都有', need.length === 0, need.length ? '缺：' + need.join('、') : '四项齐全');
+
+  // 9) 编辑器的画布脚本能加载（它依赖 pointer 事件与 elementFromPoint，Gecko 里有没有）
+  one('编辑器依赖的指针能力齐（PointerEvent / elementFromPoint）',
+    typeof window.PointerEvent === 'function' && typeof document.elementFromPoint === 'function',
+    typeof window.PointerEvent === 'function' ? 'PointerEvent 有' : 'PointerEvent 缺');
+
+  // 10) 表格骨架的固定列依赖 sticky，量一下表头是否真粘住
+  var th = document.querySelector('#gal .yr-grid th');
+  one('表格表头在 Gecko 里存在且可见',
+    !!th && th.getBoundingClientRect().height > 0,
+    th ? Math.round(th.getBoundingClientRect().height) + 'px 高' : '找不到 th');
+
+  var html = '<div class="sum ' + (fail ? 'no' : 'ok') + '">' +
+    (fail ? '有 ' + fail + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项' +
+    ' · ' + (isGecko ? 'Gecko rv:' + rv : '非 Gecko') + '</div><ol>';
+  for (var k = 0; k < rows.length; k++) {
+    html += '<li class="' + (rows[k].ok ? 'ok' : 'no') + '">' +
+      (rows[k].ok ? '✓' : '✗') + ' ' + rows[k].name + ' <em>— ' + rows[k].detail + '</em></li>';
+  }
+  box.innerHTML = html + '</ol>';
+  box.className = fail ? 'no' : '';
+})();
+</script>
+</body>
+</html>

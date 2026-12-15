@@ -135,6 +135,13 @@
       "why": "索引与源码元数据一致、搜索可用"
     },
     {
+      "name": "Gecko 门禁",
+      "page": "dev/gecko-gate.html",
+      "query": "any=1",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "同一份样式表与 18 个组件脚本在真 Gecko 里能不能解析、控件骨架在不在、用到的现代特性齐不齐（真验靠 tools\\gecko-gate.ps1 出图；这里用 any=1 让 Edge 也跑一遍其余断言）"
+    },
+    {
       "name": "打包器",
       "page": "tools/packer/packer.html",
       "query": "selftest=1",
