@@ -38,12 +38,28 @@ if ($List) {
 }
 
 # ---------------- 取文件 ----------------
+# scan.js / scan.css 可以是单个目录名，也可以是数组（src + editor 同一套规矩）
+$scanDirs = @()
+foreach ($kind in @('js', 'css')) {
+    foreach ($d in @($cfg.scan.$kind)) {
+        if (-not $d) { continue }
+        $dirPath = Join-Path $root ([string]$d)
+        if ((Test-Path -LiteralPath $dirPath) -and ($scanDirs -notcontains $dirPath)) {
+            $scanDirs += $dirPath
+        }
+    }
+}
+
 function Get-ScanFiles([string]$kind) {
-    $dir = if ($kind -eq 'js') { $cfg.scan.js } else { $cfg.scan.css }
-    $dirPath = Join-Path $root $dir
-    if (-not (Test-Path -LiteralPath $dirPath)) { return @() }
     $ext = if ($kind -eq 'js') { '*.js' } else { '*.css' }
-    return @(Get-ChildItem -LiteralPath $dirPath -Recurse -File -Filter $ext)
+    $out = @()
+    foreach ($d in @($cfg.scan.$kind)) {
+        if (-not $d) { continue }
+        $dirPath = Join-Path $root ([string]$d)
+        if (-not (Test-Path -LiteralPath $dirPath)) { continue }
+        $out += @(Get-ChildItem -LiteralPath $dirPath -Recurse -File -Filter $ext)
+    }
+    return $out
 }
 
 $files = @{}
@@ -89,7 +105,14 @@ foreach ($rule in $cfg.rules) {
     $kinds = $rule.scope.Split(',')
     foreach ($kind in $kinds) {
         foreach ($f in $files[$kind.Trim()]) {
-            $rel = $f.FullName.Substring((Join-Path $root 'src').Length).Replace('\', '/').TrimStart('/')
+            $rel = $f.FullName
+            foreach ($d in $scanDirs) {
+                if ($rel.StartsWith($d, [StringComparison]::OrdinalIgnoreCase)) {
+                    $rel = $rel.Substring($d.Length)
+                    break
+                }
+            }
+            $rel = $rel.Replace('\', '/').TrimStart('/')
             $no = 0
             foreach ($line in [IO.File]::ReadLines($f.FullName, [Text.Encoding]::UTF8)) {
                 $no++

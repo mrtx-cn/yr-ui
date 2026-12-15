@@ -2,8 +2,8 @@
   "schema": 1,
   "note": "全球化四条纪律的静态门禁配置（docs\\全球化约定.md 第四节）。只扫 src\\：dev\\ 与 tests\\ 里的 http 串是样本数据，不是请求。",
   "scan": {
-    "js": "src",
-    "css": "src"
+    "js": ["src", "editor"],
+    "css": ["src"]
   },
   "urlAllow": [
     "www.w3.org"

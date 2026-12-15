@@ -2,7 +2,8 @@
 # YRUI 代码风格自检（无 Node 依赖，纯 PowerShell）
 #   检查项按 docs\代码风格与命名.md 第七节「禁止清单」、
 #   docs\皮肤与令牌.md 第七节「禁止清单」实现。
-#   只扫 src\，不扫 vendor\ / ref\ / dist\。
+#   只扫 check-style.config.json 里 roots 列的目录（默认 src\ + editor\），
+#   不扫 vendor\ / ref\ / dist\ / dev\（dev\ 是自检页，里头的"坏写法"是样本）。
 # 退出码：0 通过 / 1 有违规
 # 用法： powershell -File tools\check-style.ps1
 #        powershell -File tools\check-style.ps1 -List      # 只列规则，不检查
@@ -48,7 +49,7 @@ $Rules = @(
     @{ Id = 'JS05'; Scope = 'js';  Pattern = 'jQuery|(?<![\w$])\$\(\s*[''"]|Vue\.|React\.'; Msg = '禁止引入 jQuery / Vue / React' }
     @{ Id = 'JS06'; Scope = 'js';  Pattern = '\b(Array|Object|String|Number|Boolean|Function|Date|RegExp|Promise|Map|Set|WeakMap|WeakSet|Element|HTMLElement|Node|Event|EventTarget|Document|Window|Math|JSON)\.prototype\s*\.?\s*\w*\s*='; Msg = '禁止修改原生原型（自家构造器的 prototype 不算）' }
     @{ Id = 'JS07'; Scope = 'js';  Pattern = '\balert\s*\(|\bconfirm\s*\(';        Msg = '禁用 alert/confirm（APP 壳不支持，用 dialog 控件）' }
-    @{ Id = 'JS08'; Scope = 'js';  Pattern = 'console\.log\s*\(';                  Msg = 'src\ 里不许留 console.log（可用 [YRUI] 前缀的 error/warn）' }
+    @{ Id = 'JS08'; Scope = 'js';  Pattern = 'console\.log\s*\(';                  Msg = '源码里不许留 console.log（src\ 与 editor\ 同一规矩；可用 [YRUI] 前缀的 error/warn）' }
     @{ Id = 'JS14'; Scope = 'js';  Pattern = 'style\s*=\s*["'']';                  Msg = 'HTML 字符串里不许拼内联样式（CSP 无 unsafe-inline，写了也不生效）：改用 class 或 el.style.xxx 赋值' }
     @{ Id = 'CSS01'; Scope = 'css'; Pattern = '#[0-9a-fA-F]{3,8}\b';                Msg = '控件 CSS 不许写死颜色，用 var(--yr-*)' }
     @{ Id = 'CSS02'; Scope = 'css'; Pattern = 'rgba?\s*\(';                        Msg = '控件 CSS 不许写死 rgb/rgba，用令牌' }
@@ -91,14 +92,35 @@ if (-not (Test-Path -LiteralPath $srcDir)) {
     exit 0
 }
 
-$targets = Get-ChildItem -LiteralPath $srcDir -Recurse -File |
-    Where-Object { $_.Extension -in @('.js', '.css') -and $_.Name -notmatch '\.min\.' }
+# 扫描根由配置给（roots），缺省只扫 src\；写死一个 src\ 的结果就是 editor\ 永远漏检
+$scanRoots = @('src')
+if ($cfg.roots) {
+    $scanRoots = @($cfg.roots | ForEach-Object { [string]$_ } | Where-Object { $_ })
+}
+$scanDirs = @()
+foreach ($r in $scanRoots) {
+    $p = Join-Path $root $r
+    if (Test-Path -LiteralPath $p) {
+        $scanDirs += $p
+    }
+    else {
+        Write-Host "  [!!]   配置里的扫描根不存在：$r" -ForegroundColor DarkYellow
+    }
+}
+
+$targets = @()
+foreach ($d in $scanDirs) {
+    $targets += Get-ChildItem -LiteralPath $d -Recurse -File |
+        Where-Object { $_.Extension -in @('.js', '.css') -and $_.Name -notmatch '\.min\.' }
+}
 
 if ($targets.Count -eq 0) {
-    Write-Host '  [--]   src\ 内暂无 .js/.css 文件，无内容可检' -ForegroundColor DarkYellow
+    Write-Host ('  [--]   ' + ($scanRoots -join ' / ') + ' 内暂无 .js/.css 文件，无内容可检') -ForegroundColor DarkYellow
     Write-Host '风格自检通过：0 项违规' -ForegroundColor Green
     exit 0
 }
+
+Write-Host ('  扫描根：' + ($scanRoots -join '、')) -ForegroundColor DarkGray
 
 $violations = New-Object System.Collections.Generic.List[string]
 $fileCount = 0

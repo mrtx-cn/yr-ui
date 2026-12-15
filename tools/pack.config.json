@@ -8,11 +8,14 @@
     "node"
   ],
   "$commentNode": "路径可写绝对路径；只写命令名（如 node）时按 PATH 查找 —— CI 上 Node 装在别处，别把组包绑死在一台机器上。",
+  "$commentMin": "压缩器的位置也全在这里。%TEMP% 那份会被系统清掉（2026-12-15 就丢了一次，组包直接降级成\"只拼接不压缩\"、体积环全红），所以再挂一份 %LOCALAPPDATA%\\yrui-minbench，装法：在该目录 npm install --no-save terser esbuild。",
   "terserCandidates": [
+    "%LOCALAPPDATA%\\yrui-minbench\\node_modules\\terser\\bin\\terser",
     "%TEMP%\\yrui-minbench\\node_modules\\terser\\bin\\terser",
     "node_modules\\terser\\bin\\terser"
   ],
   "esbuildCandidates": [
+    "%LOCALAPPDATA%\\yrui-minbench\\node_modules\\esbuild\\bin\\esbuild",
     "%TEMP%\\yrui-minbench\\node_modules\\esbuild\\bin\\esbuild",
     "node_modules\\esbuild\\bin\\esbuild"
   ],

@@ -4,9 +4,9 @@
 
 | 脚本 | 作用 | 状态 |
 |---|---|---|
-| `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 文件头、`dist\` 是否误入库 | **已实现** |
+| `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 控件头、`editor\` 许可头、`dist\` 是否误入库 | **已实现** |
 | `check-style.ps1` | 代码风格自检：逐行正则 18 条（eval / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 等）+ 语义校验 5 条（HTML 写入点 JS10–JS13、本地存储 JS09）| **已实现** |
-| `check-style.config.json` | 语义校验配置：`esc()` 函数名白名单、`storageKeys.allow` 键前缀、`maxExprLines`。**改配置不改脚本** | **已实现** |
+| `check-style.config.json` | 语义校验配置 + **扫描根 `roots`**（现 `src` + `editor`）：`esc()` 函数名白名单、`storageKeys.allow` 键前缀、`maxExprLines`。**改配置不改脚本** | **已实现** |
 | `check-a11y.ps1` | 可读性门禁：读 `src\skin\skin.css` 的令牌声明，按 WCAG 相对亮度算两主题各 11 对配色的比值；正文 4.5:1、大字号底线 3:1；暗色块里出现纯黑纯白也报 | **已实现（单独跑）** |
 | `check-a11y.config.json` | 可读性配置：令牌文件、两条阈值、要比的配色对（用途名 + 前景 + 背景）、暗色禁用色值 | **已实现** |
 | `check-modern.ps1` | 现代性门禁：IE 痕迹 / 打包依赖 / 多余前缀，外加"用到的 CSS·JS 特性 → Firefox 最低版本"对照壳内核（现 152）；`-List` 打全表 | **已实现** |
@@ -21,8 +21,9 @@
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
 | `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
 | `make-fixtures.ps1` | 由 `testdata\**\*.json` 派生 `.json.js` 孪生与 `index.json`；`-Check` 只验是否同步（给 CI） | **已实现** |
-| `check-global.ps1` | 全球化门禁（静态）：`src\` 里零外部请求、CSS 无绝对路径、无 cookie/session 状态、时间只走 UTC；`-List` 打规则与允许清单 | **已实现** |
-| `check-global.config.json` | 全球化配置：扫描目录、允许的外部域名、四条规则（id / 说明 / 作用范围 / 正则 / 例外含理由）。**加例外改这里不改脚本** | **已实现** |
+| `check-global.ps1` | 全球化门禁（静态）：`src\` 与 `editor\` 里零外部请求、CSS 无绝对路径、无 cookie/session 状态、时间只走 UTC；`-List` 打规则与允许清单 | **已实现** |
+| `check-global.config.json` | 全球化配置：扫描目录（`scan.js` / `scan.css` 可给数组）、允许的外部域名、四条规则（id / 说明 / 作用范围 / 正则 / 例外含理由）。**加例外改这里不改脚本** | **已实现** |
+| `check-license.config.json` | 许可门禁配置：`controlRoots`（要完整控件头）与 `plainRoots`（只要 `/*!` + `@license MIT`，编辑器属于这类）。**加减目录改这里不改脚本** | **已实现** |
 | `selftest.ps1` | 一键盘页面自检：无头打开 16 个自检页，抠出"全过"那句与项数，出一张表；`-Only` 过滤、`-List` 只看清单 | **已实现** |
 | `selftest.config.json` | 页面清单与判定：每页一条 `ok` 正则（匹配到才算过），外加浏览器候选与等待时间。**加一页只改这里** | **已实现** |
 | `packer\packer.html` | 分批组包页面（选控件 → 出 `packs\*.json`），单文件自包含 | **已实现** |

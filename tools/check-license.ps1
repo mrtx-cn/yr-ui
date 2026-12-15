@@ -116,35 +116,81 @@ else {
     }
 }
 
-# ---------- 4. src\ 文件头 ----------
-$srcDir = Join-Path $root 'src'
-if (-not (Test-Path -LiteralPath $srcDir)) {
-    $info.Add('src\ 尚未创建（M1 之前正常）')
+# ---------- 4. 源码文件头 ----------
+$licCfgPath = Join-Path $root 'tools\check-license.config.json'
+$licCfg = $null
+if (Test-Path -LiteralPath $licCfgPath) {
+    $licCfg = [IO.File]::ReadAllText($licCfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
 }
-else {
+$controlRoots = @('src')
+if ($licCfg -and $licCfg.controlRoots) { $controlRoots = @($licCfg.controlRoots | ForEach-Object { [string]$_ } | Where-Object { $_ }) }
+$required = @('@control', '@name', '@group', '@dep', '@size-budget', '@since', '@license')
+if ($licCfg -and $licCfg.controlHeaderKeys) { $required = @($licCfg.controlHeaderKeys | ForEach-Object { [string]$_ }) }
+$plainRoots = @()
+if ($licCfg -and $licCfg.plainRoots) { $plainRoots = @($licCfg.plainRoots | ForEach-Object { [string]$_ } | Where-Object { $_ }) }
+
+# 4a. 控件源码：完整控件头
+foreach ($relRoot in $controlRoots) {
+    $srcDir = Join-Path $root $relRoot
+    if (-not (Test-Path -LiteralPath $srcDir)) {
+        $info.Add("$relRoot\ 尚未创建（M1 之前正常）")
+        continue
+    }
     $jsFiles = Get-ChildItem -LiteralPath $srcDir -Recurse -File -Filter *.js |
         Where-Object { $_.Name -notmatch '\.min\.' }
-    $required = @('@control', '@name', '@group', '@dep', '@size-budget', '@since', '@license')
     $bad = 0
     foreach ($f in $jsFiles) {
         $head = (Get-Content -LiteralPath $f.FullName -TotalCount 20) -join "`n"
         if ($head -notmatch '^/\*!') {
-            $fail.Add("src\$($f.Name) 缺 /*! 文件头（pack.ps1 -ExportControls 靠它解析）")
+            $fail.Add("$relRoot\$($f.Name) 缺 /*! 文件头（pack.ps1 -ExportControls 靠它解析）")
             $bad++
             continue
         }
         foreach ($key in $required) {
             if ($head -notmatch [regex]::Escape($key)) {
-                $fail.Add("src\$($f.Name) 文件头缺 $key")
+                $fail.Add("$relRoot\$($f.Name) 文件头缺 $key")
                 $bad++
             }
         }
         if ($head -match '@license' -and $head -notmatch 'MIT') {
-            $fail.Add("src\$($f.Name) 的 @license 行不是 MIT")
+            $fail.Add("$relRoot\$($f.Name) 的 @license 行不是 MIT")
             $bad++
         }
     }
-    if ($bad -eq 0) { Say ("  [OK]   src\ 共 {0} 个 .js，文件头齐全" -f $jsFiles.Count) 'Green' }
+    if ($bad -eq 0) { Say ("  [OK]   {0}\ 共 {1} 个 .js，文件头齐全" -f $relRoot, $jsFiles.Count) 'Green' }
+}
+
+# 4b. 开发工具（编辑器这类）：只要 /*! 头 + @license MIT，不套控件头
+$plainKeys = @('@license')
+if ($licCfg -and $licCfg.plainHeaderKeys) { $plainKeys = @($licCfg.plainHeaderKeys | ForEach-Object { [string]$_ }) }
+foreach ($relRoot in $plainRoots) {
+    $dir = Join-Path $root $relRoot
+    if (-not (Test-Path -LiteralPath $dir)) {
+        $info.Add("$relRoot\ 尚未创建")
+        continue
+    }
+    $files = Get-ChildItem -LiteralPath $dir -Recurse -File -Filter *.js |
+        Where-Object { $_.Name -notmatch '\.min\.' }
+    $bad = 0
+    foreach ($f in $files) {
+        $head = (Get-Content -LiteralPath $f.FullName -TotalCount 20) -join "`n"
+        if ($head -notmatch '^/\*!') {
+            $fail.Add("$relRoot\$($f.Name) 缺 /*! 文件头")
+            $bad++
+            continue
+        }
+        foreach ($key in $plainKeys) {
+            if ($head -notmatch [regex]::Escape($key)) {
+                $fail.Add("$relRoot\$($f.Name) 文件头缺 $key")
+                $bad++
+            }
+        }
+        if ($head -match '@license' -and $head -notmatch 'MIT') {
+            $fail.Add("$relRoot\$($f.Name) 的 @license 行不是 MIT")
+            $bad++
+        }
+    }
+    if ($bad -eq 0) { Say ("  [OK]   {0}\ 共 {1} 个 .js，许可头齐全（不要求控件头）" -f $relRoot, $files.Count) 'Green' }
 }
 
 # ---------- 5. dist\ 不许入库 ----------

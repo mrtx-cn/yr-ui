@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "note": "许可门禁的扫描范围与文件头要求。改范围只改这里，脚本不写死目录名。",
+  "controlRoots": ["src"],
+  "controlHeaderKeys": ["@control", "@name", "@group", "@dep", "@size-budget", "@since", "@license"],
+  "plainRoots": ["editor"],
+  "plainHeaderKeys": ["@license"],
+  "why": "controlRoots 里是控件源码，必须有完整控件头（pack.ps1 -ExportControls 靠它解析）；plainRoots 里是自研编辑器这类开发工具，不是控件、不进产物、没有体积预算，所以只要求 /*! 头 + @license MIT。"
+}
