@@ -11,7 +11,7 @@
 | `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 组包 → 体积，四环串起来跑，末尾汇总哪环没过 | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 扩展点 → 组包 → 体积，五环串起来跑，末尾汇总哪环没过 | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-ext.ps1` | 校验已发布扩展点 id 未被移除 | 待写 |
 | `bench.ps1` | 跑固定性能场景，与 `bench-out\baseline.json` 比对（劣化 >10% 失败） | 待写 |
@@ -227,6 +227,6 @@ powershell -File tools\bench.ps1 -Quiet
 
 ## 待办
 
-- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（四环全绿才允许提交）
-- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常四环不该为它变慢，发版前单独跑
+- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（五环全绿才允许提交）
+- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常五环不该为它变慢，发版前单独跑
 - [ ] `check-style.ps1` 的 JS09/JS10 目前只提示，后续可结合 `util.esc` 调用链做更准的判断

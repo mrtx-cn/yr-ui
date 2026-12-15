@@ -12,7 +12,7 @@
 > A front-end UI framework that runs the same code on PC and mobile.
 > Same source, one desktop, no separate admin for mobile users.
 
-**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: kernel (`core` / `util` / `skin`) and four desktop-shell controls — window manager (`shell`), taskbar, pager and icon grid (`icons`) — with `dev\` self-test pages, a minify+gzip size gate and a packer. The remaining controls are in flight.
+**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `skin`), all **21 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, and five scripted gates (style, license, extension points, pack, size). Remaining: editor (M5), container slots (M4 / E1), RTL patch (1.2.0).
 
 ## Preview
 
@@ -173,12 +173,14 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 21 controls (measured) | 61.88 KB |
-| Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
+| Full bundle, all 21 controls (measured) | 62.36 KB |
+| Light entry (`yrui.min.js` + `.css`), boot/login pages | 8.11 KB (gate 30 KB) |
 | Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 79% headroom |
 | API site, first open (page + index + largest module) | 23.04 KB (gate 30 KB) |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
+
+Self-tests, run headless against the real code: 234 assertions across 6 pages (table 94, container 57, form 43, desk 21, page 12, core 7), plus 72 fixture checks and 15 manual-review items from `tests\runner.html`. Five gates run on every commit: style (42 files / 17,368 lines, 0 violations), license, extension points, pack, size.
 
 ## Quick look
 
@@ -209,11 +211,11 @@ Evergreen only: Chromium 100+, Firefox 100+, Safari 15.4+. **Internet Explorer i
 
 ## Time
 
-UTC only. The framework has no timezone machinery; `YR.UI.util.fmtUTC()` is the single formatting entry. Business layers that must show `UTC+8` add the offset themselves.
+UTC only. The framework has no timezone machinery; `YR.UI.ext('time.fmt@1')` is the single formatting entry, and the default implementation prints `2026-12-11 12:43:28 UTC`. Business layers that must show `UTC+8` replace that one function with `YR.UI.extend('time.fmt@1', fn)` — the table's time columns and the taskbar clock then follow it, no fork needed.
 
 ## Data
 
-JSON only. No XML support. Tests and demos run against static JSON files — no server needed.
+JSON only. No XML support. Tests and demos run against static JSON files under `testdata\` — no server, no mock, works from `file://` (each `.json` ships a generated `.json.js` twin, because `fetch` is blocked by CORS on `file://`). Entry point: `tests\runner.html`.
 
 ## Repository layout
 
@@ -223,6 +225,8 @@ src\             framework source: core\, skin\, shell\ (one folder per control)
 api\             generated API metadata + the API site (generated, do not hand-edit)
 i18n\            stop words and synonym tables used to build the search index
 dev\             zero-request self-test pages, opened in any browser
+tests\           fixture runner (static JSON, works from file://)
+testdata\        14 fixtures + generated .json.js twins + index (do not hand-edit the twins)
 packs\           pack manifests
 tools\           build / check scripts, and the packer page
 vendor\          third-party reference files (NOT shipped), see vendor\SOURCES.md
