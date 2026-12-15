@@ -38,6 +38,13 @@ if (-not (Test-Path -LiteralPath $Root)) {
 }
 $utf8 = New-Object Text.UTF8Encoding($false)
 
+function Get-LfText([string]$s) {
+    # 统一成 LF 再落盘与比对：Windows 检出（CRLF）与 Linux/CI 检出（LF）都要判同一份内容，
+    # 否则本地全绿、CI 一上来就红在这上面（2026-12-15 实际踩到）
+    if ($null -eq $s) { return $null }
+    return ($s -replace "`r`n", "`n")
+}
+
 function New-FixtureJs([string]$Id, [string]$RawJson) {
     # 用原始 json 文本内嵌：不重新序列化，中文保持原样，也省掉大文件的一次解析
     return "window.YR_FIXTURES = window.YR_FIXTURES || {};`nYR_FIXTURES[""$Id""] = $RawJson;`n"
@@ -92,12 +99,12 @@ foreach ($f in $files) {
     }
 
     $jsPath = $f.FullName + '.js'
-    $want = New-FixtureJs $id $raw.TrimEnd()
+    $want = Get-LfText (New-FixtureJs $id $raw.TrimEnd())
     $has = if (Test-Path -LiteralPath $jsPath) { [IO.File]::ReadAllText($jsPath, [Text.Encoding]::UTF8) } else { $null }
     if ($Check) {
         if ($null -eq $has) {
             $broken += "$rel（缺 $([IO.Path]::GetFileName($jsPath))）"
-        } elseif ($has.TrimEnd() -ne $want.TrimEnd()) {
+        } elseif ((Get-LfText $has).TrimEnd() -ne $want.TrimEnd()) {
             $broken += "$rel（$([IO.Path]::GetFileName($jsPath)) 与 json 不一致，重新跑本脚本）"
         }
     } else {
@@ -116,9 +123,9 @@ $indexObj = [ordered]@{
     items  = $items
 }
 $indexPath = Join-Path $Root 'index.json'
-$indexRaw = ($indexObj | ConvertTo-Json -Depth 8)
+$indexRaw = Get-LfText ($indexObj | ConvertTo-Json -Depth 8)
 $indexJsPath = $indexPath + '.js'
-$indexWant = New-FixtureJs 'index' $indexRaw.TrimEnd()
+$indexWant = Get-LfText (New-FixtureJs 'index' $indexRaw.TrimEnd())
 if ($Check) {
     if (-not (Test-Path -LiteralPath $indexPath)) {
         $broken += 'index.json（缺清单）'
@@ -132,7 +139,7 @@ if ($Check) {
     }
     if (Test-Path -LiteralPath $indexJsPath) {
         $hasJs = [IO.File]::ReadAllText($indexJsPath, [Text.Encoding]::UTF8)
-        if ($hasJs.TrimEnd() -ne $indexWant.TrimEnd()) { $broken += 'index.json.js（与 index.json 不一致）' }
+        if ((Get-LfText $hasJs).TrimEnd() -ne $indexWant.TrimEnd()) { $broken += 'index.json.js（与 index.json 不一致）' }
     } else {
         $broken += 'index.json.js（缺文件）'
     }
