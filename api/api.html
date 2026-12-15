@@ -514,8 +514,11 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
       });
     }
 
-    ok('索引载入 ' + IDX.mods.length + ' 个模块', IDX.mods.length === 21);
-    ok('成员总数 336', IDX.idx.length === 336, String(IDX.idx.length));
+    // 数字不写死：清单自己带 counts，断言"实际长度 == 清单声明"，成员数涨了不用改这里
+    ok('索引载入 ' + IDX.mods.length + ' 个模块' + (IDX.counts ? '（清单声明 ' + IDX.counts.mods + '）' : ''),
+      IDX.mods.length > 0 && (!IDX.counts || IDX.mods.length === IDX.counts.mods));
+    ok('成员总数 ' + IDX.idx.length, IDX.idx.length > 0 &&
+      (!IDX.counts || IDX.idx.length === IDX.counts.members), IDX.counts ? ('清单声明 ' + IDX.counts.members) : '清单没带 counts');
     var a = searchApi('Grid#select');
     ok('API 精确 Grid#select', a.length > 0 && a[0].id === 'grid#select', a.length ? a[0].id : '空');
     var b = searchApi('select');

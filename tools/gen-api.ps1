@@ -527,6 +527,10 @@ $index = [ordered]@{
     ver    = $verText
     lang   = 'zh-CN'
     hash   = $hash8
+    counts = [ordered]@{
+        mods    = $mods.Count
+        members = $indexMembers.Count
+    }
     mods   = $indexMods
     idx    = $indexMembers
     kw     = $kwOrdered

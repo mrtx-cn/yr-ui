@@ -121,6 +121,7 @@ api\
 
 ```json
 { "schema":1, "ver":"YRUI 1.0.0", "hash":"a1b2c3d4",
+  "counts":{ "mods":21, "members":337 },
   "mods":[ {"id":"grid","n":"Grid","sup":"Component","c":68,"f":"mod/grid.json"} ],
   "idx":[ {"i":"grid#select","m":"grid","k":"method","s":12},
           {"i":"grid#setdata","m":"grid","k":"method","s":30} ],
@@ -130,6 +131,7 @@ api\
 
 - `idx` 里的 `s` 是该成员在当前模块 JSON 里的序号，用于跳转定位。
 - `kw` 是倒排表，**生成期切好的**，运行期只做查表。
+- `counts` 是生成期写下的自报总数（模块数 / 成员数）。文档站自检拿它跟实际长度比，**不把 21、337 这类数字写进页面**——加一个成员就红一片的自检等于没有自检（`api.html` 初版就是写死 336，新增一个 `allowDanger` 就 12/13）。
 
 单个模块 `mod\grid.json`：
 
@@ -213,7 +215,7 @@ api\
 
 ## 六、体积账
 
-左列是 CrossUI 实测，右列是 YRUI **生成器跑出来的真实数字**（`tools\gen-api.ps1`，2026-12-15，版本 0.2.0-dev，21 个模块 / 336 条成员 / 1021 个关键词，hash `515cbe82`）：
+左列是 CrossUI 实测，右列是 YRUI **生成器跑出来的真实数字**（`tools\gen-api.ps1`，2026-12-15，版本 0.2.0-dev，21 个模块 / 337 条成员 / 1021 个关键词，hash `e02a2570`）：
 
 | 项 | CrossUI 实测 | YRUI 实测 | 计量口径 |
 |---|---|---|---|
