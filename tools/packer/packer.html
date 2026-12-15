@@ -100,6 +100,12 @@
   .deps{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
   .dep{font-family:var(--mono); font-size:11px; background:#eef1f6; border-radius:6px; padding:2px 7px}
   footer{max-width:1240px; margin:0 auto 30px; padding:0 20px; color:var(--ink2); font-size:12px}
+  /* 自检区（?selftest=1 才显示） */
+  #chkPanel[hidden]{display:none}
+  #chk{font-size:13px; line-height:1.95}
+  #chk .ok{color:#1f7a3d; font-weight:600}
+  #chk .no{color:#c0341d}
+  #chk .skip{color:#8a94a6}
 </style>
 </head>
 <body>
@@ -160,6 +166,12 @@
     </div>
   </section>
 </main>
+
+<!-- ===== 视图：自检（地址加 ?selftest=1 才显示） ===== -->
+<section class="panel" id="chkPanel" hidden style="max-width:1240px; margin:0 auto 16px">
+  <div class="panel-h"><span>页面自检</span><span class="hint">?selftest=1 触发；只列失败项与跳过项，全过就一行</span></div>
+  <div class="panel-b" id="chk"></div>
+</section>
 
 <footer>
   <span id="dataNote">体积默认是估算值（gzip）；跑过一次 <code>tools\pack.ps1</code> 后，本页会自动读 <code>dist\manifest.json</code> 换成实测值。file:// 下读不到时，把 <code>dist\manifest.json</code> 直接拖到本页也行。</span>
@@ -580,10 +592,12 @@ function refreshNote(){
 }
 
 renderAll();
-loadControls().then(function(list){
-  if(applyControls(list)){ rebuilRev(); renderAll(); }
+var meta = { src: 0, manifest: 0 };   // 数据来源计数，自检要用
+var ready = loadControls().then(function(list){
+  meta.src = applyControls(list);
+  if(meta.src){ rebuilRev(); renderAll(); }
   return fetch('../dist/manifest.json').then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(m){ if(applyManifest(m)){ renderAll(); } }, function(){ return null; });
+    .then(function(m){ meta.manifest = applyManifest(m); if(meta.manifest){ renderAll(); } }, function(){ return null; });
 }).then(refreshNote, refreshNote);
 
 /* 拖入 manifest.json：file:// 下双击打开也能用实测数 */
@@ -601,6 +615,119 @@ document.addEventListener('drop', function(e){
   };
   fr.readAsText(f);
 });
+
+/* ===== 页面自检（?selftest=1） =====
+   只断言能自证的东西：清单自洽、依赖闭包、体积口径、反查依赖、产物形状、数据来源标注。
+   项数一律从 CONTROLS 现算，不写死 21 —— 以后加控件不该回来改这里。 */
+function selftest(){
+  var out = [], fail = 0, skipN = 0;
+  function ok(n, c, x){ if(c){ out.push({ k:1, t:n }); } else { out.push({ k:0, t:n + (x ? ('：' + x) : '') }); fail++; } }
+  function skip(n){ out.push({ k:2, t:n }); skipN++; }
+
+  var ids = CONTROLS.map(function(c){ return c.id; });
+  ok('控件清单 ' + CONTROLS.length + ' 项，id 无重复', CONTROLS.length > 0 && new Set(ids).size === ids.length);
+
+  var hang = [];
+  CONTROLS.forEach(function(c){ (c.dep || []).forEach(function(d){ if(!BY_ID[d]) hang.push(c.id + '→' + d); }); });
+  ok('依赖无悬空（都指向清单内控件）', hang.length === 0, hang.join(' '));
+
+  ok('必选 ' + MANDATORY.join('/') + ' 都在清单里', MANDATORY.every(function(id){ return !!BY_ID[id]; }));
+
+  var badPre = [];
+  Object.keys(PRESETS).forEach(function(k){ PRESETS[k].forEach(function(id){ if(!BY_ID[id]) badPre.push(k + ':' + id); }); });
+  ok('三个预设引用的控件都存在', badPre.length === 0, badPre.join(' '));
+
+  var gWrap = closure(['grid']);
+  ok('勾 grid 自动带齐 core/util/skin', ['grid','core','util','skin'].every(function(id){ return gWrap.has(id); }));
+
+  var lite = closure(PRESETS.lite);
+  ok('最小包闭包正好 ' + lite.size + ' 项 = 必选集', lite.size === MANDATORY.length && MANDATORY.every(function(id){ return lite.has(id); }));
+
+  var all = order(closure(new Set(ids)));
+  var gOrder = ['内核','桌面壳','表单','容器','表格'];
+  ok('排序按分组单调（内核→桌面壳→表单→容器→表格）', all.every(function(id, i){
+    return i === 0 || gOrder.indexOf(BY_ID[id].g) >= gOrder.indexOf(BY_ID[all[i-1]].g);
+  }));
+
+  var sz = sizeOf(all);
+  ok('全选 ' + all.length + ' 项体积可算且非零（' + sz.total.toFixed(1) + ' KB）', isFinite(sz.js) && isFinite(sz.css) && sz.total > 0);
+  ok('实测 ' + sz.real + ' 项 + 估算 ' + sz.est + ' 项 = 控件数 ' + all.length, sz.real + sz.est === all.length);
+
+  var both = CONTROLS.filter(function(c){ return typeof c.realJs === 'number' && typeof c.budgetJs === 'number'; });
+  if(both.length){
+    var wrong = both.filter(function(c){ return Math.abs(sizeOf([c.id]).js - c.realJs) > 1e-9; }).map(function(c){ return c.id; });
+    ok('体积优先取实测、不把预算当 gzip（' + both.length + ' 项同时有两数）', wrong.length === 0, wrong.join(' '));
+    var over = both.filter(function(c){ return c.realJs > c.budgetJs; }).map(function(c){ return c.id; });
+    ok('实测 gzip 都不超源码预算（压缩后必然小于压缩前）', over.length === 0, over.join(' '));
+  } else {
+    skip('实测优先 / 实测不超预算：清单里没有实测数（先跑 tools\\pack.ps1）');
+  }
+
+  var bak = new Set(state.picked);
+  state.picked = new Set();
+  var mustKept = MANDATORY.every(function(id){ return picks().has(id); });
+  state.picked = bak;
+  ok('清空勾选后必选仍被并入（取消不掉）', mustKept);
+
+  var edge = 0, missRev = [];
+  CONTROLS.forEach(function(c){ (c.dep || []).forEach(function(d){ edge++; if((REV[d] || []).indexOf(c.id) < 0) missRev.push(d + '↑' + c.id); }); });
+  ok('反查依赖覆盖全部 ' + edge + ' 条边', edge > 0 && missRev.length === 0, missRev.join(' '));
+
+  var rows = document.querySelectorAll('#list .row').length;
+  ok('列表行数 ' + rows + ' = 控件数 ' + CONTROLS.length, rows === CONTROLS.length);
+  var mustTag = document.querySelectorAll('#list .row .tag.must').length;
+  ok('必选标记 ' + mustTag + ' 个 = 必选 ' + MANDATORY.length + ' 项', mustTag === MANDATORY.length);
+  var locked = Array.prototype.filter.call(document.querySelectorAll('#list .row input'), function(cb){ return cb.disabled; }).length;
+  ok('锁定复选框 ' + locked + ' 个（必选 + 依赖带入都不给取消）', locked >= MANDATORY.length);
+
+  var parsed = null;
+  try { parsed = JSON.parse(document.getElementById('outJson').textContent); } catch(e){}
+  ok('组包清单是合法 JSON', !!parsed);
+  if(parsed){
+    var expect = closure(picks()).size;   // 按当前勾选算，不是全选
+    ok('清单控件数 ' + parsed.controls.length + ' = 当前闭包 ' + expect, parsed.controls.length === expect);
+    ok('清单带 mandatory 与 budgetKB', Array.isArray(parsed.mandatory) && typeof parsed.budgetKB === 'number');
+    ok('CSS 分片 ' + parsed.cssChunks.length + ' 片与控件成对同数', parsed.cssChunks.length === parsed.controls.length);
+  }
+
+  // 拖入 manifest 的通路：喂假数据，确认只覆盖实测值、不动预算，测完还原
+  var probe = CONTROLS[0], oldReal = probe.realJs, oldFrom = probe.realFrom, oldBudget = probe.budgetJs;
+  var hit = applyManifest({ chunks: [ { id: probe.id, gzipKB: 0.01, cssGzipKB: 0.02 } ] });
+  ok('拖入 manifest 能覆盖实测值（' + probe.id + ' → 0.01）且不动预算', hit === 1 && probe.realJs === 0.01 && probe.budgetJs === oldBudget);
+  if(oldReal === undefined){ delete probe.realJs; } else { probe.realJs = oldReal; }
+  if(oldFrom === undefined){ delete probe.realFrom; } else { probe.realFrom = oldFrom; }
+
+  var note = document.getElementById('dataNote').textContent || '';
+  if(meta.src){
+    ok('数据来源标注「' + meta.src + '/' + CONTROLS.length + ' 项来自源码」', note.indexOf(meta.src + '/' + CONTROLS.length + ' 项来自源码') >= 0);
+  } else {
+    skip('数据来源标注：目录里没有 controls.json.js，页面用兜底估算——跑一次 tools\\pack.ps1 再验');
+  }
+
+  ok('汇总「已选控件」与 picks 同源（' + document.getElementById('kCnt').textContent + '）',
+    document.getElementById('kCnt').textContent.indexOf(String(picks().size)) === 0);
+
+  document.getElementById('chkPanel').hidden = false;
+  var host = document.getElementById('chk');
+  host.innerHTML = '';
+  var head = document.createElement('div');
+  head.className = fail ? 'no' : 'ok';
+  var passed = out.length - skipN - fail;
+  head.textContent = fail
+    ? ('页面自检：' + passed + ' / ' + (out.length - skipN) + ' 项通过，' + fail + ' 项失败' + (skipN ? '，' + skipN + ' 项跳过' : ''))
+    : ('页面自检：' + passed + ' 项全过' + (skipN ? '（' + skipN + ' 项跳过）' : ''));
+  host.appendChild(head);
+  out.forEach(function(o){
+    if(o.k === 1) return;
+    var d = document.createElement('div');
+    d.className = o.k === 0 ? 'no' : 'skip';
+    d.textContent = (o.k === 0 ? '× ' : '· ') + o.t;
+    host.appendChild(d);
+  });
+  window.__selftest = { total: out.length - skipN, fail: fail, skip: skipN };   // 留给命令行/无头取数
+}
+
+if(location.search.indexOf('selftest=1') >= 0){ ready.then(selftest, selftest); }
 </script>
 </body>
 </html>
