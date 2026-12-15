@@ -25,6 +25,8 @@
 <link rel="stylesheet" href="../src/form/combo.css">
 <link rel="stylesheet" href="../src/form/date.css">
 <link rel="stylesheet" href="../src/table/grid.css">
+<link rel="stylesheet" href="../src/container/layout.css">
+<link rel="stylesheet" href="../src/container/tabs.css">
 <style>
   body {
     margin: 0;
@@ -110,6 +112,8 @@
 <script src="../src/form/combo.js"></script>
 <script src="../src/form/date.js"></script>
 <script src="../src/table/grid.js"></script>
+<script src="../src/container/layout.js"></script>
+<script src="../src/container/tabs.js"></script>
 <script>
   (function () {
     'use strict';
@@ -294,17 +298,99 @@
           }).join(',');
         }, 'n1,n2,n3,n4,n5');
 
-        // children 挂在控件节点上：E1 才做插槽，现在必须忽略并告警
+        // children 挂在控件节点上：写明了 slot 才落进槽，不写或槽不存在就不硬塞
         var spare = document.createElement('div');
         document.body.appendChild(spare);
         return UI.page({
-          children: [{
-            id: 'x1', type: 'input', props: { value: 'a' }, children: [{ id: 'x2', type: 'input' }]
-          }]
+          children: [
+            { id: 'x1', type: 'input', props: { value: 'a' }, children: [{ id: 'x2', type: 'input' }] },
+            {
+              id: 'l1',
+              type: 'layout',
+              props: { panes: [{ id: 'nav', title: '目录', size: 190 }, { id: 'main', fill: true }] },
+              children: [{
+                id: 'y1',
+                type: 'input',
+                slot: 'nav',
+                props: { value: '落在左栏' },
+                layout: { x: 8, y: 8, w: 160, h: 30 }
+              }]
+            },
+            {
+              id: 'l2',
+              type: 'layout',
+              props: { panes: [{ id: 'only', fill: true }] },
+              children: [{ id: 'y2', type: 'input', slot: 'nope', props: { value: '槽不存在' } }]
+            },
+            {
+              id: 't1',
+              type: 'tabs',
+              props: {
+                items: [{ id: 'ta', title: '基本' }, { id: 'tb', title: '明细' }],
+                active: 'tb'
+              },
+              children: [{
+                id: 'y3',
+                type: 'input',
+                slot: 'ta',
+                props: { value: '落在第一个标签' },
+                layout: { x: 6, y: 6, w: 180, h: 30 }
+              }]
+            }
+          ]
         }, spare).then(function (h) {
-          one('控件节点上的子节点被忽略（插槽留 E1）', function () {
-            return h.el.querySelectorAll('[data-yr-id]').length;
-          }, '1'); // 只有 x1 自己；x2 不该出现
+          /**
+           * 按 data-yr-id 找渲染出来的节点元素。
+           * @param {string} id 节点 id
+           * @returns {Element} 元素
+           */
+          function el(id) {
+            return h.el.querySelector('[data-yr-id="' + id + '"]');
+          }
+          /**
+           * 节点元素最近的一层容器类名 + 该层的 id 标识。
+           * @param {Element} node 节点元素
+           * @param {string} sel 容器选择器
+           * @param {string} attr 取哪个属性当标识
+           * @returns {string} 标识，找不到给 '-'
+           */
+          function around(node, sel, attr) {
+            var box = node && node.closest(sel);
+            return box ? (box.getAttribute(attr) || '-') : '-';
+          }
+
+          one('控件节点没写 slot：子节点不进画面', function () {
+            return h.el.querySelectorAll('[data-yr-id="x2"]').length;
+          }, '0');
+          one('layout 的子节点落进指定分栏', function () {
+            return around(el('y1'), '.yr-layout__pane', 'data-id');
+          }, 'nav');
+          one('落进去的是那块栏的正文区，不是整块栏', function () {
+            var box = el('y1') && el('y1').parentNode;
+            return box ? box.className : '-';
+          }, 'yr-layout__bd');
+          one('槽名对不上（slot=nope）：子节点不进画面', function () {
+            return h.el.querySelectorAll('[data-yr-id="y2"]').length;
+          }, '0');
+          one('layout.slotKeys() 就是各栏 id', function () {
+            var l = h.nodes.filter(function (n) { return n.id === 'l1'; })[0];
+            return l.inst.slotKeys().join(',');
+          }, 'nav,main');
+          one('tabs 的子节点落进指定标签页', function () {
+            return around(el('y3'), '.yr-tabs__pane', 'data-id');
+          }, 'ta');
+          one('没激活的那个标签页里的内容仍处于隐藏态', function () {
+            var pane = el('y3') && el('y3').closest('.yr-tabs__pane');
+            return pane ? pane.hidden + '' : '-';
+          }, 'true');
+          one('tabs.slotKeys() 就是各标签 id', function () {
+            var t = h.nodes.filter(function (n) { return n.id === 't1'; })[0];
+            return t.inst.slotKeys().join(',');
+          }, 'ta,tb');
+          one('槽里的控件也是真控件（不是死 HTML）', function () {
+            var y1 = h.nodes.filter(function (n) { return n.id === 'y1'; })[0];
+            return (y1.inst && y1.inst.constructor === UI.input) + '/' + UI.instanceOf(y1.el).getValue();
+          }, 'true/落在左栏');
           h.destroy();
           if (spare.parentNode) { spare.parentNode.removeChild(spare); }
 

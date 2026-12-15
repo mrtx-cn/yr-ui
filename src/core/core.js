@@ -696,6 +696,33 @@
       var made = [];
 
       /**
+       * 把控件节点的孩子按各自声明的 slot 分派到槽里。逐个落而不是按槽分组：
+       * 同一槽里的先后顺序就是 schema 里的顺序，分组会打乱它。
+       * @param {Array<Object>} list 子节点
+       * @param {Object} inst 父控件的实例
+       * @param {Element} hostEl 父控件宿主（只在告警里用）
+       * @returns {void}
+       */
+      function split(list, inst, hostEl) {
+        var miss = 0;
+        for (var i = 0; i < list.length; i++) {
+          var kid = list[i];
+          if (!kid) { continue; }
+          var slotEl = kid.slot && typeof inst.slot === 'function' ? inst.slot(kid.slot) : null;
+          if (slotEl) {
+            draw([kid], slotEl);
+          } else {
+            miss++;
+            UI.ext('log@1')('warn', '容器插槽对不上：' + (kid.type || '分组') +
+              ' 的 slot=' + (kid.slot || '没写'), hostEl);
+          }
+        }
+        if (miss) {
+          UI.ext('log@1')('warn', '有 ' + miss + ' 个子节点没落进槽，已跳过', hostEl);
+        }
+      }
+
+      /**
        * 逐节点渲染。分组节点自己就是个 div；控件节点的 el 直接交给构造器当宿主，
        * 这样生成出来的 DOM 与手工 `new` 完全一致（E0 的判据）。
        * @param {Array<Object>} list 节点数组
@@ -734,8 +761,9 @@
             rec.inst = new ctor(el, node.props || {});
             INSTANCES.set(el, rec.inst);
             if (kids.length) {
-              UI.ext('log@1')('warn',
-                '容器插槽未实现（E1），忽略 ' + node.type + ' 的子节点 ' + kids.length + ' 个', el);
+              // 控件节点的孩子各自写 slot 指名落哪个槽（见 docs 第五节）：
+              // 槽由控件自己给（slot(key) 返回元素），给不出就不硬塞——塞了也看不见
+              split(kids, rec.inst, el);
               kids = [];
             }
           }

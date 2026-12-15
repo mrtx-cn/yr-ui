@@ -4,7 +4,7 @@
  * @name        布局
  * @group       容器
  * @dep         core,skin
- * @size-budget 6.8 3
+ * @size-budget 7.0 3
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -323,6 +323,26 @@
    */
   Layout.prototype._paneEl = function (id) {
     return this.host.querySelector('.yr-layout__pane[data-id="' + id + '"]');
+  };
+
+  /**
+   * 槽：某块分栏的正文区（key 就是栏 id）。给 `UI.page` 放子节点用。
+   * @param {string} key 栏 id
+   * @returns {Element|null} 正文元素
+   */
+  Layout.prototype.slot = function (key) {
+    var pane = this._paneEl(key);
+    return pane ? pane.querySelector('.yr-layout__bd') : null;
+  };
+
+  /**
+   * 现有槽清单（每块栏一个）。
+   * @returns {Array<string>} 槽键
+   */
+  Layout.prototype.slotKeys = function () {
+    return this.panes.map(function (p) {
+      return p.id;
+    });
   };
 
   /**

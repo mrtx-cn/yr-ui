@@ -4,7 +4,7 @@
  * @name        标签页
  * @group       容器
  * @dep         core,util,skin
- * @size-budget 6.5 2
+ * @size-budget 6.8 2
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -184,6 +184,7 @@
       var p = document.createElement('div');
       p.className = 'yr-tabs__pane';
       p.id = 'yr-pane-' + self._seq + '-' + it.id;
+      p.dataset.id = it.id;
       p.setAttribute('role', 'tabpanel');
       p.hidden = true;
       if (it.content instanceof Element) {
@@ -256,6 +257,31 @@
    */
   Tabs.prototype._tabEl = function (id) {
     return this.bar.querySelector('[data-id="' + id + '"]');
+  };
+
+  /**
+   * 槽：某个标签页的面板（key 就是标签 id）。给 `UI.page` 放子节点用。
+   * @param {string} key 标签 id
+   * @returns {Element|null} 面板元素
+   */
+  Tabs.prototype.slot = function (key) {
+    var panes = this.body.querySelectorAll('.yr-tabs__pane');
+    for (var i = 0; i < panes.length; i++) {
+      if (panes[i].dataset.id === key) {
+        return panes[i];
+      }
+    }
+    return null;
+  };
+
+  /**
+   * 现有槽清单（每个标签页一个）。
+   * @returns {Array<string>} 槽键
+   */
+  Tabs.prototype.slotKeys = function () {
+    return this.items.map(function (it) {
+      return it.id;
+    });
   };
 
   /**
