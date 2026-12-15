@@ -162,6 +162,8 @@ function Invoke-Case([string]$Query) {
         throw "抓不到结果表（DOM 长度 $($html.Length)）。Edge 输出：$($stderr.Trim())"
     }
     $metrics = [ordered]@{}
+    # 原值另存一份：合并多次采样时要靠量纲（带不带 ms）决定取最小还是取最大
+    $units = @{}
     foreach ($tr in [regex]::Matches($m.Groups[1].Value, '(?s)<tr>(.*?)</tr>')) {
         $cells = [regex]::Matches($tr.Groups[1].Value, '(?s)<td[^>]*>(.*?)</td>')
         if ($cells.Count -lt 2) { continue }
@@ -170,11 +172,37 @@ function Invoke-Case([string]$Query) {
         $val = [Net.WebUtility]::HtmlDecode(($cells[1].Groups[1].Value -replace '<[^>]+>', '')).Trim()
         if (-not $name) { continue }
         $metrics[$name] = Get-MetricValue $val
+        $units[$name] = $val
     }
     if ($metrics.Count -eq 0) {
         throw '结果表抓到了但一行都没解析出来（页面结构变了？）。'
     }
-    return $metrics
+    return [PSCustomObject]@{ values = $metrics; units = $units }
+}
+
+function Merge-Runs([object[]]$Runs) {
+    # 同一场景采样多次后合并：耗时类（原值带 ms）取最小，CLS 取最大，其余取首次数值。
+    # 为什么要取最小：无头单次测量被机器瞬时负载带得很凶（同一天同一版实测 22～35ms，
+    # 差一倍），拿单次判失败等于拿噪声判失败。取最优值才是"这套代码能做到多快"；
+    # 真劣化时最优值一样会抬高，所以漏判不了。
+    $first = $Runs[0]
+    $merged = [ordered]@{}
+    foreach ($name in $first.values.Keys) {
+        $sel = $null
+        foreach ($r in $Runs) {
+            if (-not $r.values.Contains($name)) { continue }
+            $v = [double]$r.values[$name]
+            $raw = [string]$r.units[$name]
+            if ($null -eq $sel) { $sel = $v; continue }
+            if ($raw -match 'ms') {
+                if ($v -lt $sel) { $sel = $v }
+            } elseif ($name -like '*CLS*') {
+                if ($v -gt $sel) { $sel = $v }
+            }
+        }
+        if ($null -ne $sel) { $merged[$name] = $sel }
+    }
+    return $merged
 }
 
 $cases = [ordered]@{}
@@ -184,23 +212,36 @@ Write-Host ''
 Write-Host 'YRUI 性能门禁　根目录：' -NoNewline
 Write-Host $repoRoot
 Write-Host ('  ' + ('-' * 62))
+$repeats = 3
+if ($null -ne $cfg.repeats) { $repeats = [int]$cfg.repeats }
+if ($repeats -lt 1) { $repeats = 1 }
 Write-Host "  基线：$($cfg.baseline)　劣化阈值 $([int]([double]$cfg.regress * 100))%　版本 $verText"
+Write-Host "  每场景采样 $repeats 次，耗时取最优（无头单次抖动可达一倍）"
 Write-Host ''
 
 foreach ($case in @($cfg.cases)) {
     $query = ([string]$case.query).Replace('{ms}', [string]$cfg.caseMs)
     if (-not $Quiet) { Write-Host "  采集场景 $($case.id) …" -NoNewline }
-    try {
-        $metrics = Invoke-Case $query
-    } catch {
-        Write-Host ''
-        Write-Host "  [失败] $($case.id)：$($_.Exception.Message)" -ForegroundColor Red
+    $runs = @()
+    for ($k = 1; $k -le $repeats; $k++) {
+        try {
+            $runs += (Invoke-Case $query)
+        } catch {
+            Write-Host ''
+            Write-Host "  [失败] $($case.id) 第 $k 次：$($_.Exception.Message)" -ForegroundColor Red
+            break
+        }
+        if (-not $Quiet) { Write-Host ('.') -NoNewline }
+    }
+    if ($runs.Count -eq 0) {
         $failures += "$($case.id) 采集失败"
+        Write-Host ''
         continue
     }
+    $metrics = Merge-Runs $runs
     $cases[$case.id] = $metrics
     if (-not $Quiet) {
-        Write-Host (' ' + $metrics.Count + ' 项指标')
+        Write-Host (' ' + $metrics.Count + ' 项指标' + $(if ($runs.Count -gt 1) { '（' + $runs.Count + ' 次合并）' } else { '' }))
     }
 }
 
@@ -214,7 +255,7 @@ $record = [ordered]@{
     at    = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     ver   = $verText
     edge  = $exe
-    note  = '无头采集；帧类指标不进无头门禁（见 tools\bench.config.json 的 ignoreKeys）'
+    note  = "无头采集，每场景 $repeats 次取最优；帧类指标不进无头门禁（见 tools\bench.config.json 的 ignoreKeys）"
     cases = $cases
 }
 
@@ -223,7 +264,9 @@ if (-not (Test-Path -LiteralPath $outDir)) {
     New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 }
 $outPath = Join-Path $outDir ($stamp + '.json')
-[IO.File]::WriteAllText($outPath, ($record | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
+# 换行统一 LF：ConvertTo-Json 在 Windows PowerShell 下带 CRLF，入仓的基线必须跟仓库其余文件一致
+$jsonText = ($record | ConvertTo-Json -Depth 6) -replace "`r`n", "`n"
+[IO.File]::WriteAllText($outPath, $jsonText, (New-Object Text.UTF8Encoding($false)))
 Write-Host "  本次结果：$outPath"
 Write-Host ''
 
@@ -236,7 +279,7 @@ if ($Update) {
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
-    [IO.File]::WriteAllText($baselinePath, ($record | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($baselinePath, (($record | ConvertTo-Json -Depth 6) -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding($false)))
     Write-Host "  基线已更新：$baselinePath" -ForegroundColor Green
     Write-Host ''
 }
@@ -316,7 +359,7 @@ if (Test-Path -LiteralPath $baselinePath) {
 if ($failures.Count -gt 0) {
     Write-Host '性能门禁不通过：' -ForegroundColor Red
     foreach ($f in $failures) { Write-Host "  - $f" -ForegroundColor Red }
-    Write-Host '  确认是真实劣化还是机器抖动：连续跑三次，都超才处理；确认后要么修代码，要么 -Update 认新基线。' -ForegroundColor DarkYellow
+    Write-Host "  已按每场景 $repeats 次取最优判定，仍红就是真劣化：要么修代码，要么 -Update 认新基线。" -ForegroundColor DarkYellow
     exit 1
 }
 
