@@ -22,7 +22,37 @@ const path = require('path');
 const SIZES = ['375x667', '402x874', '430x932', '568x320', '667x375', '812x375'];
 const PORT = 2828;
 const PAGE = 'file:///' + path.join(__dirname, '..', 'dev', 'six-baseline.html').replace(/\\/g, '/');
-const FF = process.env.YRUI_FIREFOX || 'D:\\Mozilla Firefox\\firefox.exe';
+
+// Firefox 在哪儿：环境变量优先（CI 与换机器的场合都靠它），否则按常见位置挑第一个存在的。
+// 只写死一条路径的写法在 CI 上必栽——runner 的 Firefox 在 Program Files，本机在 D 盘。
+const FF_CANDIDATES = [
+  process.env.YRUI_FIREFOX,
+  'D:\\Mozilla Firefox\\firefox.exe',
+  'C:\\Program Files\\Mozilla Firefox\\firefox.exe',
+  'C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe',
+  '/usr/bin/firefox',
+  '/usr/lib/firefox/firefox',
+  '/Applications/Firefox.app/Contents/MacOS/firefox'
+];
+
+/**
+ * 挑一个真存在的 Firefox。
+ * @returns {string} 路径（环境变量给了就直接用，不再探）
+ */
+function pickFirefox() {
+  const env = process.env.YRUI_FIREFOX;
+  if (env) {
+    // 指过去但不存在：直接报，别让它变成一句 "spawn ENOENT"
+    if (!fs.existsSync(env)) { throw new Error('YRUI_FIREFOX 指的路径不存在：' + env); }
+    return env;
+  }
+  const hit = FF_CANDIDATES.filter(Boolean).find((p) => fs.existsSync(p));
+  if (!hit) {
+    throw new Error('找不到 Firefox：设 YRUI_FIREFOX 指过去，或装到常见位置（已试 ' +
+      FF_CANDIDATES.filter(Boolean).join('、') + '）');
+  }
+  return hit;
+}
 
 /**
  * 长度前缀 JSON 解码器（marionette 协议：`<长度>:<json>`）。
@@ -117,8 +147,10 @@ function sleep(ms) {
  */
 async function main() {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'yrui-six-'));
-  const ff = spawn(FF, ['--headless', '--no-remote', '--profile=' + prof, '--marionette',
+  const ff = spawn(pickFirefox(), ['--headless', '--no-remote', '--profile=' + prof, '--marionette',
     '--window-size=1200,900'], { stdio: 'ignore' });
+  // 起不来时 spawn 走的是异步 error 事件，不接住整个进程会崩；底下 waitPort 会给一句人话
+  ff.on('error', () => {});
   let cli = null;
   try {
     cli = await waitPort(PORT, 20000);
