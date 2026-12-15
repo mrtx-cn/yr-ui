@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Added
+- **整站导出**（`ED.exportSite` + `ED.shell.writeSite` + 菜单 文件 → 导出整站… `Ctrl+Shift+W`）：工程每一页各出一份 HTML，外加一个目录页（左边页名单、右边 iframe，点一下换一页，零脚本依赖）。产物是一叠静态文件，双击 `index.html` 就能一页页点过去——投标、验收、交付都认这个形态。`inline` 模式每页自带运行时、互不依赖；`linked` 模式共用一份 `src/`，顺手把运行时正文也落盘（`assets` 里本来就有全文，不去再读磁盘）。页文件名按 id 规整（`[a-z0-9_-]`，纯中文 id 退成 `page-N`）、撞名加序号。选目录走 nw 的 `<input nwdirectory>`，逐份 `writeFileSync`、子目录自动建，中途失败就报出哪几份没落盘——半份站点比一份都不写更害人。**只在桌面壳里做**：浏览器没有"写一整个目录"的能力，逐份弹下载框会弹十几次，宁可明说"要用桌面壳"，不做一个半残的下载版。示例三步走：3 页 = 4 份（index + customers + orders + d3，每页 467 KB），真 Gecko 从 `file://` 直开、目录与页内渲染都正常。
+
 ### Changed
 - **编辑器宿主页拆件**（`editor\canvas.html` 849 行 / 28.4 KB → **200 行 / 10.9 KB**）：18 KB 的接线代码搬进 `editor\canvas-page.js`，开局示例页（客户台账那 50 行数据）搬进 `editor\demo.js`（`ED.demo()`，**每回返新的一份**——画布会就地改这棵树，给同一份的话第二次打开已经是被改过的样子）。拆分只走 `<script src>`，**不用 fetch**：`file://` 下 XHR 一律失败，读外部片段等于让编辑器在浏览器里打不开。踩了两个坑：① 换 `<script src>` 时把 `main.js` 那一行一起丢了 → `ED.shell` 不存在，页面报 `reading 'auto'`、画布空白，真 Gecko 截图一眼看出来；② 把内联 `<style>` 同时抽成 `editor\canvas.css` 后风格门禁开始扫它，**CSS04（不许写死 px）** 当场报 50 多条——编辑器三栏的几何就是像素语义，这条规则是给 `src\` 的皮肤写的，于是样式退回宿主页内联（HTML 里的 `<style>` 不进 CSS04），只留脚本拆件。顺带补上 `tools\nw-pack.ps1` 的遗漏：`export.js` 从没进过打包清单（打包版「导出预览」按钮会直接报错），现在 `canvas-page.js` / `demo.js` / `export.js` 都在册，清单条数改从 `$appFiles.Count` 现读。
 
