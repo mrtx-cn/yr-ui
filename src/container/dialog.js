@@ -4,7 +4,7 @@
  * @name        对话框
  * @group       容器
  * @dep         core,util,skin
- * @size-budget 8.5 3
+ * @size-budget 8.5 3.2
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */

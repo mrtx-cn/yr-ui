@@ -80,3 +80,9 @@
   font-family: var(--yr-font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* 触屏没有 hover：任务栏项按下即亮，跟 hover 同一档 */
+.yr-taskbar__item:active {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}

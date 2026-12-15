@@ -8,13 +8,14 @@
 #   6. 体积门禁  tools\check-size.ps1
 # 可选环（默认不跑，免得 CI 的"六环"口径跟着变）：
 #   -All        + 可读性门禁（check-a11y）+ 全球化门禁（check-global）
+#   -WithTouch  + 触屏门禁（touch-check，要起无头 Firefox 造一台"假手机"）
 #   -WithBench  + 性能门禁（bench，要起无头浏览器、比基线，机器慢就抖）
 # 退出码：0 全过 / 1 任一环失败
 # 用法： powershell -File tools\check-all.ps1
 #        powershell -File tools\check-all.ps1 -Only desk     （只组这个包）
 #        powershell -File tools\check-all.ps1 -SkipPack      （只查已生成的 manifest）
 #        powershell -File tools\check-all.ps1 -All           （连静态的可读性/全球化一起）
-#        powershell -File tools\check-all.ps1 -All -WithBench
+#        powershell -File tools\check-all.ps1 -All -WithTouch -WithBench
 # 规范来源： docs\测试与数据.md、docs\组包规范.md 第八节、docs\扩展接口约定.md 第一节、
 #           docs\许可合规与浏览器基线.md 第二节、docs\全球化约定.md 第四节
 # =====================================================================
@@ -23,6 +24,7 @@ param(
     [string]$Only = '',
     [switch]$SkipPack,
     [switch]$All,
+    [switch]$WithTouch,
     [switch]$WithBench
 )
 
@@ -81,6 +83,7 @@ $packScript = Join-Path $root 'tools\pack.ps1'
 $sizeScript = Join-Path $root 'tools\check-size.ps1'
 $a11yScript = Join-Path $root 'tools\check-a11y.ps1'
 $globalScript = Join-Path $root 'tools\check-global.ps1'
+$touchScript = Join-Path $root 'tools\touch-check.ps1'
 $benchScript = Join-Path $root 'tools\bench.ps1'
 
 Step '风格门禁' { & $psExe -NoProfile -File $styleScript }
@@ -98,6 +101,9 @@ if (-not $SkipPack) {
 if ($All) {
     Step '可读性门禁' { & $psExe -NoProfile -File $a11yScript }
     Step '全球化门禁' { & $psExe -NoProfile -File $globalScript }
+}
+if ($WithTouch) {
+    Step '触屏门禁' { & $psExe -NoProfile -ExecutionPolicy Bypass -File $touchScript }
 }
 if ($WithBench) {
     Step '性能门禁' { & $psExe -NoProfile -File $benchScript }

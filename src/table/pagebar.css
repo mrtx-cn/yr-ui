@@ -4,7 +4,7 @@
  * @name        分页器样式
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 0 1.4
+ * @size-budget 0 1.7
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -91,4 +91,10 @@
   width: calc(var(--yr-size-ctl-h-sm) * 1.6);
   padding: 0 var(--yr-space-1);
   text-align: center;
+}
+
+/* 触屏没有 hover：页码键按下去要有反应 */
+.yr-pagebar__b:active:not(:disabled) {
+  border-color: var(--yr-color-accent);
+  color: var(--yr-color-accent);
 }

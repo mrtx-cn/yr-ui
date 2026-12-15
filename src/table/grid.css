@@ -718,3 +718,12 @@
     opacity: 1;
   }
 }
+
+/* 触屏没有 hover：行按下给一层底、重试按钮按下去变边，手指才有落点感 */
+.yr-grid__row:active .yr-grid__td {
+  --g-rb: var(--yr-color-surface-2);
+}
+
+.yr-grid__retry:active {
+  border-color: var(--yr-color-accent);
+}

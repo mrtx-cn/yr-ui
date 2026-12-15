@@ -270,3 +270,14 @@
   block-size: calc(var(--yr-size-ctl-h) + var(--yr-space-1));
   font-size: var(--yr-font-size-lg);
 }
+
+/* 触屏没有 hover：窗口控件按下去必须看得见——手机上这是唯一能点的地方 */
+.yr-win__btn:active {
+  background: var(--yr-color-accent-weak);
+  color: var(--yr-color-accent);
+}
+
+.yr-win__btn[data-act="close"]:active {
+  background: var(--yr-color-danger-weak);
+  color: var(--yr-color-danger);
+}

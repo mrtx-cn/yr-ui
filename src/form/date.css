@@ -230,3 +230,23 @@
   background: var(--yr-color-accent-weak);
   border-color: var(--yr-color-accent);
 }
+
+/* 触屏没有 hover：日历格子、翻月、确定键按下去都要有反应 */
+.yr-date__cell:active,
+.yr-date__unit:active {
+  background: var(--yr-color-surface-2);
+}
+
+.yr-date__cell.is-off:active {
+  background: none;
+}
+
+.yr-date__nav:active,
+.yr-date__title:active {
+  background: var(--yr-color-surface-2);
+}
+
+.yr-date__btn:active {
+  background: var(--yr-color-accent-weak);
+  border-color: var(--yr-color-accent);
+}

@@ -171,6 +171,12 @@
   color: var(--yr-color-danger);
 }
 
+/* 触屏没有 hover，按下去得当场变：把删除键压成实心红 */
+.yr-upload__x:active {
+  background: var(--yr-color-danger);
+  color: var(--yr-color-fg-invert);
+}
+
 .yr-upload__x svg {
   inline-size: 100%;
   block-size: 100%;

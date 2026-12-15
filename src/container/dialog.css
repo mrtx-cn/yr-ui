@@ -4,7 +4,7 @@
  * @name        对话框样式
  * @group       容器
  * @dep         core,util,skin
- * @size-budget 0 3
+ * @size-budget 0 3.2
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -189,4 +189,14 @@ html.yr-dlg-lock body {
   .yr-dlg__panel {
     width: 100%;
   }
+}
+
+/* 触屏没有 hover：关窗与底部按钮按下要有反应 */
+.yr-dlg__x:active {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}
+
+.yr-dlg__btn:active {
+  background: var(--yr-color-surface-2);
 }

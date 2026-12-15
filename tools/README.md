@@ -17,9 +17,11 @@
 | `six-shot.ps1` | 把一页产物按六档尺寸（375×667 / 402×874 / 430×932 / 568×320 / 667×375 / 812×375）各拍一张，并拼 `index.html` 联络表：`-Page` / `-Out` / `-Sizes` / `-Firefox`。用**真 Firefox** 而不是 Edge——无头 Edge 窗口有最小宽度（传 360 实际是 496），量不了手机档；每档换干净 profile，共用会让后一个进程挤前一个、静默不出图 | **已实现** |
 | `six-baseline.ps1` | 六档尺寸**回归**（不是截图）：真 Gecko 里逐档量可见列数 / 完整可见行数 / 分页数 / 任务栏高，跟 `testdata\expected\mobile-six.json` 比，对不上退出 1。`-Record` 实测回填基线、`-Show` 只打印、`-Firefox` 换浏览器路径。数字口径见 `docs\测试与数据.md` 5.3 | **已实现** |
 | `six-baseline.js` | 上一条的驱动：最小 marionette 客户端（长度前缀 JSON over TCP 2828，零依赖）+ 逐档把样张塞进精确尺寸 iframe 去量。`--json` 给上层脚本吃。**为什么不用 Playwright**：它的 Firefox 引擎底层就是 marionette，装它要拽上百兆浏览器，量这四个数用不着 | **已实现** |
+| `touch-check.ps1` | 触屏**门禁**：真 Gecko 里把设备造成触屏（粗指针、无悬停），验 14 个可点控件的 `:active` 按压态、控件高度 36px，外加一条反向断言「不许把可见性挂在 `:hover` 上」。`-Shot` 顺手截清单配图。口径见 `docs\测试与数据.md` 5.4 | **已实现** |
+| `touch-check.js` / `marionette.js` | 上一条的驱动 + 共用 marionette 客户端（`launch` / `sleep` / `pickFirefox`，六档与触屏共用一份，别再各写一套） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过。`-All` 追加可读性 + 全球化（八环），`-WithBench` 再追加性能（九环） | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过。`-All` 追加可读性 + 全球化（八环），`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能 | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
 | `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
@@ -341,6 +343,24 @@ powershell -File tools\six-baseline.ps1 -Show      # 只打印
 1. **不装 Playwright**。它的 Firefox 引擎底层就是 marionette——同一套协议，装它要拽上百兆浏览器。手写一个长度前缀 JSON 的客户端（TCP 2828）就能 `WebDriver:NewSession` / `Navigate` / `ExecuteScript`。
 2. **无头 Firefox 的窗口有最小宽度**（实测传 375 得到 500），手机档根本设不进去。所以样张装在**精确尺寸的 iframe** 里量，媒体查询照样按框宽生效。`file://` 下父子页不同源，数字靠 `postMessage` 递出来，父页不去读 `contentWindow`。
 3. **marionette 的响应是 `[1, id, error, result]`**，结果在**第 4 个元素**。按 `msg[2]` 取会一直拿到 `null`，表现为"六档全没量到"——第一次就这么栽的。另外同一页里连换 iframe 地址，第二档起拿不到回报，干脆**每档整页重开一次**，慢几百毫秒但不会假阴性。
+
+客户端已抽到 `tools\marionette.js`（`launch` / `sleep` / `pickFirefox`），六档与触屏两件量具共用一份，别再各写一套。
+
+## 触屏门禁（`touch-check.ps1`）
+
+验收口径 4：`:hover` 被屏蔽的环境下，圆点、小条、窗口控件仍要有反馈。桌面看不出来的东西，得有一台"假手机"盯着。
+
+```powershell
+powershell -File tools\touch-check.ps1              # 跑 18 项（有项不过退出 1）
+powershell -File tools\touch-check.ps1 -Shot a.png  # 顺手截一张清单配图
+```
+
+链路：`touch-check.ps1` → `touch-check.js`（起无头 Firefox 带触屏首选项）→ `dev\touch-test.html`（18 项断言，回报 `window.__touch()`）。
+
+两个坑：
+
+1. **触屏首选项是位标志**，`1` 粗指针、`2` 精指针、`4` 有悬停；鼠标 `6`、手机 `1`。写 `0` 是"没有指针"（`pointer: none`），`(pointer: coarse)` 照样不匹配，还会连带控件高度抬不起来。
+2. **首选项必须在启动前写进 profile 的 `user.js`**。会话建立时塞 `moz:firefoxOptions.prefs` 是 geckodriver 干的活，marionette 自己不理，静默不生效——会误以为"模拟成功了"。
 
 ## 图标（`make-icon.ps1`）
 

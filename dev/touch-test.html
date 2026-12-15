@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 触屏反馈自检</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/shell/taskbar.css">
+<link rel="stylesheet" href="../src/shell/pager.css">
+<link rel="stylesheet" href="../src/shell/icons.css">
+<link rel="stylesheet" href="../src/container/dialog.css">
+<link rel="stylesheet" href="../src/container/tabs.css">
+<link rel="stylesheet" href="../src/container/layout.css">
+<link rel="stylesheet" href="../src/container/tree.css">
+<link rel="stylesheet" href="../src/container/menu.css">
+<link rel="stylesheet" href="../src/container/tip.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/form/combo.css">
+<link rel="stylesheet" href="../src/form/date.css">
+<link rel="stylesheet" href="../src/form/editor.css">
+<link rel="stylesheet" href="../src/form/upload.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<link rel="stylesheet" href="../src/table/pagebar.css">
+<style>
+  /* 这页只输出结论，样式越少越好：万一结论被样式盖住了，等于没验 */
+  body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size);
+  }
+  h1 {
+    margin: 0 0 var(--yr-space-3);
+    font-size: var(--yr-font-size-title);
+  }
+  .line {
+    padding: var(--yr-space-1) 0;
+    font-family: var(--yr-font-mono);
+  }
+  .line.is-bad {
+    color: var(--yr-color-danger);
+  }
+  .sum {
+    margin-top: var(--yr-space-4);
+    font-size: var(--yr-font-size-lg);
+  }
+</style>
+</head>
+<body>
+<h1>触屏反馈自检</h1>
+<div id="out"></div>
+<div class="sum" id="sum">检查中…</div>
+
+<script>
+  (function () {
+    'use strict';
+
+    // 需要"按下去有反应"的那批：验收口径 4 点名的圆点、小条、窗口控件都在里头，
+    // 外加每个能点的控件。类名写死在这里是故意的——新控件忘了加按压态，这条就该红。
+    var NEED_ACTIVE = [
+      ['yr-win__btn', '窗口控件'],
+      ['yr-taskbar__item', '任务栏项'],
+      ['yr-pager__dot', '分页圆点'],
+      ['yr-pagebar__b', '页码键'],
+      ['yr-dlg__btn', '对话框按钮'],
+      ['yr-dlg__x', '关窗按钮'],
+      ['yr-tabs__tab', '页签'],
+      ['yr-tabs__x', '页签关闭'],
+      ['yr-date__cell', '日历格'],
+      ['yr-date__btn', '日历确定'],
+      ['yr-grid__row', '表格行'],
+      ['yr-grid__retry', '重试按钮'],
+      ['yr-icon', '图标'],
+      ['yr-upload__x', '删除附件']
+    ];
+
+    /**
+     * 把所有样式表的规则摊平（跨域表读不到就跳过，出错不算失败）。
+     * @returns {Array<{sel: string, text: string}>} 规则
+     */
+    function allRules() {
+      var out = [];
+      var sheets = document.styleSheets;
+      for (var i = 0; i < sheets.length; i++) {
+        var rules = null;
+        try {
+          rules = sheets[i].cssRules;
+        }
+        catch (e) {
+          continue;
+        }
+        if (!rules) { continue; }
+        for (var j = 0; j < rules.length; j++) {
+          var r = rules[j];
+          if (r.selectorText) {
+            out.push({ sel: r.selectorText, text: r.style ? r.style.cssText : '' });
+          } else if (r.cssRules) {
+            // 媒体查询里的规则也算：@media (hover:none) 包着的按压态一样有效
+            for (var k = 0; k < r.cssRules.length; k++) {
+              var sr = r.cssRules[k];
+              if (sr.selectorText) {
+                out.push({ sel: sr.selectorText, text: sr.style ? sr.style.cssText : '' });
+              }
+            }
+          }
+        }
+      }
+      return out;
+    }
+
+    /**
+     * 跑全部断言。
+     * @returns {Object} {items:[{name,pass,info}], ok}
+     */
+    function run() {
+      var items = [];
+      var rules = allRules();
+
+      /**
+       * 记一条。
+       * @param {string} name 名称
+       * @param {boolean} pass 通过否
+       * @param {string} info 说明
+       * @returns {void}
+       */
+      function one(name, pass, info) {
+        items.push({ name: name, pass: !!pass, info: info || '' });
+      }
+
+      // 一、环境真的是"触屏"：没有 hover、指针是粗的（模拟器里这两条不成立，验的就是假的）
+      one('媒体查询 (hover: none)', matchMedia('(hover: none)').matches,
+        '模拟没生效：界面还在按鼠标那套算');
+      one('媒体查询 (pointer: coarse)', matchMedia('(pointer: coarse)').matches,
+        '指针能力没被识别成触屏');
+
+      // 二、控件高度抬到 36px（手机档），这是框架里唯一一处 pointer 媒体查询。
+      // 读令牌原值只会拿到 "calc(36px * 1)" 这种没算完的串，得真量一个盒子。
+      var probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;visibility:hidden;block-size:var(--yr-size-ctl-h);' +
+        'inline-size:10px';
+      document.body.appendChild(probe);
+      var h = getComputedStyle(probe).height;
+      document.body.removeChild(probe);
+      one('触屏控件高度 36px', h === '36px', '实际 ' + h);
+
+      // 三、每个能点的东西都得有 :active 按压态——触屏没有 hover，这是唯一的即时反馈
+      NEED_ACTIVE.forEach(function (pair) {
+        var cls = pair[0];
+        var hit = rules.some(function (r) {
+          return r.sel.indexOf('.' + cls) >= 0 && r.sel.indexOf(':active') >= 0;
+        });
+        one('按压态 · ' + pair[1] + '（.' + cls + '）', hit, '缺 :active 规则，手指按下去没反应');
+      });
+
+      // 四、反向：不许把"看得见"挂在 hover 上（触屏上等于永远看不见）
+      var hidden = rules.filter(function (r) {
+        if (r.sel.indexOf(':hover') < 0) { return false; }
+        return /display:\s*none|visibility:\s*hidden|opacity:\s*0(\.0*)?\s*(;|$)/.test(r.text);
+      });
+      one('没有把可见性挂在 :hover 上', hidden.length === 0,
+        hidden.length ? ('有 ' + hidden.length + ' 条：' + hidden[0].sel) : '');
+
+      var bad = items.filter(function (x) { return !x.pass; });
+      return { items: items, ok: bad.length === 0 };
+    }
+
+    var r = run();
+    var box = document.getElementById('out');
+    r.items.forEach(function (x) {
+      var line = document.createElement('div');
+      line.className = 'line' + (x.pass ? '' : ' is-bad');
+      line.textContent = (x.pass ? '✓ ' : '✗ ') + x.name + (x.pass || !x.info ? '' : '  —— ' + x.info);
+      box.appendChild(line);
+    });
+    var bad = r.items.filter(function (x) { return !x.pass; });
+    var sum = document.getElementById('sum');
+    sum.textContent = (bad.length ? '触屏自检不通过：' : '触屏自检全过：') +
+      r.items.length + ' 项，失败 ' + bad.length + ' 项。';
+    sum.setAttribute('data-test', bad.length ? 'fail' : 'ok');
+
+    window.__touch = function () {
+      return { ok: bad.length === 0, total: r.items.length, fail: bad.length, items: r.items };
+    };
+  }());
+</script>
+</body>
+</html>

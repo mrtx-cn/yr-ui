@@ -69,3 +69,8 @@
     transition: none;
   }
 }
+
+/* 触屏没有 hover：圆点按下去得变一下，否则不知道点没点中 */
+.yr-pager__dot:active {
+  background: var(--yr-color-fg-weak);
+}

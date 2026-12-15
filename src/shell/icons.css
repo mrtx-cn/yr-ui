@@ -82,3 +82,9 @@
   background: var(--yr-color-surface);
   box-shadow: var(--yr-shadow-3);
 }
+
+/* 触屏没有 hover：图标按下时底板变蓝，跟 hover 同一档 */
+.yr-icon:active .yr-icon__box {
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-accent-weak);
+}

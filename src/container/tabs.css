@@ -106,3 +106,14 @@
 .yr-tabs__pane[hidden] {
   display: none;
 }
+
+/* 触屏没有 hover：页签与关闭按钮按下要有反应 */
+.yr-tabs__tab:active {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+}
+
+.yr-tabs__x:active {
+  background: var(--yr-color-mask);
+  color: var(--yr-color-fg);
+}
