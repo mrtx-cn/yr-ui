@@ -163,7 +163,8 @@ foreach ($relRoot in $controlRoots) {
 }
 
 # 4b. 开发工具（编辑器这类）：只要 /*! 头 + @license，不套控件头。
-#     但编辑器是商业软件、不随仓库开源：许可行必须写专有，出现 MIT 这类开源许可一律报错。
+#     编辑器源码随仓库分发，但不是 MIT 件：许可行必须写明 'YRUI Editor'（细则见 editor\LICENSE.txt），
+#     出现 MIT 这类开源许可一律报错——免得有人把编辑器拆出来当独立产品再分发。
 $plainKeys = @('@license')
 if ($licCfg -and $licCfg.plainHeaderKeys) { $plainKeys = @($licCfg.plainHeaderKeys | ForEach-Object { [string]$_ }) }
 $plainMust = ''
@@ -197,24 +198,25 @@ foreach ($relRoot in $plainRoots) {
             }
         }
         if ($plainMust -and $head -notmatch [regex]::Escape($plainMust)) {
-            $fail.Add("$relRoot\$($f.Name) 的 @license 行没写 '$plainMust'（这里是商业软件，不许挂开源许可）")
+            $fail.Add("$relRoot\$($f.Name) 的 @license 行没写 '$plainMust'（编辑器是自有许可，细则见 editor\LICENSE.txt）")
             $bad++
         }
         foreach ($w in $plainForbid) {
             if ($head -match [regex]::Escape($w)) {
-                $fail.Add("$relRoot\$($f.Name) 的许可头出现 '$w'：编辑器不开源，不许挂开源许可")
+                $fail.Add("$relRoot\$($f.Name) 的许可头出现 '$w'：编辑器不是开源件，别挂开源许可")
                 $bad++
             }
         }
     }
-    if ($bad -eq 0) { Say ("  [OK]   {0}\ 共 {1} 个 .js，许可头齐全且是专有（不要求控件头）" -f $relRoot, $files.Count) 'Green' }
+    if ($bad -eq 0) { Say ("  [OK]   {0}\ 共 {1} 个 .js，许可头齐全且写明自有许可（不要求控件头）" -f $relRoot, $files.Count) 'Green' }
 }
 
 # ---------- 5. 哪些东西不许进 Git：dist\ 产物 + 不开源的自研编辑器 ----------
 $distDir = Join-Path $root 'dist'
 $gitDir = Join-Path $root '.git'
-$closedRoots = @('editor')
-if ($licCfg -and $licCfg.closedRoots) {
+$closedRoots = @()
+if ($licCfg -and $licCfg.PSObject.Properties['closedRoots']) {
+    # 注意：配置里写空数组时也要认（@() 在 PowerShell 里是假值，用真值判断会把空数组当没配）
     $closedRoots = @($licCfg.closedRoots | ForEach-Object { [string]$_ } | Where-Object { $_ })
 }
 if (Test-Path -LiteralPath $gitDir) {
@@ -267,8 +269,8 @@ if (Test-Path -LiteralPath $gitDir) {
         }
     }
 
-    # 5b. 不开源的目录（自研编辑器）——源码留本机、不进公开仓库，两道闸：
-    #     索引里不许有，.gitignore 里必须有排除规则（前者是现状，后者防下一次 git add -A）
+    # 5b. 不许进 Git 的目录（closedRoots，默认空）——真要藏东西时填目录名即可恢复两道闸：
+    #     索引里不许有，.gitignore 里必须有整目录排除规则（后者防下一次 git add -A）
     $ign2 = Join-Path $root '.gitignore'
     $ignTxt = ''
     if (Test-Path -LiteralPath $ign2) { $ignTxt = [IO.File]::ReadAllText($ign2, [Text.Encoding]::UTF8) }
@@ -276,16 +278,19 @@ if (Test-Path -LiteralPath $gitDir) {
         if ($gitExe) {
             $tr = & $gitExe -C $root ls-files -- "$relRoot/*" 2>$null
             if ($tr) {
-                $fail.Add("$relRoot\ 下有 $($tr.Count) 个文件被 Git 跟踪：这里是不开源的商业软件，" +
-                    "不许进公开仓库（git rm -r --cached $relRoot 并确认 .gitignore 已排除）")
+                $fail.Add("$relRoot\ 下有 $($tr.Count) 个文件被 Git 跟踪：这里配置为不进仓库，" +
+                    "不许提交（git rm -r --cached $relRoot 并确认 .gitignore 已排除）")
             }
         }
         $pat = '(?m)^\s*/?' + [regex]::Escape($relRoot) + '/?\s*$'
         if ($ignTxt -notmatch $pat) {
-            $fail.Add(".gitignore 里没有整目录排除 $relRoot\（编辑器不开源，靠这一行兜底 git add -A）")
+            $fail.Add(".gitignore 里没有整目录排除 $relRoot\（靠这一行兜底 git add -A）")
         }
     }
-    if (-not $gitExe) {
+    if ($closedRoots.Count -eq 0) {
+        $info.Add('closedRoots 为空：当前没有“不许进仓库”的目录（编辑器随仓库分发）')
+    }
+    elseif (-not $gitExe) {
         $info.Add('本机找不到 git，5b 只查了 .gitignore 排除规则')
     }
 }

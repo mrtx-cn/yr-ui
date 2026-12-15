@@ -5,8 +5,8 @@
   "controlHeaderKeys": ["@control", "@name", "@group", "@dep", "@size-budget", "@since", "@license"],
   "plainRoots": ["editor"],
   "plainHeaderKeys": ["@license"],
-  "plainLicenseMustContain": "Proprietary",
+  "plainLicenseMustContain": "YRUI Editor",
   "plainLicenseForbid": ["MIT", "Apache", "BSD", "ISC"],
-  "closedRoots": ["editor"],
-  "why": "controlRoots 是控件源码，必须有完整控件头（pack.ps1 -ExportControls 靠它解析）；plainRoots 是自研编辑器，不是控件、不进产物、没有体积预算，所以只要 /*! 头 + @license。**但编辑器是商业软件、不随仓库开源**：它的许可行必须是专有（Proprietary），出现 MIT 一律报错，closedRoots 里的目录也不许进 git 索引——两道闸一起拦，免得哪天顺手 git add -A 又把源码推上 GitHub。"
+  "closedRoots": [],
+  "why": "controlRoots 是控件源码，必须有完整控件头（pack.ps1 -ExportControls 靠它解析）；plainRoots 是自研编辑器，不是控件、不进产物、没有体积预算，所以只要 /*! 头 + @license。编辑器源码**随仓库分发**（2026-12-16 口径：跟着 git 一起给用户用，免费、不单独售卖），因此不再算 closedRoots；但许可行必须写明 'YRUI Editor'（细则在 editor\\LICENSE.txt），出现 MIT/Apache/BSD/ISC 这类开源许可一律报错——编辑器不是 MIT 件，别让人误以为可以拆出来当独立产品再分发。closedRoots 留空但机制保留：将来真有不能公开的目录，填上名字即恢复『索引里不许有 + .gitignore 必须排除』两道闸。"
 }

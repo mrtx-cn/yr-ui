@@ -1,9 +1,10 @@
 # 构建产物，由 tools\pack.ps1 生成，不入库
 dist/
 
-# 自研编辑器：闭源商业软件，整目录不入库（源码、界面截图都留本机）
-# 许可门禁 5b 会查这两件事：索引里不许有 editor\、这一行不许被删
-editor/
+# 自研编辑器：源码随仓库分发（许可见 editor\LICENSE.txt），只有运行时与构建产物不入库
+# nw.js 各平台二进制几十 MB，版本与 sha256 记在 editor\SOURCES.md
+editor/nwjs/
+editor/build/
 
 # 打包器生成的控件清单（由 pack.ps1 从 src\ 派生；.json.js 是给 file:// 双击读的注水版）
 tools/packer/controls.json
