@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Changed
+- 许可范围收口：**自研编辑器闭源，编辑器源码不再进仓库**（2026-12-15）。用户口径"编辑器是要卖钱的，不要开源"，而此前 `editor\` 三个文件都挂着 `@license MIT`、还在 git 索引里——只是恰好没推过远端（远端 `editor\` 文件数 0，无需重写历史）。处置三道闸：① `.gitignore` 整目录排除 `editor/`（原来是 `editor/nwjs/` 与 `editor/build/` 两条细项）；② `check-license.config.json` 新增 `plainLicenseMustContain: "Proprietary"` 与 `plainLicenseForbid`（MIT/Apache/BSD/ISC），编辑器的 `@license` 行必须是"专有（Proprietary）"，出现开源许可即报错；③ 新增 `closedRoots: ["editor"]`，许可门禁 5b 直接查 `git ls-files editor/*`，索引里有一个文件就红——这道才是真闸，`.gitignore` 只防"手滑"，索引检查防"已经进去了"。`LICENSE` 末尾补"许可范围说明"：MIT 只覆盖框架代码（`src\`、`tools\`、`dev\`、`tests\`、`docs\`），不覆盖编辑器。`editor\` 的界面截图移到 `editor\shots\`（随目录一起不入库），`docs\编辑器适配约定.md` 里那张图改成一句闭源说明。`tools\selftest.ps1` 加 `optional` 页支持：配置里标了 `optional` 而文件不在，这一页跳过、不计红（公开克隆没有 `editor\` 也不会因为"页不存在"报错），并实测过跳过通路。
+- 顺带修一个真 BUG：**许可门禁读文件头的方式在 PS 5.1 下会毁掉中文**。`Get-Content -TotalCount 20` 走系统代码页（936），UTF-8 的中文许可行被按两字节拆开，连后面那个 ASCII 词都可能被当成双字节的第二字节吃掉——实测 `专有（Proprietary）` 被读成乱码后 `Proprietary` 变成了 `roprietary`，门禁报"没写 Proprietary"，而文件本身是对的。改成 `[IO.File]::ReadAllLines(..., UTF8)` 取前 20 行，4a/4b 两处都改。这个坑以前没露头，是因为此前只查 `@license` 键和 `MIT` 两个纯 ASCII 关键词，且它们前面没有中文。
+
+### Changed
 - `src\core\core.js`：**`UI.meta` 的类型映射补齐 `list` / `enum` / `color`**，并把 `options`（候选值）与 `min` / `max` / `unit`（数值范围与单位）跟着属性带出来。此前 `META_TYPE` 只认三种粗类型，其余一律落 `json`——`describe()` 里写了 `type:'list'` 的字符串清单、写了 `enum` 的枚举都会被面板当成 JSON 框，候选值还得面板运行时反问控件（第三节明写"不允许运行时才去查"）。现 18 个控件没人声明这三种，所以这次改映射零影响，纯属把接口缺口先堵上；`options` 字段每条属性都有（没候选值是 `null`），`min`/`max`/`unit` 有才带、不留空键。
 
 - `src\table\grid.js`：**排序语言从写死 `zh-CN` 改成读宿主 `<html lang>`**（没写才回退），并把"每行调一次 `localeCompare(lang)`"换成**每次排序建一个 `Intl.Collator(lang, {numeric:true})`**——一万行下建 Collator 的次数差三个数量级，顺带让德语变音、瑞典语 `Ä` 这类词序按宿主语言走。验法：同一份数据在 `lang="sv"` 下 `Zebra` 排前（瑞典语 `Ä` 在 `Z` 之后），切 `lang="de"` 再排 `Äpfel` 排前。`grid` 52.21 → 52.5 左右，`full` 62.65 → 62.73。

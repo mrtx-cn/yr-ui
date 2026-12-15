@@ -5,5 +5,8 @@
   "controlHeaderKeys": ["@control", "@name", "@group", "@dep", "@size-budget", "@since", "@license"],
   "plainRoots": ["editor"],
   "plainHeaderKeys": ["@license"],
-  "why": "controlRoots 里是控件源码，必须有完整控件头（pack.ps1 -ExportControls 靠它解析）；plainRoots 里是自研编辑器这类开发工具，不是控件、不进产物、没有体积预算，所以只要求 /*! 头 + @license MIT。"
+  "plainLicenseMustContain": "Proprietary",
+  "plainLicenseForbid": ["MIT", "Apache", "BSD", "ISC"],
+  "closedRoots": ["editor"],
+  "why": "controlRoots 是控件源码，必须有完整控件头（pack.ps1 -ExportControls 靠它解析）；plainRoots 是自研编辑器，不是控件、不进产物、没有体积预算，所以只要 /*! 头 + @license。**但编辑器是商业软件、不随仓库开源**：它的许可行必须是专有（Proprietary），出现 MIT 一律报错，closedRoots 里的目录也不许进 git 索引——两道闸一起拦，免得哪天顺手 git add -A 又把源码推上 GitHub。"
 }

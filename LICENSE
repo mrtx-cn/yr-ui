@@ -19,3 +19,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------------------------
+许可范围说明（Scope）
+
+上面这份 MIT 只覆盖本仓库里的 YRUI 框架代码（src\ 、tools\ 、dev\ 、tests\ 、docs\ 等）。
+
+**不覆盖**：YRUI 编辑器（editor\）。它是宜昌亚荣软件开发有限公司的闭源商业软件，
+不随本仓库分发，仓库里也没有它的源码。任何情况下都不要把本 MIT 许可当成对它的授权；
+拿到含 editor\ 的副本，也不构成任何使用、复制、分发或转售的权利。

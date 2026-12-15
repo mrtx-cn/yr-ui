@@ -109,6 +109,15 @@ foreach ($a in @($cfg.extraArgs)) { if ($a) { $argBase += $a } }
 
 $rows = New-Object System.Collections.Generic.List[object]
 foreach ($p in $pages) {
+    # optional: 页面不在仓库里（编辑器那种闭源目录不进仓库）就跳过，别让公开克隆者为"文件不存在"背红
+    if ($p.optional) {
+        $localPath = Join-Path $repoRoot ($p.page -split '\?')[0]
+        if (-not (Test-Path -LiteralPath $localPath)) {
+            $rows.Add([pscustomobject]@{ Name = $p.name; Page = $p.page; Pass = $true; Count = '跳过'; Note = '本机没有这页' })
+            Write-Host ("  -- {0,-14}     跳过  {1}" -f $p.name, $p.page) -ForegroundColor DarkYellow
+            continue
+        }
+    }
     $url = $fileBase + $p.page + $(if ($p.query) { '?' + $p.query } else { '' })
     $wait = if ($p.waitMs) { [int]$p.waitMs } else { $waitMs }
     $profileDir = Join-Path $env:TEMP ('yrui-st-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))

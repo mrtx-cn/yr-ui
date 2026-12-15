@@ -140,7 +140,9 @@ foreach ($relRoot in $controlRoots) {
         Where-Object { $_.Name -notmatch '\.min\.' }
     $bad = 0
     foreach ($f in $jsFiles) {
-        $head = (Get-Content -LiteralPath $f.FullName -TotalCount 20) -join "`n"
+        # 按 UTF-8 读：PS 5.1 的 Get-Content 默认走系统代码页，中文许可行会被拆成乱码，
+        # 连后面那个 ASCII 词都可能被当成双字节的第二字节吃掉（"Proprietary" 变成 "roprietary"）
+        $head = ([IO.File]::ReadAllLines($f.FullName, [Text.Encoding]::UTF8) | Select-Object -First 20) -join "`n"
         if ($head -notmatch '^/\*!') {
             $fail.Add("$relRoot\$($f.Name) 缺 /*! 文件头（pack.ps1 -ExportControls 靠它解析）")
             $bad++
@@ -160,9 +162,16 @@ foreach ($relRoot in $controlRoots) {
     if ($bad -eq 0) { Say ("  [OK]   {0}\ 共 {1} 个 .js，文件头齐全" -f $relRoot, $jsFiles.Count) 'Green' }
 }
 
-# 4b. 开发工具（编辑器这类）：只要 /*! 头 + @license MIT，不套控件头
+# 4b. 开发工具（编辑器这类）：只要 /*! 头 + @license，不套控件头。
+#     但编辑器是商业软件、不随仓库开源：许可行必须写专有，出现 MIT 这类开源许可一律报错。
 $plainKeys = @('@license')
 if ($licCfg -and $licCfg.plainHeaderKeys) { $plainKeys = @($licCfg.plainHeaderKeys | ForEach-Object { [string]$_ }) }
+$plainMust = ''
+if ($licCfg -and $licCfg.plainLicenseMustContain) { $plainMust = [string]$licCfg.plainLicenseMustContain }
+$plainForbid = @('MIT', 'Apache', 'BSD', 'ISC')
+if ($licCfg -and $licCfg.plainLicenseForbid) {
+    $plainForbid = @($licCfg.plainLicenseForbid | ForEach-Object { [string]$_ } | Where-Object { $_ })
+}
 foreach ($relRoot in $plainRoots) {
     $dir = Join-Path $root $relRoot
     if (-not (Test-Path -LiteralPath $dir)) {
@@ -173,7 +182,9 @@ foreach ($relRoot in $plainRoots) {
         Where-Object { $_.Name -notmatch '\.min\.' }
     $bad = 0
     foreach ($f in $files) {
-        $head = (Get-Content -LiteralPath $f.FullName -TotalCount 20) -join "`n"
+        # 按 UTF-8 读：PS 5.1 的 Get-Content 默认走系统代码页，中文许可行会被拆成乱码，
+        # 连后面那个 ASCII 词都可能被当成双字节的第二字节吃掉（"Proprietary" 变成 "roprietary"）
+        $head = ([IO.File]::ReadAllLines($f.FullName, [Text.Encoding]::UTF8) | Select-Object -First 20) -join "`n"
         if ($head -notmatch '^/\*!') {
             $fail.Add("$relRoot\$($f.Name) 缺 /*! 文件头")
             $bad++
@@ -185,18 +196,28 @@ foreach ($relRoot in $plainRoots) {
                 $bad++
             }
         }
-        if ($head -match '@license' -and $head -notmatch 'MIT') {
-            $fail.Add("$relRoot\$($f.Name) 的 @license 行不是 MIT")
+        if ($plainMust -and $head -notmatch [regex]::Escape($plainMust)) {
+            $fail.Add("$relRoot\$($f.Name) 的 @license 行没写 '$plainMust'（这里是商业软件，不许挂开源许可）")
             $bad++
         }
+        foreach ($w in $plainForbid) {
+            if ($head -match [regex]::Escape($w)) {
+                $fail.Add("$relRoot\$($f.Name) 的许可头出现 '$w'：编辑器不开源，不许挂开源许可")
+                $bad++
+            }
+        }
     }
-    if ($bad -eq 0) { Say ("  [OK]   {0}\ 共 {1} 个 .js，许可头齐全（不要求控件头）" -f $relRoot, $files.Count) 'Green' }
+    if ($bad -eq 0) { Say ("  [OK]   {0}\ 共 {1} 个 .js，许可头齐全且是专有（不要求控件头）" -f $relRoot, $files.Count) 'Green' }
 }
 
-# ---------- 5. dist\ 不许入库 ----------
+# ---------- 5. 哪些东西不许进 Git：dist\ 产物 + 不开源的自研编辑器 ----------
 $distDir = Join-Path $root 'dist'
 $gitDir = Join-Path $root '.git'
-if ((Test-Path -LiteralPath $distDir) -and (Test-Path -LiteralPath $gitDir)) {
+$closedRoots = @('editor')
+if ($licCfg -and $licCfg.closedRoots) {
+    $closedRoots = @($licCfg.closedRoots | ForEach-Object { [string]$_ } | Where-Object { $_ })
+}
+if (Test-Path -LiteralPath $gitDir) {
     # 有的机器 PATH 里没有 git（也可用 YRUI_GIT 指定），找不到就退回查 .gitignore，不硬失败
     $gitExe = $null
     if ($env:YRUI_GIT -and (Test-Path -LiteralPath $env:YRUI_GIT)) { $gitExe = $env:YRUI_GIT }
@@ -226,20 +247,46 @@ if ((Test-Path -LiteralPath $distDir) -and (Test-Path -LiteralPath $gitDir)) {
         $g = Get-Command git -ErrorAction SilentlyContinue
         if ($g) { $gitExe = $g.Source }
     }
-    if ($gitExe) {
-        $tracked = & $gitExe -C $root ls-files -- 'dist/*' 2>$null
-        if ($tracked) {
-            $fail.Add("dist\ 下有 $($tracked.Count) 个文件被 Git 跟踪，产物不许入库（.gitignore 已排除）")
+
+    # 5a. dist\ 产物
+    if (Test-Path -LiteralPath $distDir) {
+        if ($gitExe) {
+            $tracked = & $gitExe -C $root ls-files -- 'dist/*' 2>$null
+            if ($tracked) {
+                $fail.Add("dist\ 下有 $($tracked.Count) 个文件被 Git 跟踪，产物不许入库（.gitignore 已排除）")
+            }
+        }
+        else {
+            $ign = Join-Path $root '.gitignore'
+            $txt = ''
+            if (Test-Path -LiteralPath $ign) { $txt = [IO.File]::ReadAllText($ign, [Text.Encoding]::UTF8) }
+            if ($txt -notmatch '(?m)^\s*/?dist/?\s*$' -and $txt -notmatch '(?m)^\s*/?dist/\*\*') {
+                $fail.Add('.gitignore 里没有排除 dist\，产物会随仓库扩散')
+            }
+            $info.Add('本机找不到 git，改用 .gitignore 校验 dist\ 排除规则')
         }
     }
-    else {
-        $ign = Join-Path $root '.gitignore'
-        $txt = ''
-        if (Test-Path -LiteralPath $ign) { $txt = [IO.File]::ReadAllText($ign, [Text.Encoding]::UTF8) }
-        if ($txt -notmatch '(?m)^\s*/?dist/?\s*$' -and $txt -notmatch '(?m)^\s*/?dist/\*\*') {
-            $fail.Add('.gitignore 里没有排除 dist\，产物会随仓库扩散')
+
+    # 5b. 不开源的目录（自研编辑器）——源码留本机、不进公开仓库，两道闸：
+    #     索引里不许有，.gitignore 里必须有排除规则（前者是现状，后者防下一次 git add -A）
+    $ign2 = Join-Path $root '.gitignore'
+    $ignTxt = ''
+    if (Test-Path -LiteralPath $ign2) { $ignTxt = [IO.File]::ReadAllText($ign2, [Text.Encoding]::UTF8) }
+    foreach ($relRoot in $closedRoots) {
+        if ($gitExe) {
+            $tr = & $gitExe -C $root ls-files -- "$relRoot/*" 2>$null
+            if ($tr) {
+                $fail.Add("$relRoot\ 下有 $($tr.Count) 个文件被 Git 跟踪：这里是不开源的商业软件，" +
+                    "不许进公开仓库（git rm -r --cached $relRoot 并确认 .gitignore 已排除）")
+            }
         }
-        $info.Add('本机找不到 git，改用 .gitignore 校验 dist\ 排除规则')
+        $pat = '(?m)^\s*/?' + [regex]::Escape($relRoot) + '/?\s*$'
+        if ($ignTxt -notmatch $pat) {
+            $fail.Add(".gitignore 里没有整目录排除 $relRoot\（编辑器不开源，靠这一行兜底 git add -A）")
+        }
+    }
+    if (-not $gitExe) {
+        $info.Add('本机找不到 git，5b 只查了 .gitignore 排除规则')
     }
 }
 
