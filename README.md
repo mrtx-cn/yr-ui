@@ -256,7 +256,7 @@ All specs are in Chinese, under `docs\`:
 
 ## License
 
-MIT — see `LICENSE`.
+MIT — see `LICENSE`. Concretely: `src\` (21 controls) is MIT for good; `editor\` is **not** an MIT artifact (source ships with the repo and is free to use, but must not be resold on its own — see `editor\LICENSE.txt`). `v1.0-mit` (2026-12-15) is the last tag under MIT; versions after it may change terms, which never affects what was already published. Policy: `docs\许可与闭源.md`.
 Copyright (c) 2026 宜昌亚荣软件开发有限公司 (Yichang Yarong Software Development Co., Ltd.)
 Project home: https://www.mrtx.cn/yrui
 
