@@ -4,7 +4,7 @@
  * @name        数据表格样式
  * @group       表格
  * @dep         core,util,skin
- * @size-budget 0 8
+ * @size-budget 0 10
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -417,6 +417,127 @@
   color: var(--yr-color-danger);
 }
 
+/* 格式化器：进度条 / 星标 / 勾叉 / 色块 / 链接 / 图片。
+   带结构的格子由脚本造节点，这里的样式只走令牌；
+   数据里带的色值（进度条颜色、色块本身）走行内样式，不进这张表 */
+.yr-grid__barw {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--yr-space-2);
+  min-width: 0;
+}
+
+.yr-grid__bar {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--yr-space-2);
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-surface-2);
+  box-shadow: inset 0 0 0 1px var(--yr-color-line);
+  overflow: hidden;
+}
+
+.yr-grid__bar-f {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--yr-color-accent);
+}
+
+.yr-grid__bar-t {
+  flex: none;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+  font-variant-numeric: tabular-nums;
+}
+
+.yr-grid__stars {
+  color: var(--yr-color-warn);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.yr-grid__stars.is-ed {
+  display: flex;
+  align-items: center;
+}
+
+.yr-grid__star {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.yr-grid__star.is-on {
+  color: var(--yr-color-warn);
+}
+
+.yr-grid__star:focus-visible {
+  outline: none;
+  border-radius: var(--yr-radius-sm);
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-grid__tk {
+  flex: none;
+  width: var(--yr-size-icon);
+  height: var(--yr-size-icon);
+}
+
+.yr-grid__tk.is-ok {
+  color: var(--yr-color-ok);
+}
+
+.yr-grid__tk.is-no {
+  color: var(--yr-color-danger);
+  opacity: 0.75;
+}
+
+.yr-grid__sww {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-1);
+  min-width: 0;
+}
+
+.yr-grid__sw {
+  flex: none;
+  width: var(--yr-space-3);
+  height: var(--yr-space-3);
+  border-radius: var(--yr-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--yr-color-line-strong);
+}
+
+.yr-grid__sw-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--yr-font-mono);
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-grid__lk {
+  color: var(--yr-color-accent);
+  text-decoration: none;
+}
+
+.yr-grid__lk:hover {
+  text-decoration: underline;
+}
+
+.yr-grid__img {
+  max-height: calc(var(--g-rh) - var(--yr-space-1));
+  border-radius: var(--yr-radius-sm);
+}
+
 /* 弹窗编辑：格子里塞不下的长文本挪到弹层，宽度铺满 */
 .yr-grid__pop {
   display: flex;
@@ -476,6 +597,29 @@
 .yr-grid__ed .yr-combo,
 .yr-grid__ed .yr-date {
   width: 100%;
+}
+
+/* 换行编辑：浮层跟着长高，三行字不能挤在一行的框里 */
+.yr-grid__ed.is-tall {
+  height: auto;
+  align-items: stretch;
+}
+
+/* 滑杆编辑：一根杆加一个读数。读数用等宽数字，拖的时候不会左右跳 */
+.yr-grid__rg {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--yr-size-icon);
+  margin: 0;
+  accent-color: var(--yr-color-accent);
+}
+
+.yr-grid__rg-v {
+  flex: none;
+  padding-inline-end: var(--yr-space-1);
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 校验没过：框自己标红，值留在里面等用户改，别一键清空 */

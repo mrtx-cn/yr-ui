@@ -55,7 +55,7 @@
     }, opts || {});
     this._init = this.o.multiple ? [].concat(this.o.value || []) : this.o.value;
     this.value = this._init;
-    this.items = this.o.items.slice();
+    this.items = (this.o.items || []).map(normItem);
     this._all = this.items.slice();
     this._seq = ++SEQ;
     this._open = false;
@@ -88,6 +88,28 @@
    * @param {*} b 值
    * @returns {boolean} 是否相等
    */
+  /**
+   * 选项归一。本控件内部只认 `{ v, text }`，但调用方写 `{ value, label }`、
+   * 写裸值、写 `{ 值: 显示名 }` 的都有（grid 的列定义就是 `{ value, text }`），
+   * 在入口归一一次，比让每个调用方记住内部结构靠谱。
+   * @param {*} it 原始项
+   * @returns {{v: *, text: string}} 归一项
+   */
+  function normItem(it) {
+    if (it === null || it === undefined) {
+      return { v: it, text: '' };
+    }
+    if (typeof it !== 'object') {
+      return { v: it, text: String(it) };
+    }
+    if (it.v !== undefined) {
+      return it;
+    }
+    var v = it.value === undefined ? it.key : it.value;
+    var t = it.text === undefined ? (it.label === undefined ? v : it.label) : it.text;
+    return { v: v, text: t === null || t === undefined ? '' : String(t) };
+  }
+
   function same(a, b) {
     return a === b || String(a) === String(b);
   }
@@ -268,7 +290,7 @@
    * @returns {Combo} this
    */
   Combo.prototype.setItems = function (items) {
-    this.items = (items || []).slice();
+    this.items = (items || []).map(normItem);
     var self = this;
     if (this.o.multiple) {
       this.value = (this.value || []).filter(function (v) {

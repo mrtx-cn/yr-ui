@@ -4,7 +4,7 @@
  * @name        输入框
  * @group       表单
  * @dep         core,util,skin
- * @size-budget 6 2.5
+ * @size-budget 7 2.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -14,7 +14,10 @@
   var YR = global.YR || (global.YR = {});
   var UI = YR.UI || (YR.UI = {});
 
-  var TYPES = ['text', 'password', 'search', 'number'];
+  // textarea 与单行输入共用这套取值/校验/复位接口：表单里的备注、地址，
+  // 以及 grid 的 `editor: 'textarea'` 都要一个能换行的输入框，
+  // 另写一个控件只是把同一份逻辑抄第二遍。
+  var TYPES = ['text', 'password', 'search', 'number', 'textarea'];
 
   /**
    * 输入框。文本 / 密码 / 搜索 / 数字四类一套实现：
@@ -42,6 +45,7 @@
       value: '',
       placeholder: '',
       maxlength: 0,
+      rows: 0,
       clear: true,
       required: false,
       pattern: '',
@@ -89,9 +93,16 @@
       this.host.classList.add('is-disabled');
     }
 
-    this.el = document.createElement('input');
+    // textarea 没有 type 属性，也别给它塞 inputMode/type，浏览器会当未知标签属性留着
+    this.el = o.type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
     this.el.className = 'yr-input__el';
-    this.el.type = o.type;
+    if (o.type === 'textarea') {
+      // 换行输入要按行高撑开，宿主不能再按单行定高
+      this.host.classList.add('yr-input--ta');
+      this.el.rows = o.rows > 0 ? o.rows : 3;
+    } else {
+      this.el.type = o.type;
+    }
     this.el.value = this._init;
     this.el.placeholder = o.placeholder;
     this.el.readOnly = !!o.readonly;
@@ -140,8 +151,8 @@
       self._emitChange(self.el.value);
     });
     this.el.addEventListener('keydown', function (ev) {
-      // 数字框按上下箭头也走一次提交，别等失焦
-      if (ev.key === 'Enter') {
+      // 单行输入按回车就是"改完了"。textarea 里回车是打新行，提交走 Ctrl+Enter
+      if (ev.key === 'Enter' && (o.type !== 'textarea' || ev.ctrlKey || ev.metaKey)) {
         self._emitChange(self.el.value);
       }
     });
@@ -304,7 +315,7 @@
       global.clearTimeout(this._tipTimer);
       this._tipTimer = 0;
     }
-    this.host.classList.remove('yr-input', 'is-disabled', 'is-tip');
+    this.host.classList.remove('yr-input', 'yr-input--ta', 'is-disabled', 'is-tip');
     this.host.textContent = '';
     this.el = null;
     this.clearBtn = null;
@@ -318,7 +329,8 @@
    */
   Input.describe = function () {
     return [
-      { name: 'type', type: 'string', required: false, desc: 'text / password / search / number，默认 text' },
+      { name: 'type', type: 'string', required: false, desc: 'text / password / search / number / textarea，默认 text' },
+      { name: 'rows', type: 'number', required: false, desc: 'textarea 的行数，默认 3' },
       { name: 'value', type: 'string', required: false, desc: '初始值，也是 reset 回到的值' },
       { name: 'placeholder', type: 'string', required: false, desc: '占位文字' },
       { name: 'maxlength', type: 'number', required: false, desc: '最大字数，设了就显示字数，粘贴超长截断' },

@@ -108,3 +108,16 @@
 }
 
 /* 数字框的步进按钮交给 color-scheme 跟主题走，别用滤镜硬压——压了在暗色下反而糊成一团 */
+
+/* 换行输入：外层不再按单行定高，竖直方向留一点内边距，右下角留原生的拉高手柄 */
+.yr-input--ta {
+  align-items: stretch;
+  min-block-size: calc(var(--yr-size-ctl-h) * 2);
+  padding-block: var(--yr-space-1);
+}
+
+.yr-input--ta .yr-input__el {
+  padding-block: 0;
+  line-height: var(--yr-line-height);
+  resize: vertical;
+}

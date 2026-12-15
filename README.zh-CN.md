@@ -103,7 +103,7 @@
 
 ![YRUI 提示：深色主题](docs/img/tip-dark.png)
 
-数据表格 `grid`——虚拟滚动（一万行 DOM 里只留十几行）、左右固定列、两层分组表头、列内过滤与全局搜索、`shift` 多列排序、四种编辑器、行选择含半选、树形行异步子节点、空 / 错 / 载三态。Tabulator 那套常用调用名（`getRows` / `getSelected` / `selectRow` / `deselectRow` / `getColumn` / `redraw`）原样可用，照着 Tabulator 写的代码基本不用改：
+数据表格 `grid`——虚拟滚动（一万行 DOM 里只留十几行）、左右固定列、两层分组表头、列内过滤与全局搜索、`shift` 多列排序、八种编辑器（文本 / 数字 / 下拉含多选 / 日期 / 换行 / 勾叉 / 星标 / 滑杆）、行选择含半选、树形行异步子节点、空 / 错 / 载三态。Tabulator 那套常用调用名（`getRows` / `getSelected` / `selectRow` / `deselectRow` / `getColumn` / `redraw`）原样可用，照着 Tabulator 写的代码基本不用改：
 
 ![YRUI 数据表格](docs/img/grid-light.png)
 
@@ -131,6 +131,10 @@
 
 ![YRUI 表格校验拦截](docs/img/grid-invalid.png)
 
+列上写 `formatter: 'money'` 就是千分位金额，`'progress'` 是进度条，`'star'` / `'tickCross'` / `'color'` / `'link'` / `'image'` 同理——名字照 Tabulator，旧列定义不用改写成函数。带结构的格子由框架造节点，行数据永远不进 `innerHTML`；`javascript:` 这类地址直接降级成纯文本，不给 `href`：
+
+![YRUI 表格格式化器](docs/img/grid-fmt.png)
+
 分页器 `pagebar`——独立小控件，表格装不装它都行：
 
 ![YRUI 分页器](docs/img/pagebar-light.png)
@@ -150,9 +154,9 @@ YRUI 不是重写，是从一个已经在跑的多窗口桌面壳里抽离出来
 
 | | 体积（gzip） |
 |---|---|
-| 全量 19 个控件（实测） | 50.34 KB |
+| 全量 19 个控件（实测） | 52.73 KB |
 | 轻量入口（引导/登录页） | 7.6 KB（门禁 30 KB）|
-| 全量入口（桌面） | 门禁 300 KB，余量 83% |
+| 全量入口（桌面） | 门禁 300 KB，余量 82% |
 
 对照：本项目替代的 XUI，`xui-all.js` gzip 410 KB；借观感的 Framework7，光 CSS 就 74.5 KB；弃用的 Tabulator 98.8 KB。
 

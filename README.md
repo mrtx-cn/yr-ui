@@ -108,7 +108,7 @@ Pager `pagebar` — a small standalone control; the grid can ship with or withou
 
 ![YRUI pager](docs/img/pagebar-light.png)
 
-Data grid `grid` — virtual scrolling (10,000 rows keep a dozen DOM rows), frozen columns on both sides, two-level grouped headers, per-column filters and global search, `shift` multi-column sort, four editors, row selection with an indeterminate header, tree rows with lazy children, and empty / error / loading states. The common Tabulator call names (`getRows` / `getSelected` / `selectRow` / `deselectRow` / `getColumn` / `redraw`) work as-is, so code written against Tabulator moves over with little rewriting:
+Data grid `grid` — virtual scrolling (10,000 rows keep a dozen DOM rows), frozen columns on both sides, two-level grouped headers, per-column filters and global search, `shift` multi-column sort, eight editors (text / number / select with multi-select / date / textarea / tick-cross / star / range), row selection with an indeterminate header, tree rows with lazy children, and empty / error / loading states. The common Tabulator call names (`getRows` / `getSelected` / `selectRow` / `deselectRow` / `getColumn` / `redraw`) work as-is, so code written against Tabulator moves over with little rewriting:
 
 ![YRUI data grid](docs/img/grid-light.png)
 
@@ -136,6 +136,10 @@ Full keyboard grid: arrow keys move the cursor cell, `Tab` walks the cells, `Ent
 
 ![YRUI grid validation reject](docs/img/grid-invalid.png)
 
+`formatter: 'money'` gives a thousands-separated amount, `'progress'` a bar, and `'star'` / `'tickCross'` / `'color'` / `'link'` / `'image'` likewise — the names follow Tabulator, so existing column definitions do not need rewriting into functions. Structured cells are built as DOM nodes, row data never goes through `innerHTML`, and `javascript:` style URLs are degraded to plain text instead of getting an `href`:
+
+![YRUI grid formatters](docs/img/grid-fmt.png)
+
 ---
 
 ## What it is
@@ -151,9 +155,9 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 19 controls (measured) | 50.34 KB |
+| Full bundle, all 19 controls (measured) | 52.73 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
-| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 83% headroom |
+| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 82% headroom |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 

@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 42 8
+ * @size-budget 47 10
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -19,6 +19,261 @@
   var BUF = 3;     // 可视区上下各多渲染的行数，滚动时不露白
   var MINW = 48;   // 列最小宽
   var SELW = 44;   // 选择列宽
+
+  /**
+   * 链接协议白名单。数据里的地址直接塞进 `href`，等于把 `javascript:` 交给浏览器执行。
+   * 只放行 http/https/mailto/tel 与站内相对路径，其余按纯文本显示。
+   * @param {string} u 地址
+   * @returns {boolean} 允许当链接返回 true
+   */
+  function safeUrl(u) {
+    return /^(https?:|mailto:|tel:)/i.test(u) || /^(\/|\.{1,2}\/|#)/.test(u);
+  }
+
+  /**
+   * 内置格式化器。键名照抄 Tabulator（money / progress / star / tickCross / color / link / image），
+   * 从 V30 平移过来的列定义写 `formatter: 'money'` 就能直接用，不必整段改写成函数。
+   * 一律返回字符串或 DOM 节点：行数据拼进 innerHTML 等于自开 XSS 口子（`安全基线.md` 2.1），
+   * 所以图片、链接、进度条这些带结构的格子由这里造节点，不进字符串。
+   * @type {Object<string, Function>}
+   */
+  var FMT = {
+    plain: function (v) {
+      return v === null || v === undefined ? '' : String(v);
+    },
+
+    // 金额：千分位走 Intl（util.fmtNum），小数位按列配；不是数字就原样给出去，
+    // 显示成 ¥NaN 比显示脏数据更让人看不懂
+    money: function (v, row, col, p) {
+      if (v === null || v === undefined || v === '') {
+        return '';
+      }
+      var n = Number(v);
+      if (isNaN(n)) {
+        return String(v);
+      }
+      var prec = p.precision === undefined ? 2 : p.precision;
+      var opts = { minimumFractionDigits: prec, maximumFractionDigits: prec };
+      if (p.thousand === false) {
+        opts.useGrouping = false;
+      }
+      return (p.symbol === undefined ? '¥' : p.symbol) + util.fmtNum(n, opts);
+    },
+
+    progress: function (v, row, col, p) {
+      var min = p.min === undefined ? 0 : Number(p.min);
+      var max = p.max === undefined ? 100 : Number(p.max);
+      var n = Number(v);
+      if (isNaN(n) || max === min) {
+        n = min;
+      }
+      var pct = util.clamp(Math.round((n - min) / (max - min) * 100), 0, 100);
+      var wrap = UI.el('span', { class: 'yr-grid__barw' });
+      var bar = UI.el('span', { class: 'yr-grid__bar' });
+      var fill = UI.el('span', { class: 'yr-grid__bar-f' });
+      // 宽度与颜色来自数据，不是样式表里的字面量，只能走行内样式
+      fill.style.width = pct + '%';
+      if (p.color) {
+        fill.style.background = p.color;
+      }
+      bar.appendChild(fill);
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuenow', String(pct));
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      wrap.appendChild(bar);
+      if (p.showValue) {
+        wrap.appendChild(UI.el('span', { class: 'yr-grid__bar-t', text: pct + '%' }));
+      }
+      return wrap;
+    },
+
+    // 星标用字符拼，不引图标：★☆ 在中文与西文字体里都有，省两个 SVG
+    star: function (v, row, col, p) {
+      var max = p.stars || 5;
+      var n = util.clamp(Math.round(util.num(v, 0)), 0, max);
+      var el = UI.el('span', { class: 'yr-grid__stars' });
+      el.textContent = new Array(n + 1).join('★') + new Array(max - n + 1).join('☆');
+      el.setAttribute('aria-label', n + ' / ' + max + ' 星');
+      return el;
+    },
+
+    // 勾叉复用内置图标的 check / close，颜色靠 is-ok / is-no 两个状态类
+    tickCross: function (v, row, col, p) {
+      var on = v === true || v === 1 || v === '1' || String(v).toLowerCase() === 'true';
+      var tk = util.iconEl(on ? 'check' : 'close');
+      tk.classList.add('yr-grid__tk');
+      tk.classList.add(on ? 'is-ok' : 'is-no');
+      if (on && p.trueTitle) {
+        tk.setAttribute('title', p.trueTitle);
+      } else if (!on && p.falseTitle) {
+        tk.setAttribute('title', p.falseTitle);
+      }
+      return tk;
+    },
+
+    // 色块：只认合法颜色写法，别的当纯文本，免得把任意字符串塞进 background
+    color: function (v, row, col, p) {
+      var s = v === null || v === undefined ? '' : String(v);
+      var wrap = UI.el('span', { class: 'yr-grid__sww' });
+      var sw = UI.el('span', { class: 'yr-grid__sw' });
+      if (/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s) || /^(rgb|hsl)a?\(/i.test(s)) {
+        sw.style.background = s;
+      }
+      wrap.appendChild(sw);
+      if (p.showValue !== false) {
+        wrap.appendChild(UI.el('span', { class: 'yr-grid__sw-t', text: s }));
+      }
+      return wrap;
+    },
+
+    link: function (v, row, col, p) {
+      var url = p.urlField ? row[p.urlField] : (p.urlPrefix ? p.urlPrefix + v : v);
+      var label = p.labelField ? row[p.labelField] : v;
+      var u = url === null || url === undefined ? '' : String(url);
+      var a = UI.el('a', { class: 'yr-grid__lk' });
+      a.textContent = label === null || label === undefined || label === '' ? u : String(label);
+      if (safeUrl(u)) {
+        a.href = u;
+        a.target = p.target || '_blank';
+        a.rel = 'noopener noreferrer';
+      } else if (u) {
+        a.title = '不是 http(s)/站内地址，按纯文本显示';
+      }
+      // 点链接是"打开"，不是"选这一行"，别让行的按下/点击逻辑把它吃掉
+      a.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+      return a;
+    },
+
+    image: function (v, row, col, p) {
+      var src = p.urlPrefix ? p.urlPrefix + v : v;
+      var s = src === null || src === undefined ? '' : String(src);
+      var img = UI.el('img', { class: 'yr-grid__img' });
+      img.alt = p.altField ? String(row[p.altField] || '') : '';
+      img.loading = 'lazy';
+      if (p.height) {
+        img.style.height = util.px(p.height) + 'px';
+      }
+      if (p.width) {
+        img.style.width = util.px(p.width) + 'px';
+      }
+      if (/^(https?:|data:image\/|blob:)/i.test(s) || /^(\/|\.{1,2}\/)/.test(s)) {
+        img.src = s;
+      }
+      img.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+      return img;
+    }
+  };
+
+  var FMT_WARNED = {};   // 未知格式化器只告警一次，别每格刷一行
+
+  /**
+   * 把列上的选项归成 combo 认的写法。三种写法都收：`[{ value, text }]`（本框架列定义）、
+   * `[{ v, text }]`（combo 原生）、`{ 值: 显示名 }`（Tabulator 的 editorParams.values）。
+   * @param {Object} col 列
+   * @returns {Array} 选项数组
+   */
+  function itemsOf(col) {
+    var src = col.options || (col.editorParams && col.editorParams.values) || [];
+    if (Array.isArray(src)) {
+      return src;
+    }
+    return Object.keys(src).map(function (k) {
+      return { value: k, text: String(src[k]) };
+    });
+  }
+
+  /**
+   * 星标编辑器。Tabulator 的 `editor: 'star'` 是一排可点的星，这里照做：
+   * 点第 n 颗给 n 分，再点同一颗清零——评分填错时总得有办法改回"没评"。
+   * @param {Element} box 容器
+   * @param {*} v 原值
+   * @param {Object} p 列上的 `editorParams`
+   * @returns {Object} 控件接口（getValue / focus / destroy）
+   */
+  function starEditor(box, v, p) {
+    var max = p.stars || 5;
+    var val = util.clamp(Math.round(util.num(v, 0)), 0, max);
+    var wrap = UI.el('span', { class: 'yr-grid__stars is-ed', role: 'radiogroup', 'aria-label': '评分' });
+    var btns = [];
+    var paint = function () {
+      btns.forEach(function (b, i) {
+        b.textContent = i < val ? '★' : '☆';
+        b.classList.toggle('is-on', i < val);
+        b.setAttribute('aria-checked', i + 1 === val ? 'true' : 'false');
+      });
+    };
+    for (var i = 0; i < max; i++) {
+      (function (idx) {
+        var b = UI.el('button', { type: 'button', class: 'yr-grid__star', 'aria-label': (idx + 1) + ' 星' });
+        b.addEventListener('click', function () {
+          val = idx + 1 === val ? 0 : idx + 1;
+          paint();
+          // 与 input / combo 同一套：编辑框发 yr:change，grid 收到就提交
+          box.dispatchEvent(new CustomEvent('yr:change', { bubbles: true }));
+        });
+        wrap.appendChild(b);
+        btns.push(b);
+      })(i);
+    }
+    paint();
+    box.appendChild(wrap);
+    return {
+      getValue: function () {
+        return val;
+      },
+      focus: function () {
+        (btns[Math.max(0, Math.min(val, max) - 1)] || btns[0]).focus();
+      },
+      destroy: function () {
+        wrap.remove();
+      }
+    };
+  }
+
+  /**
+   * 滑杆编辑器（Tabulator 的 `editor: 'range'`）。原生 `input[type=range]` 就够用，
+   * 旁边跟一个数字读数：只给一根滑杆，用户没法知道当前到底是多少。
+   * @param {Element} box 容器
+   * @param {*} v 原值
+   * @param {Object} p 列上的 `editorParams`
+   * @returns {Object} 控件接口（getValue / focus / destroy）
+   */
+  function rangeEditor(box, v, p) {
+    var min = p.min === undefined ? 0 : Number(p.min);
+    var max = p.max === undefined ? 100 : Number(p.max);
+    var step = p.step === undefined ? 1 : Number(p.step);
+    var el = UI.el('input', { type: 'range', class: 'yr-grid__rg', 'aria-label': '滑杆' });
+    el.min = String(min);
+    el.max = String(max);
+    el.step = String(step);
+    el.value = String(util.clamp(util.num(v, min), min, max));
+    var out = UI.el('span', { class: 'yr-grid__rg-v', text: el.value });
+    el.addEventListener('input', function () {
+      out.textContent = el.value;
+    });
+    el.addEventListener('change', function () {
+      box.dispatchEvent(new CustomEvent('yr:change', { bubbles: true }));
+    });
+    box.appendChild(el);
+    box.appendChild(out);
+    return {
+      getValue: function () {
+        return Number(el.value);
+      },
+      focus: function () {
+        el.focus();
+      },
+      destroy: function () {
+        el.remove();
+        out.remove();
+      }
+    };
+  }
 
   /**
    * 数据表格。虚拟滚动、固定列、两层分组表头、排序、过滤、单元格编辑、
@@ -1435,10 +1690,7 @@
         tw.setAttribute('aria-hidden', 'true');
         td.appendChild(tw);
       }
-      td.appendChild(UI.el('span', {
-        class: 'yr-grid__tv' + (self._isDup(col, row) ? ' is-dup' : ''),
-        text: self._text(col, row, node)
-      }));
+      td.appendChild(self._cell(col, row));
       el.appendChild(td);
     });
   };
@@ -1477,24 +1729,92 @@
   };
 
   /**
+   * 造一格的内容。格式化器返回节点就挂节点、返回字符串就走 `textContent`——
+   * 行数据永远不当 HTML 解析。
+   * @param {Object} col 列
+   * @param {Object} row 行
+   * @returns {Element} 单元格内容元素
+   */
+  Grid.prototype._cell = function (col, row) {
+    var box = UI.el('span', {
+      class: 'yr-grid__tv' + (this._isDup(col, row) ? ' is-dup' : '')
+    });
+    var out = this._fmt(col, row);
+    if (out && out.nodeType) {
+      box.appendChild(out);
+    } else {
+      box.textContent = out === null || out === undefined ? '' : String(out);
+    }
+    return box;
+  };
+
+  /**
+   * 取一格的格式化结果。函数可返回字符串或 DOM 节点；`formatter` 写成字符串时走内置表
+   * （Tabulator 那套名字，见 `FMT`）。
+   * @param {Object} col 列
+   * @param {Object} row 行
+   * @returns {*} 字符串或节点
+   */
+  Grid.prototype._fmt = function (col, row) {
+    var f = col.formatter;
+    var v = row[col.field];
+    if (typeof f === 'string') {
+      if (!FMT[f]) {
+        if (!FMT_WARNED[f] && global.console) {
+          FMT_WARNED[f] = true;
+          global.console.warn('[YRUI] grid：没有名为 ' + f + ' 的格式化器，这一列按纯文本显示');
+        }
+        return this._plain(col, v);
+      }
+      f = FMT[f];
+    }
+    if (typeof f === 'function') {
+      try {
+        return f(v, row, col, col.formatterParams || {});
+      } catch (err) {
+        // 格式化器自己抛错不该把整张表拖死：退回纯文本，留一条日志给写列定义的人
+        if (global.console) {
+          global.console.error('[YRUI] grid：列 ' + col.field + ' 的格式化器出错', err);
+        }
+        return this._plain(col, v);
+      }
+    }
+    return this._plain(col, v);
+  };
+
+  /**
+   * 没配格式化器时的默认显示。数组按顿号连——多选下拉的值就是数组，
+   * 直接 `String(v)` 会显示成 `a,b`，中文界面里读着别扭。
+   * @param {Object} col 列
+   * @param {*} v 原值
+   * @returns {string} 文本
+   */
+  Grid.prototype._plain = function (col, v) {
+    if (v === null || v === undefined) {
+      return '';
+    }
+    if (Array.isArray(v)) {
+      return v.join('、');
+    }
+    if (col.type === 'num' && util.fmtNum) {
+      return util.fmtNum(v, col.numOpts);
+    }
+    return String(v);
+  };
+
+  /**
    * 一格显示什么文本：格式化函数优先，其次数字格式化，最后原样。
+   * 造节点的那几种格式化器（进度条、图片）在列宽自适应时只按纯文本估，够用。
    * @param {Object} col 列
    * @param {Object} row 行
    * @returns {string} 文本
    */
   Grid.prototype._text = function (col, row) {
-    var v = row[col.field];
-    var t;
-    if (col.formatter) {
-      t = col.formatter(v, row, col);
-    } else if (v === null || v === undefined) {
-      t = '';
-    } else if (col.type === 'num' && util.fmtNum) {
-      t = util.fmtNum(v, col.numOpts);
-    } else {
-      t = String(v);
+    var out = this._fmt(col, row);
+    if (out && out.nodeType) {
+      return out.textContent || '';
     }
-    return t === undefined || t === null ? '' : String(t);
+    return out === undefined || out === null ? '' : String(out);
   };
 
   /**
@@ -1725,10 +2045,17 @@
    */
   Grid.prototype._makeEditor = function (box, v, col) {
     var kind = col.editor === true ? 'text' : col.editor;
+    var p = col.editorParams || {};
     var ctl = null;
     try {
       if (kind === 'select' && UI.combo) {
-        ctl = new UI.combo(box, { items: col.options || [], value: v, filter: !!col.editorFilter });
+        ctl = new UI.combo(box, {
+          items: itemsOf(col),
+          value: col.multiple || p.multiple ? [].concat(v || []) : v,
+          multiple: !!(col.multiple || p.multiple),
+          // 多选一开就是一串标签，再挂个输入筛选会把框挤成一条缝，默认不给
+          filter: !!(col.editorFilter || p.filter)
+        });
       } else if (kind === 'date' && UI.date) {
         // 时间列常存时间戳，编辑器要的是 'YYYY-MM-DD HH:mm:ss'，这里替它转一手
         var dv = v;
@@ -1736,6 +2063,25 @@
           dv = util.fmtUTC(dv, (col.editorMode === 'datetime') ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD');
         }
         ctl = new UI.date(box, { value: dv, mode: col.editorMode || 'date', clear: true });
+      } else if (kind === 'textarea' && UI.input) {
+        ctl = new UI.input(box, {
+          type: 'textarea',
+          value: v === null || v === undefined ? '' : v,
+          rows: p.rows || 3,
+          maxlength: col.maxlength || 0
+        });
+      } else if (kind === 'tickCross' && UI.check) {
+        // 用 check 的开关形态：它回的是布尔值，跟列里存的 true/false 对得上；
+        // checkbox 形态回的是数组，单格编辑用不上
+        ctl = new UI.check(box, {
+          mode: 'switch',
+          options: [{ value: 1, label: p.label || '' }],
+          value: v === true || v === 1 || v === '1'
+        });
+      } else if (kind === 'star') {
+        ctl = starEditor(box, v, p);
+      } else if (kind === 'range') {
+        ctl = rangeEditor(box, v, p);
       } else if (UI.input) {
         ctl = new UI.input(box, {
           type: kind === 'number' ? 'number' : 'text',
@@ -1750,15 +2096,21 @@
   };
 
   /**
-   * 提交前的值归整：数字转 `Number`，原来是时间戳的照样存时间戳，最后过一遍列的 `parse`。
+   * 提交前的值归整：数字转 `Number`、勾叉转布尔、星标与滑杆转数字、原来的时间戳照样存时间戳，
+   * 最后过一遍列的 `parse`。
    * @param {*} val 编辑器的值
    * @param {Object} col 列
    * @param {*} was 原值
    * @returns {*} 归整后的值
    */
   Grid.prototype._norm = function (val, col, was) {
-    if (col.editor === 'number' || col.type === 'num') {
+    var kind = col.editor === true ? 'text' : col.editor;
+    if (kind === 'number' || col.type === 'num') {
       val = val === '' || val === null ? null : Number(val);
+    } else if (kind === 'tickCross') {
+      val = !!val;
+    } else if (kind === 'star' || kind === 'range') {
+      val = val === '' || val === null || val === undefined ? null : Number(val);
     } else if (typeof was === 'number' && util.parseUTC) {
       val = util.parseUTC(val);
     }
@@ -2013,12 +2365,36 @@
       box.remove();
       return;
     }
+    // 换行编辑器比一行高：浮层跟着放手，别把三行字挤在一行的框里
+    if (kind === 'textarea') {
+      box.classList.add('is-tall');
+    }
     this._ed = { node: node, col: col, ctl: ctl, td: td, box: box, was: v };
     this._placeEd();
+    // 多选下拉每勾一项都发一次 change，当场提交等于"选完第一项就关框"，只能将就单选。
+    // 多选的落值点放在收起列表那一刻：真改过就提交，只是开关了一下列表就原样退出
+    var multi = kind === 'select' && !!(col.multiple || (col.editorParams && col.editorParams.multiple));
+    var dirty = false;
     box.addEventListener('yr:change', function (e) {
       e.stopPropagation();
+      if (multi) {
+        return;
+      }
       self.commit();
     });
+    if (multi) {
+      box.addEventListener('yr:input', function (e) {
+        e.stopPropagation();
+        dirty = true;
+      });
+      box.addEventListener('yr:close', function () {
+        if (dirty) {
+          self.commit();
+        } else {
+          self.cancel();
+        }
+      });
+    }
     box.addEventListener('keydown', function (e) {
       e.stopPropagation();
       if (e.key === 'Escape') {
@@ -2041,17 +2417,27 @@
         }
         return;
       }
-      if (e.key === 'Enter' && kind !== 'select') {
+      // 回车提交。textarea 里回车是打新行，要提交得按 Ctrl+Enter；
+      // select 的回车归下拉自己（选完它自己发 change）
+      if (e.key === 'Enter' && kind !== 'select' && (kind !== 'textarea' || e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         self.commit();
       }
     });
-    var inp = box.querySelector('input');
+    var inp = box.querySelector('input, textarea');
     if (inp && inp.focus) {
       inp.focus();
       if (inp.select) {
         inp.select();
       }
+    } else if (ctl.focus) {
+      // 星标这类没有原生输入框的编辑器，焦点交给它自己挑一个可聚焦的按钮
+      ctl.focus();
+    }
+    // 下拉一进编辑就把列表放出来：格子只有一行高，不点开根本不知道有哪些选项。
+    // 键盘此时已经落在列表上，↑↓ 选、回车定，与表格外的用法一致
+    if (kind === 'select' && ctl.open) {
+      ctl.open();
     }
     emit(this, 'edit', { row: node.row, field: col.field, value: v });
   };
