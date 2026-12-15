@@ -203,6 +203,8 @@ powershell -File tools\make-fixtures.ps1 -Check
 
 顺手校验三件事，任一不满足就返回 1：`id` 字段必须等于路径点分名（`grid/multi-page.json` → `grid.multi-page`）、必须有 `schema`、`index.json` 必须与目录一致。
 
+**换行归一化**：生成物一律按 LF 落盘，`-Check` 比对前两边都 `CRLF → LF`，`index.json` 的 `bytes` 也按 LF 归一化后的 UTF-8 字节数算。不这么做，开发机（CRLF 检出）与 CI（`eol=lf` 检出）会得出两个结论——2026-12-15 CI 首轮就红在这上面，连红两轮。验证姿势：`git clone` 到临时目录跑 `-Check`，干净克隆就是 CI 的检出形态。
+
 两个实现取舍：
 
 1. **内嵌原始 json 文本，不重新序列化。** 省掉大文件的解析与重排，中文也不会被转成 `\uXXXX`；`huge.json` 1.1 MB，这一步省得实在。

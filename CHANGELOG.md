@@ -36,6 +36,7 @@
 - `README.md` / `README.zh-CN.md` 与全仓文档收口：中英两份的 Status 同改现状（21 控件全落、`UI.page` E0、API 站、fixture 双通路、六道门禁，剩余 M5/E1/RTL）；体积表换实测值（full 62.36 / lite 8.11 KB，补 API 站首开 23.04 KB）并补自检与门禁口径；Time 章节改 `YR.UI.ext('time.fmt@1')`（原写 `util.fmtUTC()`）；Data 章节补 `testdata\`、`.json.js` 孪生与 `tests\runner.html`；目录补 `api\`、`i18n\`、`dev\`、`tests\`、`testdata\`。中文版此前还停在"桌面壳四件"的状态，这次一并补齐。另把全仓"四环""五环""三道门禁"这类与现状不符的提法统一（`tools\README.md`、`docs\控件清单与规格.md`、`docs\测试与数据.md`、`docs\开源准备.md`、`docs\项目目标.md`、`docs\扩展接口约定.md`）。
 
 ### Fixed
+- `tools\make-fixtures.ps1`：**生成物换行跨平台漂移，CI 连红两轮**。`.json.js` 与 `index.json` 用 CRLF 写，而 `.gitattributes` 是 `eol=lf`，CI 检出成 LF 后逐份"与 json 不一致"；修完 `.json.js` 又栽在 `index.json` 的 `bytes`——它记的是 CRLF 长度。现在生成物一律 LF 落盘、`-Check` 两边都归一化、`bytes` 按 LF 归一化后的 UTF-8 字节数算；13 份源 json 也一并从 CRLF blob 转成 LF。验证方式：`git clone` 到临时目录跑 `-Check`（干净克隆 = CI 检出形态）。
 - `src\table\grid.js`：9 处告警直调 `global.console.warn/error`，绕过 `log@1`——业务把日志接到自己的上报系统时，这些"超出 maxRows""格式化器出错""拖拽不支持"的告警全都收不到。统一改走 `UI.ext('log@1')(level, msg, data)`，前缀 `[YRUI]` 由默认实现加，不再手写。
 - `src\table\grid.js` / `src\shell\taskbar.js`：**三个扩展点此前是空转的**——金额列与数字列直调 `util.fmtNum`、时间列直调 `util.fmtUTC` / `util.parseUTC`、任务栏时钟直调 `UI.util.fmtUTC`，等于 `num.fmt@1`、`time.fmt@1`、`time.parse@1` 替换了也不生效。全部改走 `UI.ext(...)`；实测替换成 UTC+8 与自定义数字串后，表格金额列、时间列、任务栏时钟同步跟随，`null` 恢复默认后回到 UTC 与千分位。
 - `dev\perf-probe.html`：无头/后台一帧 rAF 都不给时，帧耗时那几行**整个不输出**，导致同一页两次 `--dump-dom` 的行数不同（6 行 / 12 行），回归门禁按指标名取值就退化成"新增 / 缺失"的噪声。现在无论有没有帧都照常输出这六行，取不到记 `-1` 显示「未采到」；掉帧率在样本 < 30 时一并记 `-1`——它是比例，一两帧就能凑出 100%，报出来只会误导。
