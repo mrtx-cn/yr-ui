@@ -16,7 +16,7 @@
 | `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过 | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过。`-All` 追加可读性 + 全球化（八环），`-WithBench` 再追加性能（九环） | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
 | `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
@@ -33,6 +33,12 @@ powershell -File tools\check-all.ps1
 
 # 只查最小包（调样式时最常用）
 powershell -File tools\check-all.ps1 -Only desk
+
+# 八环：连静态的可读性（WCAG 对比度）与全球化（零外部请求等）一起跑，改配色/改文案后用它
+powershell -File tools\check-all.ps1 -All
+
+# 九环：再加性能门禁（要起无头浏览器比基线，机器在忙时会抖，日常不必开）
+powershell -File tools\check-all.ps1 -All -WithBench
 
 # 全量自检（老写法，只跑风格与许可两条）
 powershell -File tools\check-license.ps1

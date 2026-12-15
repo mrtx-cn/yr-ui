@@ -6,17 +6,24 @@
 #   4. 扩展点门禁 tools\check-ext.ps1（白名单 ↔ 注册 ↔ 取用，禁 console/fetch 绕道）
 #   5. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
 #   6. 体积门禁  tools\check-size.ps1
+# 可选环（默认不跑，免得 CI 的"六环"口径跟着变）：
+#   -All        + 可读性门禁（check-a11y）+ 全球化门禁（check-global）
+#   -WithBench  + 性能门禁（bench，要起无头浏览器、比基线，机器慢就抖）
 # 退出码：0 全过 / 1 任一环失败
 # 用法： powershell -File tools\check-all.ps1
 #        powershell -File tools\check-all.ps1 -Only desk     （只组这个包）
 #        powershell -File tools\check-all.ps1 -SkipPack      （只查已生成的 manifest）
+#        powershell -File tools\check-all.ps1 -All           （连静态的可读性/全球化一起）
+#        powershell -File tools\check-all.ps1 -All -WithBench
 # 规范来源： docs\测试与数据.md、docs\组包规范.md 第八节、docs\扩展接口约定.md 第一节、
-#           docs\许可合规与浏览器基线.md 第二节
+#           docs\许可合规与浏览器基线.md 第二节、docs\全球化约定.md 第四节
 # =====================================================================
 [CmdletBinding()]
 param(
     [string]$Only = '',
-    [switch]$SkipPack
+    [switch]$SkipPack,
+    [switch]$All,
+    [switch]$WithBench
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,6 +79,9 @@ $modernScript = Join-Path $root 'tools\check-modern.ps1'
 $extScript = Join-Path $root 'tools\check-ext.ps1'
 $packScript = Join-Path $root 'tools\pack.ps1'
 $sizeScript = Join-Path $root 'tools\check-size.ps1'
+$a11yScript = Join-Path $root 'tools\check-a11y.ps1'
+$globalScript = Join-Path $root 'tools\check-global.ps1'
+$benchScript = Join-Path $root 'tools\bench.ps1'
 
 Step '风格门禁' { & $psExe -NoProfile -File $styleScript }
 Step '许可门禁' { & $psExe -NoProfile -File $licenseScript }
@@ -84,6 +94,13 @@ if (-not $SkipPack) {
     else {
         Step '组包' { & $psExe -NoProfile -File $packScript }
     }
+}
+if ($All) {
+    Step '可读性门禁' { & $psExe -NoProfile -File $a11yScript }
+    Step '全球化门禁' { & $psExe -NoProfile -File $globalScript }
+}
+if ($WithBench) {
+    Step '性能门禁' { & $psExe -NoProfile -File $benchScript }
 }
 Step '体积门禁' { & $psExe -NoProfile -File $sizeScript }
 
