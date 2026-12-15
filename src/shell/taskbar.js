@@ -54,12 +54,14 @@
   }
 
   /**
-   * 当前 UTC 文本。时钟只认 UTC，格式化交给 util.fmtUTC。
+   * 当前 UTC 文本。时钟只认 UTC，格式化交给 time.fmt@1。
+   * 走扩展点而不是直调 util.fmtUTC：业务把时间改成 UTC+8 显示时，任务栏时钟要跟着变，
+   * 否则同一屏上表格是北京时间、时钟是 UTC，谁也说不清哪个对。
    * @param {Taskbar} self 实例
    * @returns {string}
    */
   function clockText(self) {
-    return UI.util.fmtUTC(new Date(), self.opts.format) + ' UTC';
+    return UI.ext('time.fmt@1')(Date.now(), { pattern: self.opts.format }) + ' UTC';
   }
 
   /**

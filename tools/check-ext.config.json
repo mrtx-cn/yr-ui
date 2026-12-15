@@ -1,0 +1,20 @@
+{
+  "$comment": "check-ext.ps1 的配置。运维改这里：白名单来源、默认实现所在文件、允许直调 console / fetch / XHR 的文件，以及暂时没有消费方的扩展点（必须写理由）。",
+  "$commentUnused": "文档第二节的纪律是「框架内部只能经 ext() 取用默认实现」。注册了却没人取用，等于替换了也不生效——那正是可扩展设计失败的唯一根因。暂时没有消费方的点必须在这里登记理由，否则门禁报红。第一个用它的控件落地后，把对应条目删掉。",
+  "doc": "docs\\扩展接口约定.md",
+  "defFile": "src\\core\\util.js",
+  "consoleAllowed": [
+    "src\\core\\util.js"
+  ],
+  "$commentConsole": "只有 log@1 的默认实现可以直接碰 console；别的文件要打日志一律 UI.ext('log@1')(level, msg, data)，否则业务把日志接到自己系统时这些告警会漏掉。",
+  "netAllowed": [
+    { "file": "src\\core\\util.js", "tokens": ["fetch"], "why": "data.load@1 / i18n.load@1 的默认双通路实现，fetch 只该出现在这里" },
+    { "file": "src\\form\\upload.js", "tokens": ["new XMLHttpRequest"], "why": "上传进度只有 XHR 的 upload.onprogress 给，fetch 没有；这是上传统一的出口，不是绕道" }
+  ],
+  "unusedOk": {
+    "time.rel@1": "相对时间（3 小时前）暂无消费方：任务栏只显示 UTC 时钟，表格没有相对时间格式化器。第一个用它的控件落地时删掉这条。",
+    "i18n.load@1": "语言包加载要等 i18n 模块落地；首批只做 zh-CN，文案内联在源码里，现在没有人调它取包。",
+    "i18n.miss@1": "同上：漏翻兜底要等 i18n 有 t() 之后才有人调。",
+    "icon.get@1": "内置图标走 util.icon 的字符表，没有统一的取图入口去调这个扩展点；等图标集收敛成函数时接上，现在不留假接口。"
+  }
+}

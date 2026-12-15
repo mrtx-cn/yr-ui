@@ -61,8 +61,8 @@
       return v === null || v === undefined ? '' : String(v);
     },
 
-    // 金额：千分位走 Intl（util.fmtNum），小数位按列配；不是数字就原样给出去，
-    // 显示成 ¥NaN 比显示脏数据更让人看不懂
+    // 金额：千分位走 num.fmt@1（默认是 Intl.NumberFormat），小数位按列配；不是数字就原样给出去，
+    // 显示成 ¥NaN 比显示脏数据更让人看不懂。走扩展点而不是直调 util.fmtNum：业务换了数字实现要跟着生效
     money: function (v, row, col, p) {
       if (v === null || v === undefined || v === '') {
         return '';
@@ -76,7 +76,7 @@
       if (p.thousand === false) {
         opts.useGrouping = false;
       }
-      return (p.symbol === undefined ? '¥' : p.symbol) + util.fmtNum(n, opts);
+      return (p.symbol === undefined ? '¥' : p.symbol) + UI.ext('num.fmt@1')(n, opts);
     },
 
     progress: function (v, row, col, p) {
@@ -351,9 +351,7 @@
     // 这条不交给调用方自觉，配了就忽略并说清楚。
     if (this.o.tree && this.o.paging) {
       this.o.paging = null;
-      if (global.console) {
-        global.console.warn('[YRUI] grid：树形行不支持分页，已忽略 paging（树按需展开，分页会把父子拆开）');
-      }
+      UI.ext('log@1')('warn', 'grid：树形行不支持分页，已忽略 paging（树按需展开，分页会把父子拆开）');
     }
     this._seq = SEQ();
     this._kid = 0;
@@ -1189,8 +1187,8 @@
     this.rows = Array.isArray(rows) ? rows : [];
     // 换了一批数据，旧行对象已经不在表里，撤销改回去也没有意义
     this.clearHistory();
-    if (this.rows.length > this.o.maxRows && global.console) {
-      global.console.warn('[YRUI] grid：一次灌进 ' + this.rows.length + ' 行，超过 maxRows=' + this.o.maxRows +
+    if (this.rows.length > this.o.maxRows) {
+      UI.ext('log@1')('warn', 'grid：一次灌进 ' + this.rows.length + ' 行，超过 maxRows=' + this.o.maxRows +
         '。虚拟滚动撑得住渲染，但排序 / 过滤要在主线程上过全表，这个量级建议走服务端分页。');
     }
     this._total = typeof total === 'number' ? total : this.rows.length;
@@ -1651,10 +1649,8 @@
     this.canvasEl.style.height = Math.min(h, MAX) + 'px';
     if (h > MAX && !this._hWarned) {
       this._hWarned = true;
-      if (global.console) {
-        global.console.warn('[YRUI] grid：总高 ' + Math.round(h / 100000) / 10 + ' 万像素已超浏览器上限，' +
-          '画布高度封顶。这个量级请走服务端分页，别一次性灌进前端。');
-      }
+      UI.ext('log@1')('warn', 'grid：总高 ' + Math.round(h / 100000) / 10 + ' 万像素已超浏览器上限，' +
+        '画布高度封顶。这个量级请走服务端分页，别一次性灌进前端。');
     }
   };
 
@@ -1693,10 +1689,8 @@
       end = start + cap;
       if (!this._capWarned) {
         this._capWarned = true;
-        if (global.console) {
-          global.console.warn('[YRUI] grid：可视区一次要铺 ' + (end - start) +
-            ' 行，已按 maxRender=' + cap + ' 截住。给宿主一个明确高度（height 或 flex:1），别让它跟着内容长。');
-        }
+        UI.ext('log@1')('warn', 'grid：可视区一次要铺 ' + (end - start) +
+          ' 行，已按 maxRender=' + cap + ' 截住。给宿主一个明确高度（height 或 flex:1），别让它跟着内容长。');
       }
     }
     this._syncPool(end - start);
@@ -1860,7 +1854,7 @@
       if (!FMT[f]) {
         if (!FMT_WARNED[f] && global.console) {
           FMT_WARNED[f] = true;
-          global.console.warn('[YRUI] grid：没有名为 ' + f + ' 的格式化器，这一列按纯文本显示');
+          UI.ext('log@1')('warn', 'grid：没有名为 ' + f + ' 的格式化器，这一列按纯文本显示');
         }
         return this._plain(col, v);
       }
@@ -1871,9 +1865,7 @@
         return f(v, row, col, col.formatterParams || {});
       } catch (err) {
         // 格式化器自己抛错不该把整张表拖死：退回纯文本，留一条日志给写列定义的人
-        if (global.console) {
-          global.console.error('[YRUI] grid：列 ' + col.field + ' 的格式化器出错', err);
-        }
+        UI.ext('log@1')('error', 'grid：列 ' + col.field + ' 的格式化器出错', err);
         return this._plain(col, v);
       }
     }
@@ -1894,8 +1886,8 @@
     if (Array.isArray(v)) {
       return v.join('、');
     }
-    if (col.type === 'num' && util.fmtNum) {
-      return util.fmtNum(v, col.numOpts);
+    if (col.type === 'num') {
+      return UI.ext('num.fmt@1')(v, col.numOpts);
     }
     return String(v);
   };
@@ -2158,7 +2150,10 @@
         // 时间列常存时间戳，编辑器要的是 'YYYY-MM-DD HH:mm:ss'，这里替它转一手
         var dv = v;
         if (typeof dv === 'number') {
-          dv = util.fmtUTC(dv, (col.editorMode === 'datetime') ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD');
+          // 走 time.fmt@1 拿文本：业务把时间换成 UTC+8 显示时，编辑框里也该是同一口径
+          dv = UI.ext('time.fmt@1')(dv, {
+            pattern: (col.editorMode === 'datetime') ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD'
+          });
         }
         ctl = new UI.date(box, { value: dv, mode: col.editorMode || 'date', clear: true });
       } else if (kind === 'textarea' && UI.input) {
@@ -2209,8 +2204,9 @@
       val = !!val;
     } else if (kind === 'star' || kind === 'range') {
       val = val === '' || val === null || val === undefined ? null : Number(val);
-    } else if (typeof was === 'number' && util.parseUTC) {
-      val = util.parseUTC(val);
+    } else if (typeof was === 'number') {
+      // 时间列原值存时间戳：编辑框交回的是文本，按扩展点解析回时间戳（默认只认带 Z / 偏移的 ISO 串）
+      val = UI.ext('time.parse@1')(val);
     }
     if (col.parse) {
       val = col.parse(val);
@@ -3132,7 +3128,7 @@
     if (!src || !dst || !sibs || this._sibs(t.col) !== sibs || !!col.frozen !== !!t.col.frozen) {
       if (!this._rgWarned && global.console) {
         this._rgWarned = true;
-        global.console.warn('[YRUI] grid：列拖拽只支持同组内、同类列（固定/非固定）之间换位，已忽略');
+        UI.ext('log@1')('warn', 'grid：列拖拽只支持同组内、同类列（固定/非固定）之间换位，已忽略');
       }
       return;
     }
@@ -3173,7 +3169,7 @@
     if (this._sort.length) {
       if (!this._rdWarned && global.console) {
         this._rdWarned = true;
-        global.console.warn('[YRUI] grid：有排序时不允许拖行，顺序会被排序覆盖，先取消排序再拖');
+        UI.ext('log@1')('warn', 'grid：有排序时不允许拖行，顺序会被排序覆盖，先取消排序再拖');
       }
       return;
     }
@@ -3349,7 +3345,7 @@
     if (b && b.list !== a.list) {
       if (!this._rdWarned2 && global.console) {
         this._rdWarned2 = true;
-        global.console.warn('[YRUI] grid：行拖拽只支持同一层内换位，跨层的父子关系没有拖拽定义，已忽略');
+        UI.ext('log@1')('warn', 'grid：行拖拽只支持同一层内换位，跨层的父子关系没有拖拽定义，已忽略');
       }
       return;
     }

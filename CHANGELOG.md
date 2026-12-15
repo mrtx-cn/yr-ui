@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- `tools\check-ext.ps1` + `tools\check-ext.config.json`：**扩展点门禁**（`docs\扩展接口约定.md` 第一节那条"只能经 ext() 取实现"的纪律，串进 `check-all` 成第三环）。六条规则：R1 文档第二节白名单 ↔ `src\core\util.js` 的 `UI._def(...)` 双向一致；R2 `_def` 只许在默认实现文件里；R3 `ext('id')` 的 id 必须在白名单内；R4 每个扩展点至少一处真实取用（暂时没消费方的在 `unusedOk` 写理由，接上后过期登记也报红）；R5 除默认实现文件外不许直调 `console.*`；R6 `fetch(` / `new XMLHttpRequest` 只许在 `netAllowed` 列出的文件里。`-List` 打清单（id / 注册 / 取用次数 / 在用·登记未用）。注释行整行跳过、字符串字面量先剥再匹配，但取用计数用未剥的原行——id 本身在字符串里，剥完就永远数不到。
+- `docs\扩展接口约定.md`：第一节补"已落地"与六条规则表、`-List` 实测输出、落地时揪出的问题与修法；`tools\README.md` 补「扩展点门禁」一节并把"四环"改"五环"。
 - `testdata\` + `tests\`：**静态测试数据与测试入口落地**（`docs\测试与数据.md` 的兑现，14 份 fixture）。`grid\` 八份（空表 / 20 行单页 / 500 行 25 页 / 10000 行 1.1 MB / 5 层树 / 30 列 / 中文长文本 / 特殊字符含 emoji·零宽·组合符·RTL 混排·HTML 片段）、`form\` 两份（正常态与 4 项全错的校验失败）、`error\` 三份（超时 / 500 带 traceId / 403 不提示重试）、`expected\mobile-six.json`（六档结构已落，数字 `null` + `state: pending`——形态没定稿，手填就是假基线）。
 - `tools\make-fixtures.ps1`：把每份 `.json` 派生 `.json.js`（`YR_FIXTURES['id'] = {...}`）+ 清单 `index.json` / `index.json.js`，`-Check` 只比对不落盘（CI 用）。生成物**内嵌原始 json 文本、不重新序列化**（中文不会变 `\uXXXX`，1.1 MB 的 huge 也省一遍解析），并顺手校验 `id` 等于路径点分名、`schema` 存在、清单与目录一致。
 - `tests\loader.js`：双通路加载器——http 走 `fetch('testdata/<path>.json')`，`file://` 注入 `<path>.json.js` 读注水对象（`fetch` 在 `file://` 下被 CORS 拦，而"测试页双击能开、不起服务器"是定死的原则）。接口 `YR.Test.load(path)` / `YR.Test.index()` / `YR.Test.clear()`。
@@ -28,6 +30,8 @@
 - `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、5.2 改写成「首句切词 + 不剪枝 + 同义词双向」、第七节补文档站实现要点与两张截图、第八节文档站侧清单全部勾上、第九节把「文档站改吃自己狗粮」列为待定。
 
 ### Fixed
+- `src\table\grid.js`：9 处告警直调 `global.console.warn/error`，绕过 `log@1`——业务把日志接到自己的上报系统时，这些"超出 maxRows""格式化器出错""拖拽不支持"的告警全都收不到。统一改走 `UI.ext('log@1')(level, msg, data)`，前缀 `[YRUI]` 由默认实现加，不再手写。
+- `src\table\grid.js` / `src\shell\taskbar.js`：**三个扩展点此前是空转的**——金额列与数字列直调 `util.fmtNum`、时间列直调 `util.fmtUTC` / `util.parseUTC`、任务栏时钟直调 `UI.util.fmtUTC`，等于 `num.fmt@1`、`time.fmt@1`、`time.parse@1` 替换了也不生效。全部改走 `UI.ext(...)`；实测替换成 UTC+8 与自定义数字串后，表格金额列、时间列、任务栏时钟同步跟随，`null` 恢复默认后回到 UTC 与千分位。
 - `dev\perf-probe.html`：无头/后台一帧 rAF 都不给时，帧耗时那几行**整个不输出**，导致同一页两次 `--dump-dom` 的行数不同（6 行 / 12 行），回归门禁按指标名取值就退化成"新增 / 缺失"的噪声。现在无论有没有帧都照常输出这六行，取不到记 `-1` 显示「未采到」；掉帧率在样本 < 30 时一并记 `-1`——它是比例，一两帧就能凑出 100%，报出来只会误导。
 - `tools\bench.ps1`：结果表里的 `>` 在 DOM 里是 `&gt;`，指标名不解码与基线对不上；取值前统一过 `[Net.WebUtility]::HtmlDecode`。
 - `tools\gen-api.ps1`：`api\api.json.js` 注水版漏 `lang` / `hash` 两个头字段，导致 `file://` 双开时页头显示「21 个模块 · undefined · undefined」。注水版与 `index.json` 头字段现在同源同值。

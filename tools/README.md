@@ -21,7 +21,7 @@
 ## 用法
 
 ```powershell
-# 提交前跑这一条就够：风格 + 许可 + 组包 + 体积，四环全过才算绿
+# 提交前跑这一条就够：风格 + 许可 + 扩展点 + 组包 + 体积，五环全过才算绿
 powershell -File tools\check-all.ps1
 
 # 只查最小包（调样式时最常用）
@@ -30,6 +30,12 @@ powershell -File tools\check-all.ps1 -Only desk
 # 全量自检（老写法，只跑风格与许可两条）
 powershell -File tools\check-license.ps1
 powershell -File tools\check-style.ps1
+
+# 扩展点门禁单独跑：白名单 ↔ 注册 ↔ 取用，外加封掉 console / fetch 绕道
+powershell -File tools\check-ext.ps1
+
+# 只看九个扩展点谁在注册、谁被取用、谁还闲着
+powershell -File tools\check-ext.ps1 -List
 
 # 看风格规则清单，不检查
 powershell -File tools\check-style.ps1 -List
@@ -135,6 +141,22 @@ powershell -File tools\shot.ps1 -Url '...' -Out 'docs\img\x.png' -WaitMs 10000
 2. **`& $exe` 调 GUI 程序不等它跑完。** `msedge.exe` 是 GUI 子系统程序，PowerShell 发出去就往下走（实测 25ms 返回，而截图要 ~1.3 秒），紧接着查文件必然"没生成"，看起来就像时成时败。`shot.ps1` 改用 `Start-Process -Wait -PassThru` 并重定向输出到临时文件，等进程真退了再查。
 
 顺带两条经验：每次截图用独立的 `--user-data-dir`（临时目录，截完删），免得撞上正在运行的 Edge 实例；`--virtual-time-budget` 管的是页面内的虚拟时间，页面里 `requestAnimationFrame`、字体、图片都靠它等齐，抓断言页给 6000 起。
+
+## 扩展点门禁（`check-ext.ps1`）
+
+`docs\扩展接口约定.md` 第一节的唯一硬纪律是"框架内部只能经 `ext(id)` 取实现"。这条靠人盯不住（谁少打一个 `ext` 都不会报错，只是替换了不生效），所以做成门禁，串进 `check-all` 第三环。
+
+```powershell
+powershell -File tools\check-ext.ps1         # 判定，有违规返回 1
+powershell -File tools\check-ext.ps1 -List   # 只打清单：谁注册、谁被取用、谁还闲着
+```
+
+六条规则：R1 文档白名单 ↔ `src\core\util.js` 的 `UI._def(...)` 双向一致；R2 `_def` 只许在默认实现文件里；R3 `ext('id')` 的 id 必须在白名单；R4 每个扩展点至少一处真实取用（没有消费方的必须在配置 `unusedOk` 里写理由，接上后要把这条删掉，否则也报红）；R5 除默认实现文件外不许直调 `console.*`；R6 `fetch(` / `new XMLHttpRequest` 只许在配置允许的文件里。
+
+配置在 `tools\check-ext.config.json`：`consoleAllowed` / `netAllowed`（每条带 why）/ `unusedOk`（每条带理由）。两个实现取舍：
+
+1. **注释行整行跳过，字符串字面量先剥掉再匹配。** 否则文档示例里写的 `fetch('/api/…')`、选择器里的 `console` 都会误报；但**取用计数要拿未剥的原行**，因为 id 本身就在字符串里，剥完就永远数不到（第一版就这么全 0 过）。
+2. **`unusedOk` 是双向的。** 登记了却已经有人取用，同样报红——提醒把过期登记删掉，否则这份清单会慢慢变成"豁免垃圾场"。
 
 ## 测试数据（`make-fixtures.ps1`）
 
