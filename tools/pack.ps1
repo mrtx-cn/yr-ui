@@ -470,6 +470,37 @@ if (Test-Path -LiteralPath $iosSrc) {
     Say "  展示主题 skin.ios.min.css $($iosInfo.minKB) KB（不计预算）" 'DarkGray'
 }
 
+# ---------------- 装饰动效 anim：独立可选产物 ----------------
+# 定案（组包规范 12.3）：P2 动效独立成 yrui.anim.min.css，不进任何入口包、
+# 不计入 manifest 的主体积统计，单列卡 15 KB gzip。业务调 UI.anim(true) 才注入，
+# 首屏一个字节都不该见——所以它既不能进 packs\*.json，也不能算进 300 KB。
+$animSrc = Join-Path $root 'src\skin\anim.css'
+$animMin = Join-Path $distDir 'yrui.anim.min.css'
+$animInfo = $null
+if (Test-Path -LiteralPath $animSrc) {
+    if ($toolsReady) {
+        Invoke-MinCss $animSrc $animMin
+    } else {
+        Copy-Item -LiteralPath $animSrc -Destination $animMin -Force
+    }
+    $animBytes = (Get-Item -LiteralPath $animMin).Length
+    $animGzip = Get-GzipKB $animMin
+    $animInfo = [ordered]@{
+        file     = 'yrui.anim.min.css'
+        minKB    = [math]::Round($animBytes / 1KB, 2)
+        gzipKB   = $animGzip
+        budgeted = $false
+        budgetKB = 15
+        note     = '装饰动效（P2），UI.anim(true) 时注入，不计入任何入口包预算'
+    }
+    if ($animGzip -gt 15) {
+        Say ("  装饰动效 anim $animInfo.minKB KB / gzip $animGzip KB —— 超过 P2 单列上限 15 KB gzip，" +
+            '按组包规范 12.5 该往里加的东西已经塞太多了，先甄别再说') 'Yellow'
+    } else {
+        Say "  装饰动效 yrui.anim.min.css $($animInfo.minKB) KB / gzip $animGzip KB（不计预算）" 'DarkGray'
+    }
+}
+
 # ---------------- manifest.json ----------------
 $manifest = [ordered]@{
     generatedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
@@ -479,7 +510,7 @@ $manifest = [ordered]@{
     # "Argument types do not match"，这是 5.1 的老毛病，别改回去
     packs       = $manifestPacks.ToArray()
     chunks      = $manifestChunks.ToArray()
-    optional    = @($iosInfo)
+    optional    = @($iosInfo, $animInfo)
 }
 Write-Text (Join-Path $distDir 'manifest.json') (ConvertTo-Json -InputObject $manifest -Depth 6)
 Say "  已写 dist\manifest.json" 'DarkGray'

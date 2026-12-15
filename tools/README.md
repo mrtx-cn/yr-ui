@@ -266,10 +266,11 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
   ✓ 富文本 XSS          23 项  dev/editor-xss.html
   ✓ 全球化 i18n         20 项  dev/i18n-test.html
   ✓ API 文档           13 项  api/api.html
+  ✓ 装饰动效 anim        11 项  dev/anim-test.html
   ✓ 分批加载 require     10 项  dev/require-test.html
   ✓ Gecko 门禁         10 项  dev/gecko-gate.html
   ✓ 打包器              23 项  tools/packer/packer.html
-页面自检全绿：22 页、725 项断言。
+页面自检全绿：23 页、736 项断言。
 ```
 
 三个实现取舍：

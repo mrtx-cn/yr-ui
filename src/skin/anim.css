@@ -1,0 +1,57 @@
+/*
+ * yrui · anim（装饰性动效，P2）
+ * 只在 YR.UI.anim(true) 之后才注入，首屏一个字节都不带（组包规范 12.3）。
+ * 判定口径：只放"动起来更好看"的东西——淡入、弹入、装饰图层、遮罩动画。
+ * 交互反馈（按压缩放、focus 描边、开关滑块位移）不属于本文件，它们留在控件 CSS 里，
+ * 去掉会让手感变死（12.1 的反例）。
+ * 因此本文件里的类都是"加不加都能用"的增强：没有它，元素直接以终局状态出现。
+ */
+
+/* ---------- 入场：淡入 ---------- */
+@keyframes yr-anim-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------- 入场：弹入（果冻感，Z104 pgJelly 的收敛版） ---------- */
+@keyframes yr-anim-pop {
+  0% { opacity: 0; transform: scale(0.92); }
+  60% { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* ---------- 提示：呼吸（让"有新东西"这件事被看见） ---------- */
+@keyframes yr-anim-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.yr-anim-fade {
+  animation: yr-anim-fade calc(var(--yr-motion-base) * 2) ease-out both;
+}
+
+.yr-anim-pop {
+  animation: yr-anim-pop calc(var(--yr-motion-base) * 3) cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.yr-anim-breathe {
+  animation: yr-anim-breathe calc(var(--yr-motion-base) * 12) ease-in-out infinite;
+}
+
+/* 业务强制关（YR.UI.anim(false) 会给 html 挂 data-yr-anim="off"）：
+   文件已经在页上了也要停住，不然"关掉了还在动"是最典型的假开关 */
+html[data-yr-anim="off"] .yr-anim-fade,
+html[data-yr-anim="off"] .yr-anim-pop,
+html[data-yr-anim="off"] .yr-anim-breathe {
+  animation: none;
+}
+
+/* 系统级"减少动态效果"优先于业务设置：这里必须再守一遍，
+   因为开关只能管到"有没有注入"，管不到用户在系统里改主意 */
+@media (prefers-reduced-motion: reduce) {
+  .yr-anim-fade,
+  .yr-anim-pop,
+  .yr-anim-breathe {
+    animation: none;
+  }
+}

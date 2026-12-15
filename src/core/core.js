@@ -833,7 +833,7 @@
   var PENDING = new Map();
   var INLINED = new Set(['core', 'util', 'skin']);
   var MANIFEST = null;
-  var CFG = { base: '', manifest: 'manifest.json', concurrency: 4 };
+  var CFG = { base: '', manifest: 'manifest.json', concurrency: 4, anim: '' };
 
   (function detectBase() {
     var cur = document.currentScript;
@@ -1047,6 +1047,112 @@
       });
       return UI.require(ids);
     });
+  };
+
+  // ---------------------------------------------------------------------
+  // 七之二、装饰动效（P2，组包规范 12.3）
+  // ---------------------------------------------------------------------
+  var ANIM_ON = false;
+  var ANIM_TOLD = false;
+
+  /**
+   * 系统的"减少动态效果"开关。
+   * @returns {boolean} 用户要求减少动效时返回 true
+   */
+  function prefersReducedMotion() {
+    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /**
+   * 空闲时执行。首帧之后再做，P2 就不该跟首屏抢线程。
+   * @param {Function} fn 回调
+   * @returns {void}
+   */
+  function idle(fn) {
+    if (typeof global.requestIdleCallback === 'function') {
+      global.requestIdleCallback(fn);
+      return;
+    }
+    setTimeout(fn, 200);
+  }
+
+  /**
+   * 注入动效样式表。已经在页上的不再插第二份。
+   * @returns {void}
+   */
+  function injectAnim() {
+    if (document.querySelector('link[data-yr-anim]')) {
+      return;
+    }
+    var node = document.createElement('link');
+    node.rel = 'stylesheet';
+    node.href = CFG.anim;
+    node.setAttribute('data-yr-anim', '1');
+    document.head.appendChild(node);
+  }
+
+  /**
+   * 走日志扩展点记一条，扩展点不在时静默。
+   * `log@1` 的默认实现在 `util.js`（core 是最小包，不保证 util 已进包），
+   * 直接 `UI.ext('log@1')(...)` 在没有 util 的页面上会抛"扩展点未注册"，
+   * 一条日志把功能带崩是最不该发生的事故。
+   * @param {string} level 级别
+   * @param {string} msg 文案
+   * @param {*} [data] 附加上下文
+   * @returns {void}
+   */
+  function logExt(level, msg, data) {
+    try {
+      UI.ext('log@1')(level, msg, data);
+    } catch (err) {
+      // 没有日志通道不是错误：core 单独引用的页面本来就只该拿到核心能力
+    }
+  }
+
+  /**
+   * 开/关装饰性动效包（P2）。不带参数时按系统的"减少动态效果"判断。
+   *
+   * 只影响 `anim.css` 里那些"加不加都能用"的增强（淡入、弹入、呼吸），
+   * 交互反馈（按压缩放、focus 描边）不在这里，它们在控件 CSS 里始终生效。
+   * 地址要先给一次：`UI.anim.config({url:'dist/yrui.anim.min.css'})`——
+   * 框架不猜文件位置，因为在 `src\` 下和在 `dist\` 下文件名不一样，猜错就是一次 404。
+   *
+   * @param {boolean} [on] 省略则按 prefers-reduced-motion
+   * @returns {boolean} 动效是否会加载
+   */
+  UI.anim = function (on) {
+    var want = typeof on === 'boolean' ? on : !prefersReducedMotion();
+    var root = document.documentElement;
+    if (!want) {
+      // 挂了标记，已经加载过的样式也要停住——"关掉了还在动"是最典型的假开关
+      root.setAttribute('data-yr-anim', 'off');
+      ANIM_ON = false;
+      return false;
+    }
+    root.removeAttribute('data-yr-anim');
+    if (!CFG.anim) {
+      if (!ANIM_TOLD) {
+        ANIM_TOLD = true;
+        logExt('info', '[YRUI] 动画包地址未配置：先调 UI.anim.config({ url })，见组包规范 12.3');
+      }
+      return false;
+    }
+    if (!ANIM_ON) {
+      ANIM_ON = true;
+      idle(injectAnim);
+    }
+    return true;
+  };
+
+  /**
+   * 配置动效包。必须定义在 UI.anim 之后——挂属性要求宿主先存在。
+   * @param {{url?: string}} opts 配置，`url` 为动效样式表地址
+   * @returns {void}
+   */
+  UI.anim.config = function (opts) {
+    if (opts && opts.url !== undefined) {
+      CFG.anim = opts.url;
+    }
   };
 
   // ---------------------------------------------------------------------

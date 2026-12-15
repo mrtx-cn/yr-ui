@@ -135,6 +135,13 @@
       "why": "索引与源码元数据一致、搜索可用"
     },
     {
+      "name": "装饰动效 anim",
+      "page": "dev/anim-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "P2 动效：默认零字节、配了地址空闲注入且只一份、anim(false) 挂标记并真的停掉动画、可再打开、无参时按 prefers-reduced-motion 给结论"
+    },
+    {
       "name": "分批加载 require",
       "page": "dev/require-test.html",
       "query": "",

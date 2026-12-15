@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>装饰动效 anim · YRUI</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  body { margin: 0; padding: 20px 24px 40px; font: 13px/1.65 var(--yr-font-family); background: var(--yr-color-bg); color: var(--yr-color-fg); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--yr-color-fg-weak); margin-bottom: 12px; max-width: 760px; }
+  #chk { border: 1px solid var(--yr-color-line); border-radius: 8px; padding: 10px 12px; background: var(--yr-color-surface); }
+  #chk .sum { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  #chk .ok { color: var(--yr-color-ok); }
+  #chk .no { color: var(--yr-color-danger); }
+  #chk li { margin: 2px 0; }
+  em { font-style: normal; color: var(--yr-color-fg-weak); }
+</style>
+</head>
+<body>
+<h1>装饰动效 <code>YR.UI.anim</code></h1>
+<div class="sub">P2 动效的口径是"缺了也完整可用"：默认一个字节都不带，业务调一次才注入；
+系统开了"减少动态效果"就不该动；业务强制关掉之后，已经加载的样式也要停住。
+这三件事全靠一句"应该没事吧"是靠不住的，逐条量。</div>
+
+<div id="chk"><div class="sum">跑着呢…</div></div>
+
+<div id="probe" class="yr-anim-fade">探针</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var rows = [];
+  var fail = 0;
+  var box = document.getElementById('chk');
+  var UI = window.YR && window.YR.UI;
+
+  /**
+   * 记一条断言。
+   * @param {string} name 断言名
+   * @param {boolean} ok 是否通过
+   * @param {string} detail 实测值
+   * @returns {void}
+   */
+  function one(name, ok, detail) {
+    if (!ok) { fail++; }
+    rows.push({ name: name, ok: ok, detail: detail });
+  }
+
+  function paint() {
+    var html = '<div class="sum ' + (fail ? 'no' : 'ok') + '">' +
+      (fail ? '有 ' + fail + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项</div><ol>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<li class="' + (rows[i].ok ? 'ok' : 'no') + '">' +
+        (rows[i].ok ? '✓' : '✗') + ' ' + rows[i].name + ' <em>— ' + rows[i].detail + '</em></li>';
+    }
+    box.innerHTML = html + '</ol>';
+  }
+
+  function animLinks() {
+    return document.querySelectorAll('link[data-yr-anim]');
+  }
+
+  function probeAnim() {
+    return getComputedStyle(document.getElementById('probe')).animationName;
+  }
+
+  /**
+   * 轮询等一个条件成立（注入是空闲回调，不能同步断言）。
+   * @param {Function} cond 条件
+   * @param {number} ms 超时
+   * @returns {Promise<boolean>} 是否在超时前成立
+   */
+  function until(cond, ms) {
+    var t0 = Date.now();
+    return new Promise(function (resolve) {
+      (function tick() {
+        if (cond()) { resolve(true); return; }
+        if (Date.now() - t0 > ms) { resolve(false); return; }
+        setTimeout(tick, 20);
+      })();
+    });
+  }
+
+  one('UI.anim 与 UI.anim.config 都在',
+    !!UI && typeof UI.anim === 'function' && typeof UI.anim.config === 'function',
+    UI ? 'anim ' + typeof UI.anim + ' · config ' + typeof UI.anim.config : 'UI 没注册');
+
+  one('默认不加载：页面上没有动效样式表',
+    animLinks().length === 0, 'link 数 ' + animLinks().length);
+
+  var noUrl = UI.anim(true);
+  one('未配地址时 anim(true) 返回 false、也不注入',
+    noUrl === false && animLinks().length === 0,
+    '返回 ' + String(noUrl) + ' · link 数 ' + animLinks().length);
+
+  UI.anim.config({ url: '../src/skin/anim.css' });
+  var on = UI.anim(true);
+  one('配了地址后 anim(true) 返回 true', on === true, '返回 ' + String(on));
+
+  until(function () { return animLinks().length > 0; }, 4000).then(function (got) {
+    one('空闲时注入，且只注入一份', got && animLinks().length === 1,
+      'link 数 ' + animLinks().length);
+
+    return until(function () { return probeAnim() === 'yr-anim-fade'; }, 4000);
+  }).then(function (loaded) {
+    one('样式生效：.yr-anim-fade 拿到自己的 keyframes',
+      loaded, 'animation-name ' + (probeAnim() || '(空)'));
+
+    var before = animLinks().length;
+    UI.anim(true);
+    one('重复 anim(true)：不插第二份', animLinks().length === before && before === 1,
+      'link 数 ' + before + ' → ' + animLinks().length);
+
+    var off = UI.anim(false);
+    one('anim(false) 返回 false 并挂上 data-yr-anim="off"',
+      off === false && document.documentElement.getAttribute('data-yr-anim') === 'off',
+      '返回 ' + String(off) + ' · 标记 ' + document.documentElement.getAttribute('data-yr-anim'));
+
+    return until(function () { return probeAnim() === 'none'; }, 3000);
+  }).then(function (stopped) {
+    one('关掉之后已加载的样式也停住（不是假开关）', stopped,
+      'animation-name ' + (probeAnim() || '(空)'));
+
+    var back = UI.anim(true);
+    one('能再打开：标记摘掉、不重复注入',
+      back === true && !document.documentElement.hasAttribute('data-yr-anim') && animLinks().length === 1,
+      '返回 ' + String(back) + ' · link 数 ' + animLinks().length);
+
+    var auto = UI.anim();
+    one('不带参数时按系统偏好给结论、不抛',
+      typeof auto === 'boolean',
+      '返回 ' + String(auto) + '（系统减少动效 ' +
+      (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? '开' : '关') + '）');
+
+    paint();
+  }, function (err) {
+    one('整条链没在中间炸掉', false, (err && err.message) || '未知异常');
+    paint();
+  });
+})();
+</script>
+</body>
+</html>
