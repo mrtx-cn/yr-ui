@@ -4,7 +4,7 @@
 
 | 脚本 | 作用 | 状态 |
 |---|---|---|
-| `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 控件头、`editor\` 许可头、`dist\` 是否误入库 | **已实现** |
+| `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 控件头、`editor\` 许可头、`dist\` 是否误入库、**验收口径 5**（`git ls-files` 里零 XUI / CrossUI 痕迹，参考件不许整目录拷进仓库） | **已实现** |
 | `check-style.ps1` | 代码风格自检：逐行正则 18 条（eval / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 等）+ 语义校验 5 条（HTML 写入点 JS10–JS13、本地存储 JS09）| **已实现** |
 | `check-style.config.json` | 语义校验配置 + **扫描根 `roots`**（现 `src` + `editor`）：`esc()` 函数名白名单、`storageKeys.allow` 键前缀、`maxExprLines`。**改配置不改脚本** | **已实现** |
 | `check-a11y.ps1` | 可读性门禁：读 `src\skin\skin.css` 的令牌声明，按 WCAG 相对亮度算两主题各 11 对配色的比值；正文 4.5:1、大字号底线 3:1；暗色块里出现纯黑纯白也报 | **已实现（单独跑）** |

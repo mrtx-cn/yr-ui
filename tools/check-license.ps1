@@ -293,6 +293,24 @@ if (Test-Path -LiteralPath $gitDir) {
     elseif (-not $gitExe) {
         $info.Add('本机找不到 git，5b 只查了 .gitignore 排除规则')
     }
+
+    # 5c. 验收口径 5：git ls-files 里不许出现 XUI / CrossUI 产物。
+    #     本框架立项就是为甩掉 XUI 那套 1.25 MB 单包，参考件一律只读、不复制进仓库
+    #     （docs\项目目标.md 第七节）。在册路径里冒出这两个名字，通常是有人整目录拷进来了。
+    if ($gitExe) {
+        $allTracked = & $gitExe -C $root ls-files 2>$null
+        $bad = @($allTracked | Where-Object { $_ -match '(?i)xui|crossui' })
+        if ($bad.Count -gt 0) {
+            $fail.Add("验收口径 5：$($bad.Count) 个在册路径含 XUI / CrossUI，参考件不许复制进仓库" +
+                "（首个：$($bad[0])）")
+        }
+        else {
+            $info.Add("验收口径 5：$($allTracked.Count) 个在册路径零 XUI / CrossUI 痕迹")
+        }
+    }
+    else {
+        $info.Add('本机找不到 git，跳过验收口径 5（XUI 痕迹）')
+    }
 }
 
 # ---------- 汇总 ----------
