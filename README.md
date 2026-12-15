@@ -130,7 +130,7 @@ Row numbers (continuous across pages) with a `⋮⋮` grab handle, column letter
 
 ![YRUI grid row numbers and duplicate keys (light)](docs/img/grid-more-light.png)
 
-Full keyboard grid: arrow keys move the cursor cell, `Tab` walks the cells, `Enter` opens the editor. Add `required` or `validator` on a column and bad values are rejected — nothing is written, the editor stays open and turns red:
+Full keyboard grid: arrow keys move the cursor cell, `Tab` walks the cells, `Enter` opens the editor, `Ctrl+Z` undoes the last edit (`Ctrl+Y` redoes it). Add `required` or `validator` on a column and bad values are rejected — nothing is written, the editor stays open and turns red:
 
 ![YRUI grid keyboard cursor](docs/img/grid-nav.png)
 
@@ -155,7 +155,7 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 19 controls (measured) | 52.73 KB |
+| Full bundle, all 19 controls (measured) | 53.19 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
 | Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 82% headroom |
 

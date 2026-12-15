@@ -5,13 +5,15 @@
 ## [Unreleased]
 
 ### Added
+- `src\table\grid.js`：**撤销 / 重做**（`Ctrl+Z` / `Ctrl+Y`，也认 `Ctrl+Shift+Z`）——格内提交与弹窗提交合并到同一个 `_set()`，值真变了才记一步 `{ 行, 字段, 原值, 新值 }`（数组按元素比，多选不会被当成每次都是新值）。默认留 100 步，`history: 0` 关掉；撤销 / 重做后重画并把光标落回改过的那一格、滚到可见；`setData()` 换数据时整栈清空（旧行对象已经不在表里）。新增 `history()` / `clearHistory()`，发 `undo` / `redo` / `history`，`change` 带上 `source: 'undo' | 'redo'`。Tabulator 没有这个模块，是 grid 自己的扩展。
+- `dev\table-test.html`：新增 3 项断言（`Ctrl+Z` 撤回原值 / `Ctrl+Y` 再重做、撤销后光标落在改过的那一格、改一格只记一步且重做栈清空），自检 86 → **89 项全过**（暗 dm + 亮 ios 各一遍）。
 - `src\table\grid.js`：**格式化器补齐七种，名字照抄 Tabulator**——`money`（千分位走 `Intl`，`precision` / `symbol` / `thousand` 可配）、`progress`（宽度按值算，带 `role=progressbar` 与三个 aria 值）、`star`（`★☆` 字符拼，不引图标）、`tickCross`（复用内置 `check` / `close` 图标 + `is-ok` / `is-no`）、`color`（色块 + 色值，非法写法不上背景）、`link`（`urlField` / `labelField`，点链接不触发选行）、`image`（`loading=lazy`，`urlPrefix` / `height` / `width`）。列上写 `formatter: 'money'` 即可，从 V30 平移的列定义不用改写成函数。
 - `src\table\grid.js` / `grid.css`：**格式化器可以返回 DOM 节点**——带结构的格子由脚本造节点挂进 `.yr-grid__tv`，行数据永远不进 `innerHTML`（安全基线 2.1）。`javascript:` / `data:text/html` 之类地址直接降级成纯文本：链接不给 `href`、图片不给 `src`，只在 `title` 里说明原因（协议白名单 `http/https/mailto/tel` 与站内相对路径）。函数式格式化器抛错时退回纯文本并 `console.error`，不把整张表拖死。
 - `src\table\grid.js`：**编辑器补齐到八种**——`textarea`（浮层加 `is-tall` 跟着长高，回车打新行、`Ctrl+Enter` 提交）、`tickCross`（复用 `check` 的开关形态，写回布尔）、`star`（一排可点的星，点第 n 颗给 n 分，再点同一颗清零）、`range`（原生 `input[type=range]` + 等宽读数）、以及 `select` 的**多选**（`multiple: true`，值存数组，格子里按顿号连）。下拉一进编辑就把列表摊开——格子只有一行高，不点开不知道有哪些选项；多选不在每次 `change` 时提交，落值点放在收起列表那一刻，否则"选完第一项就关框"。`check` 与 `dialog` 同属可选依赖，包里没有就退回文本编辑。
 - `src\form\input.js` / `input.css`：`input` 新增 `textarea` 类型（`rows` 可配、`Ctrl+Enter` 提交、`Enter` 打新行），换行输入的备注 / 地址不用再另写控件。
 - `src\form\combo.js`：**选项写法归一**——`{ v, text }`、`{ value, label }`、`{ value, text }`、裸值、`{ 值: 显示名 }` 全认。原先 grid 把列上的 `{ value, text }` 直接塞给 combo，而 combo 只认 `it.v`，选中项的值会变成 `undefined`，这次一并修掉。
 - `dev\table-test.html`：新增「格式化器与编辑器」一块表（金额 / 完成率 / 评分 / 合格 / 色值 / 链接 / 图片 / 换行 / 标签多选 / 滑杆），数据里故意混了不合法的色值与 `javascript:` 链接；新增 16 项断言（七种格式化器的渲染结果、坏值降级、换行编辑器回车与 `Ctrl+Enter` 的分界、星标点击写 3 分、滑杆读数与提交、勾叉写回布尔、多选摊开列表并提交成两项数组、多选值按顿号显示），自检 70 → **86 项全过**（暗 dm + 亮 ios 各一遍）；`?only=fmt` 供截图；新增 `docs\img\grid-fmt.png`。
-- 预算按实测修订：`grid` **46.43 / 9.93**（预算 47 / 10）、`input` **6.11 / 2.06**（预算 7 / 2.5），全量包 **52.73 / 300 KB**（余量 82%）。按用户定的政策「功能 > 体积」，不为一两个 KB 砍功能。
+- 预算按实测修订：`grid` **48.10 / 9.93**（预算 49 / 10）、`input` **6.11 / 2.06**（预算 7 / 2.5），全量包 **53.19 / 300 KB**（余量 82%）。按用户定的政策「功能 > 体积」，不为一两个 KB 砍功能。
 - `src\table\grid.js` / `grid.css`：**拖影不再挡住落点线**——原先拖影与落点线分属两个层（拖影挂 `body`、线在 canvas 内），层级不可比，线天然被拎起来那行盖住。现在建了一个 `.yr-grid__draglayer`（`position: fixed` 铺满视口）把两者装进同一层，线排在拖影之后，一定画在拖影上面；拖影再挂到**指针下方半行**，落点线正好露在拖影上沿之外，既不遮挡也不横穿行里的数字。
 - `src\table\grid.js` / `grid.css`：**拖到表格外不再出滚动条、表格不跳**——拖拽视觉层 `inset: 0` + `overflow: hidden`，拖影被拖出视口时多出来的部分直接裁掉，撑不出横向/纵向滚动条；`destroy()` 一并回收该层（拖到一半控件被销毁时，挂在 `body` 上的东西不会自己消失）。
 - `dev\table-test.html`：新增「落点线压在拖影上面」「拖到表格外，拖拽层自己裁掉溢出」两条断言，「跟手」那条改按"指针 + 半行"校验，自检 68 → **70 项全过**。

@@ -1186,6 +1186,28 @@
       one('多选值在格子里按顿号连，不显示成 a,b', function () {
         return fx('tags', 1).textContent.trim();
       }, '已审核、加急');
+      one('改完 Ctrl+Z 撤回原值，Ctrl+Y 再重做回来', function () {
+        var host = document.querySelector('#c-fmt');
+        var box = open('note', 2);
+        var ta = box.querySelector('textarea');
+        ta.value = '第三行改过';
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+        var edited = gf.getData()[2].note;
+        host.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+        var undone = gf.getData()[2].note;
+        host.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, bubbles: true }));
+        var redone = gf.getData()[2].note;
+        return edited + '/' + undone + '/' + redone;
+      }, '第三行改过//第三行改过');
+      one('撤销/重做后光标落回改过的那一格', function () {
+        var cur = document.querySelector('#c-fmt .yr-grid__td.is-cur');
+        return cur ? cur.dataset.f : 'none';
+      }, 'note');
+      one('改一格只记一步，重做栈清空', function () {
+        var h = gf.history();
+        return (h.undo > 0) + '/' + (h.redo === 0);
+      }, 'true/true');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

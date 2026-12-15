@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 47 10
+ * @size-budget 49 10
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -28,6 +28,25 @@
    */
   function safeUrl(u) {
     return /^(https?:|mailto:|tel:)/i.test(u) || /^(\/|\.{1,2}\/|#)/.test(u);
+  }
+
+  /**
+   * 两个单元格值算不算同一个。多选的下拉存的是数组，按元素比；
+   * 其余按全等。不这么做，数组每次都是新对象，撤一步就记一步假改动。
+   * @param {*} a 值一
+   * @param {*} b 值二
+   * @returns {boolean} 相同返回 true
+   */
+  function sameVal(a, b) {
+    if (a === b) {
+      return true;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+      return a.length === b.length && a.every(function (x, i) {
+        return x === b[i];
+      });
+    }
+    return false;
   }
 
   /**
@@ -322,7 +341,8 @@
       flex: true,
       storageKey: '',
       maxRender: 300,
-      maxRows: 200000
+      maxRows: 200000,
+      history: 100
     }, opts || {});
     if (!this.o.columns.length) {
       throw new Error('[YRUI] grid 至少要一列');
@@ -339,6 +359,8 @@
     this._kid = 0;
     this._kmap = new WeakMap();
     this._sel = new Set();
+    // 撤销栈只记"改过哪一格、从什么改成什么"。行对象按引用记，setData 换数据时整栈清掉
+    this._hist = { undo: [], redo: [], max: Math.max(0, Math.floor(this.o.history) || 0) };
     this._open = new Set();
     this._filters = {};
     this._q = '';
@@ -847,6 +869,20 @@
     if (!list.length) {
       return;
     }
+    // Ctrl / Cmd + Z 撤销，Ctrl + Y（或 Shift+Z）重做。带 Alt 的组合留给系统，别抢
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      var hk = String(e.key).toLowerCase();
+      if (hk === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        this.undo();
+        return;
+      }
+      if (hk === 'y' || (hk === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        this.redo();
+        return;
+      }
+    }
     var mut = e.ctrlKey || e.metaKey || e.altKey;
     if (mut) {
       return;
@@ -1093,6 +1129,8 @@
    */
   Grid.prototype.setData = function (rows, total) {
     this.rows = Array.isArray(rows) ? rows : [];
+    // 换了一批数据，旧行对象已经不在表里，撤销改回去也没有意义
+    this.clearHistory();
     if (this.rows.length > this.o.maxRows && global.console) {
       global.console.warn('[YRUI] grid：一次灌进 ' + this.rows.length + ' 行，超过 maxRows=' + this.o.maxRows +
         '。虚拟滚动撑得住渲染，但排序 / 过滤要在主线程上过全表，这个量级建议走服务端分页。');
@@ -2182,9 +2220,7 @@
     if (!emit(this, 'beforechange', { row: p.node.row, field: col.field, value: val }, true)) {
       return false;
     }
-    p.node.row[col.field] = val;
-    this.render(true);
-    emit(this, 'change', { row: p.node.row, field: col.field, value: val, index: p.node.index });
+    this._set(p.node, col, val);
     return true;
   };
 
@@ -2468,10 +2504,132 @@
     if (!emit(this, 'beforechange', { row: ctx.node.row, field: col.field, value: val }, true)) {
       return false;
     }
-    ctx.node.row[col.field] = val;
-    this.render(true);
-    emit(this, 'change', { row: ctx.node.row, field: col.field, value: val, index: ctx.node.index });
+    this._set(ctx.node, col, val);
     return true;
+  };
+
+  /**
+   * 落值：写数据、记一步撤销、重画、发 `change`。
+   * 格内提交与弹窗提交都走这里，撤销栈才不会两条路各记一半。
+   * @param {Object} node 可视行
+   * @param {Object} col 列
+   * @param {*} val 新值
+   * @returns {void}
+   */
+  Grid.prototype._set = function (node, col, val) {
+    var from = node.row[col.field];
+    node.row[col.field] = val;
+    if (!sameVal(from, val)) {
+      this._push({ row: node.row, field: col.field, from: from, to: val });
+    }
+    this.render(true);
+    emit(this, 'change', { row: node.row, field: col.field, value: val, index: node.index });
+  };
+
+  /**
+   * 记一步撤销。栈满就丢最旧的一条。
+   * @param {Object} h 一条记录
+   * @returns {void}
+   */
+  Grid.prototype._push = function (h) {
+    var st = this._hist;
+    if (!st.max) {
+      return;
+    }
+    st.undo.push(h);
+    if (st.undo.length > st.max) {
+      st.undo.shift();
+    }
+    // 新改动一来，原来那条"重做"就作废：历史是一条线，不是岔路
+    st.redo.length = 0;
+    emit(this, 'history', this.history());
+  };
+
+  /**
+   * 撤销栈现状（Tabulator 没有这个模块，是 grid 自己的扩展）。
+   * @returns {{undo: number, redo: number}} 两个栈的深度
+   */
+  Grid.prototype.history = function () {
+    return { undo: this._hist.undo.length, redo: this._hist.redo.length };
+  };
+
+  /**
+   * 撤销一步（`Ctrl+Z`）。改回原值并把光标落回那一格，用户一眼能看见退到哪儿了。
+   * @returns {boolean} 没得撤返回 false
+   */
+  Grid.prototype.undo = function () {
+    if (this._ed) {
+      this.cancel();
+    }
+    var h = this._hist.undo.pop();
+    if (!h) {
+      return false;
+    }
+    this._hist.redo.push(h);
+    h.row[h.field] = h.from;
+    this._back(h);
+    emit(this, 'undo', { row: h.row, field: h.field, value: h.from });
+    emit(this, 'change', { row: h.row, field: h.field, value: h.from, source: 'undo' });
+    emit(this, 'history', this.history());
+    return true;
+  };
+
+  /**
+   * 重做一步（`Ctrl+Y` / `Ctrl+Shift+Z`）。
+   * @returns {boolean} 没得重做返回 false
+   */
+  Grid.prototype.redo = function () {
+    if (this._ed) {
+      this.cancel();
+    }
+    var h = this._hist.redo.pop();
+    if (!h) {
+      return false;
+    }
+    this._hist.undo.push(h);
+    h.row[h.field] = h.to;
+    this._back(h);
+    emit(this, 'redo', { row: h.row, field: h.field, value: h.to });
+    emit(this, 'change', { row: h.row, field: h.field, value: h.to, source: 'redo' });
+    emit(this, 'history', this.history());
+    return true;
+  };
+
+  /**
+   * 清空撤销栈（换数据时自动调，也可以自己调）。
+   * @returns {Grid} this
+   */
+  Grid.prototype.clearHistory = function () {
+    if (!this._hist) {
+      return this;
+    }
+    this._hist.undo.length = 0;
+    this._hist.redo.length = 0;
+    emit(this, 'history', this.history());
+    return this;
+  };
+
+  /**
+   * 撤销 / 重做后重画，并把光标送回改过的那一格。
+   * @param {Object} h 一条记录
+   * @returns {void}
+   */
+  Grid.prototype._back = function (h) {
+    this.render(true);
+    var list = this._navCols();
+    for (var i = 0; i < this.flat.length; i++) {
+      if (this.flat[i].row === h.row) {
+        var c = 0;
+        for (var j = 0; j < list.length; j++) {
+          if (list[j] === h.field) {
+            c = j;
+            break;
+          }
+        }
+        this._aim(i, c);
+        return;
+      }
+    }
   };
 
   /**
