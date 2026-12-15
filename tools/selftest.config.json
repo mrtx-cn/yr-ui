@@ -92,6 +92,13 @@
       "why": "E3：切页收存、工程（多页）与单页两种产物形状、页 id 不复用、坏文件不吃掉现有工程"
     },
     {
+      "name": "图层列表 layers",
+      "page": "dev/layers-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "E3：树摊平成一列、缩进随层级、点一行选中、Shift 追加、树变了跟着变"
+    },
+    {
       "name": "编辑器壳 ed-shell",
       "page": "dev/ed-shell-test.html",
       "query": "",

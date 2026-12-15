@@ -24,7 +24,7 @@
 | `check-global.ps1` | 全球化门禁（静态）：`src\` 与 `editor\` 里零外部请求、CSS 无绝对路径、无 cookie/session 状态、时间只走 UTC；`-List` 打规则与允许清单 | **已实现** |
 | `check-global.config.json` | 全球化配置：扫描目录（`scan.js` / `scan.css` 可给数组）、允许的外部域名、四条规则（id / 说明 / 作用范围 / 正则 / 例外含理由）。**加例外改这里不改脚本** | **已实现** |
 | `check-license.config.json` | 许可门禁配置：`controlRoots`（要完整控件头）与 `plainRoots`（只要 `/*!` + `@license`，编辑器属于这类，许可行写 `YRUI Editor`）；`closedRoots`（不许进仓库的目录，默认空）。**加减目录改这里不改脚本** | **已实现** |
-| `selftest.ps1` | 一键盘页面自检：无头打开 18 个自检页（标了 optional 的页缺文件就跳过），抠出"全过"那句与项数，出一张表；`-Only` 过滤、`-List` 只看清单 | **已实现** |
+| `selftest.ps1` | 一键盘页面自检：无头打开 19 个自检页（标了 optional 的页缺文件就跳过），抠出"全过"那句与项数，出一张表；`-Only` 过滤、`-List` 只看清单 | **已实现** |
 | `selftest.config.json` | 页面清单与判定：每页一条 `ok` 正则（匹配到才算过），外加浏览器候选与等待时间。**加一页只改这里** | **已实现** |
 | `packer\packer.html` | 分批组包页面（选控件 → 出 `packs\*.json`），单文件自包含 | **已实现** |
 
@@ -234,7 +234,7 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 
 ## 页面自检一键盘（`selftest.ps1`）
 
-仓库里有 18 个自检页、合计 **624 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
+仓库里有 19 个自检页、合计 **656 条断言**（编辑器那页只在本地有），以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
 
 ```powershell
 powershell -File tools\selftest.ps1           # 全跑，出一张表，有败项返回 1
