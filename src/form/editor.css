@@ -1,0 +1,247 @@
+/*!
+ * yrui · editor
+ * @control     editor
+ * @name        富文本样式
+ * @group       表单
+ * @dep         core,util,skin
+ * @size-budget 0 4.8
+ * @since       1.1.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg);
+  transition: border-color var(--yr-motion-fast) var(--yr-motion-ease),
+    box-shadow var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-editor:hover {
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-editor:focus-within {
+  border-color: var(--yr-color-accent);
+  box-shadow: var(--yr-focus-ring);
+}
+
+.yr-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yr-space-1);
+  padding: var(--yr-space-1);
+  border-block-end: 1px solid var(--yr-color-line);
+  border-start-start-radius: var(--yr-radius-md);
+  border-start-end-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface-2);
+}
+
+.yr-editor__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: calc(var(--yr-size-icon) + var(--yr-space-2));
+  block-size: var(--yr-size-ctl-h-sm);
+  padding-inline: var(--yr-space-1);
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  background: none;
+  color: var(--yr-color-fg-weak);
+  font-family: inherit;
+  font-size: var(--yr-font-size-sm);
+  cursor: pointer;
+}
+
+.yr-editor__btn:hover {
+  background: var(--yr-color-accent-weak);
+  color: var(--yr-color-accent);
+}
+
+.yr-editor__btn.is-b {
+  font-weight: 700;
+}
+
+.yr-editor__btn.is-i {
+  font-style: italic;
+}
+
+.yr-editor__btn svg {
+  inline-size: var(--yr-size-icon);
+  block-size: var(--yr-size-icon);
+}
+
+/* 正文区自己滚，工具栏跟着框固定：长文里改到一半还得能点工具栏 */
+.yr-editor__body {
+  flex: 1;
+  min-block-size: calc(var(--yr-size-ctl-h) * 3);
+  max-block-size: calc(var(--yr-size-ctl-h) * 12);
+  padding-block: var(--yr-space-2);
+  padding-inline: var(--yr-space-3);
+  overflow: auto;
+  font-size: var(--yr-font-size-base);
+  line-height: var(--yr-line-height);
+  outline: none;
+}
+
+.yr-editor__body p {
+  margin-block: 0 var(--yr-space-2);
+}
+
+.yr-editor__body p:last-child {
+  margin-block-end: 0;
+}
+
+.yr-editor__body ul,
+.yr-editor__body ol {
+  margin-block: 0 var(--yr-space-2);
+  padding-inline-start: var(--yr-space-5);
+}
+
+.yr-editor__body a {
+  color: var(--yr-color-accent);
+  text-decoration: underline;
+}
+
+/* 粘进来的块级内容一律压小一号：正文里的 h1 不该按页面大标题排 */
+.yr-editor__body h1,
+.yr-editor__body h2,
+.yr-editor__body h3,
+.yr-editor__body h4,
+.yr-editor__body h5,
+.yr-editor__body h6 {
+  margin-block: 0 var(--yr-space-2);
+  font-size: var(--yr-font-size-lg);
+}
+
+.yr-editor__body blockquote {
+  margin-block: 0 var(--yr-space-2);
+  margin-inline: 0;
+  padding-inline-start: var(--yr-space-3);
+  border-inline-start: 1px solid var(--yr-color-line-strong);
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-editor__body code,
+.yr-editor__body pre {
+  font-family: var(--yr-font-mono);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-editor__body pre {
+  margin-block: 0 var(--yr-space-2);
+  padding: var(--yr-space-2);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface-2);
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.yr-editor__body table {
+  inline-size: 100%;
+  margin-block-end: var(--yr-space-2);
+  border-collapse: collapse;
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-editor__body th,
+.yr-editor__body td {
+  padding-block: var(--yr-space-1);
+  padding-inline: var(--yr-space-2);
+  border: 1px solid var(--yr-color-line);
+  text-align: start;
+}
+
+.yr-editor__body th {
+  background: var(--yr-color-surface-2);
+  font-weight: 600;
+}
+
+.yr-editor__body img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.yr-editor__body s {
+  color: var(--yr-color-fg-weak);
+}
+
+/* contenteditable 没有 placeholder，空的时候用伪元素顶上 */
+.yr-editor__body.is-empty::before {
+  content: attr(data-ph);
+  color: var(--yr-color-fg-weak);
+  pointer-events: none;
+}
+
+.yr-editor__pop {
+  position: absolute;
+  inset-block-start: calc(var(--yr-size-ctl-h-sm) + var(--yr-space-4));
+  inset-inline-start: var(--yr-space-2);
+  z-index: var(--yr-z-menu);
+  display: flex;
+  gap: var(--yr-space-1);
+  padding: var(--yr-space-2);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface);
+  box-shadow: var(--yr-shadow-2);
+}
+
+.yr-editor__url {
+  inline-size: calc(var(--yr-size-ctl-h) * 8);
+  min-inline-size: 0;
+  block-size: var(--yr-size-ctl-h-sm);
+  padding-inline: var(--yr-space-2);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg);
+  font-family: var(--yr-font-mono);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-editor__url:focus {
+  border-color: var(--yr-color-accent);
+  outline: none;
+}
+
+.yr-editor__ok,
+.yr-editor__no {
+  block-size: var(--yr-size-ctl-h-sm);
+  padding-inline: var(--yr-space-2);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg);
+  font-family: inherit;
+  font-size: var(--yr-font-size-sm);
+  cursor: pointer;
+}
+
+.yr-editor__ok {
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-accent);
+  color: var(--yr-color-accent-fg);
+}
+
+.yr-editor__hint {
+  padding-inline: var(--yr-space-3);
+  padding-block-end: var(--yr-space-1);
+  color: var(--yr-color-danger);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-editor.is-disabled {
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-editor.is-disabled .yr-editor__bar {
+  pointer-events: none;
+  opacity: 0.6;
+}

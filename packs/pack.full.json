@@ -6,7 +6,7 @@
   "controls": [
     "core", "util", "skin",
     "shell", "taskbar", "pager", "icons",
-    "input", "combo", "date", "check",
+    "input", "combo", "date", "check", "upload", "editor",
     "dialog", "tabs", "layout", "tree", "menu", "tip",
     "grid", "pagebar"
   ],

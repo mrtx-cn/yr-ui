@@ -66,6 +66,14 @@ The date control `date` — the calendar is computed by hand (no date library), 
 
 ![YRUI date range](docs/img/form-range.png)
 
+Upload `upload` — drop zone, multiple files, per-file progress. Names are sanitised before they are shown, oversize and wrong-type files are refused with a line of plain text, and with no `url` it collects files without sending them:
+
+![YRUI upload](docs/img/form-upload.png)
+
+Rich text `editor` — bold, italic, lists and links, all built with `Range` by hand (no deprecated `execCommand`). Everything pasted goes through a whitelist, so `script`, `javascript:` links and foreign styles never land:
+
+![YRUI rich text editor](docs/img/form-editor.png)
+
 First container control, `dialog` — modal, confirm and drawer in one implementation: `Esc` closes, focus is trapped inside and handed back to the opener, `beforeclose` can veto. No native popups:
 
 ![YRUI dialog](docs/img/dialog-light.png)
@@ -155,9 +163,9 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 19 controls (measured) | 54.55 KB |
+| Full bundle, all 21 controls (measured) | 61.88 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
-| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 82% headroom |
+| Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 79% headroom |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 

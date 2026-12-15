@@ -1,0 +1,182 @@
+/*!
+ * yrui · upload
+ * @control     upload
+ * @name        上传样式
+ * @group       表单
+ * @dep         core,util,skin
+ * @size-budget 0 3.2
+ * @since       1.1.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--yr-space-2);
+  inline-size: 100%;
+}
+
+/* 拖拽区：虚线框 + 居中文字，整个区域可点、可聚焦 */
+.yr-upload__drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--yr-space-1);
+  padding-block: var(--yr-space-5);
+  padding-inline: var(--yr-space-4);
+  border: 1px dashed var(--yr-color-line-strong);
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-sm);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--yr-motion-fast) var(--yr-motion-ease),
+    background var(--yr-motion-fast) var(--yr-motion-ease);
+}
+
+.yr-upload__drop:hover,
+.yr-upload__drop:focus-visible {
+  border-color: var(--yr-color-accent);
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+/* 文件拖进来看得出"这里能接"：整块染成选中底色 */
+.yr-upload__drop.is-over {
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-accent-weak);
+  color: var(--yr-color-fg);
+}
+
+.yr-upload__ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--yr-size-icon);
+  block-size: var(--yr-size-icon);
+}
+
+.yr-upload__ico svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* 原生 input 藏起来但不能 display:none，否则点不动、也接不了键盘 */
+.yr-upload__file {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.yr-upload__msg {
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-danger);
+}
+
+.yr-upload__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--yr-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yr-upload__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(var(--yr-space-5), 8em) auto auto;
+  align-items: center;
+  gap: var(--yr-space-2);
+  padding-block: var(--yr-space-1);
+  padding-inline: var(--yr-space-2);
+  border-radius: var(--yr-radius-sm);
+  font-size: var(--yr-font-size-sm);
+}
+
+.yr-upload__item:hover {
+  background: var(--yr-color-surface-2);
+}
+
+/* 名字可能很长：单行截断，完整名走 title */
+.yr-upload__nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yr-upload__sz,
+.yr-upload__pct {
+  color: var(--yr-color-fg-weak);
+  font-family: var(--yr-font-mono);
+  font-size: var(--yr-font-size-sm);
+  white-space: nowrap;
+}
+
+.yr-upload__bar {
+  display: block;
+  block-size: var(--yr-space-1);
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-line);
+  overflow: hidden;
+}
+
+.yr-upload__bar-f {
+  display: block;
+  inline-size: 0;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--yr-color-accent);
+  transition: inline-size var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+.yr-upload__item.is-done .yr-upload__bar-f {
+  background: var(--yr-color-ok);
+}
+
+.yr-upload__item.is-err .yr-upload__bar-f {
+  background: var(--yr-color-danger);
+}
+
+.yr-upload__item.is-err .yr-upload__pct {
+  color: var(--yr-color-danger);
+}
+
+.yr-upload__item.is-done .yr-upload__pct {
+  color: var(--yr-color-ok);
+}
+
+.yr-upload__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--yr-size-icon);
+  block-size: var(--yr-size-icon);
+  padding: 0;
+  border: 0;
+  border-radius: var(--yr-radius-sm);
+  background: none;
+  color: var(--yr-color-fg-weak);
+  cursor: pointer;
+}
+
+.yr-upload__x:hover {
+  background: var(--yr-color-danger-weak);
+  color: var(--yr-color-danger);
+}
+
+.yr-upload__x svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.yr-upload.is-disabled .yr-upload__drop {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

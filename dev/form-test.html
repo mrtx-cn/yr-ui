@@ -24,6 +24,8 @@
 <link rel="stylesheet" href="../src/form/check.css">
 <link rel="stylesheet" href="../src/form/combo.css">
 <link rel="stylesheet" href="../src/form/date.css">
+<link rel="stylesheet" href="../src/form/upload.css">
+<link rel="stylesheet" href="../src/form/editor.css">
 <style>
   body {
     margin: 0;
@@ -52,6 +54,14 @@
     margin-block-end: var(--yr-space-1);
     font-size: var(--yr-font-size-sm);
     color: var(--yr-color-fg-weak);
+  }
+  .cell.wide {
+    grid-column: 1 / -1;
+  }
+  /* ?only 截图时把挂在 body 上的浮层也收掉，否则被隐藏的控件会把浮层留在画面里 */
+  body.only .yr-date__panel,
+  body.only .yr-combo__panel {
+    display: none;
   }
   #chk {
     margin-block-start: var(--yr-space-5);
@@ -162,6 +172,28 @@
   </div>
 </div>
 
+<h2 id="h-up">上传（upload）</h2>
+
+<div class="grid">
+  <div class="cell">
+    <span>拖拽 / 多文件（限 20 KB，只收 .txt / .md）</span>
+    <div id="c-up"></div>
+  </div>
+  <div class="cell">
+    <span>只收一个（禁用态）</span>
+    <div id="c-up1"></div>
+  </div>
+</div>
+
+<h2 id="h-edit">富文本（editor）</h2>
+
+<div class="grid">
+  <div class="cell wide">
+    <span>粗体 / 斜体 / 列表 / 链接；粘贴一律过白名单重建</span>
+    <div id="c-edit"></div>
+  </div>
+</div>
+
 <div id="chk"></div>
 
 <script src="../src/core/core.js"></script>
@@ -171,6 +203,8 @@
 <script src="../src/form/check.js"></script>
 <script src="../src/form/combo.js"></script>
 <script src="../src/form/date.js"></script>
+<script src="../src/form/upload.js"></script>
+<script src="../src/form/editor.js"></script>
 <script>
   (function () {
     'use strict';
@@ -234,11 +268,44 @@
       var dt1 = new UI.date('#c-date', { value: '2026-12-14' });
       var dt2 = new UI.date('#c-datetime', { mode: 'datetime', min: '2026-12-10', value: '2026-12-14 09:30' });
       var dt3 = new UI.date('#c-range', { mode: 'range', value: '2026-12-01', value2: '2026-12-14' });
+      var up = new UI.upload('#c-up', { maxSize: 20 * 1024, accept: '.txt,.md', tip: '把文本文件拖进来' });
+      var up1 = new UI.upload('#c-up1', { multiple: false, disabled: true });
+      var ed = new UI.editor('#c-edit', {
+        placeholder: '正文…',
+        value: '<p>已有正文，<b>粗体</b>会被规范成 strong</p>'
+      });
       window.__form = {
         text: text, pass: pass, search: search, num: num, limit: limit, off: off,
         box: box, radio: radio, sw: sw, combo: combo, multi: multi, combo2: combo2,
-        dt1: dt1, dt2: dt2, dt3: dt3
+        dt1: dt1, dt2: dt2, dt3: dt3, up: up, up1: up1, ed: ed
       };
+
+      // ?only=up|edit 只留一块给截图用；?demo=1 摆几个文件与一段成品正文
+      var only = qs.get('only');
+      if (only) {
+        document.body.classList.add('only');
+        var keep = false;
+        Array.prototype.slice.call(document.body.children).forEach(function (n) {
+          if (n.tagName === 'H1' || n.tagName === 'H2') {
+            keep = n.id === 'h-' + only;
+          }
+          if (n.id !== 'chk' && n.tagName !== 'SCRIPT') {
+            n.classList.toggle('yr-hide', !keep);
+          }
+        });
+      }
+      if (qs.get('demo') === '1') {
+        var d1 = up.addFiles([new File(['a'], '客户名单.txt')])[0];
+        var d2 = up.addFiles([new File(['a'], '12 月对账单.md')])[0];
+        d1.pct = 62;
+        d1.status = 'up';
+        up._paint(d1);
+        d2.pct = 100;
+        d2.status = 'done';
+        up._paint(d2);
+        ed.setValue('<p>正文里的<b>粗体</b>、<i>斜体</i>，还有<a href="https://mrtx.cn">一个链接</a>。</p>' +
+          '<ul><li>列表项一</li><li>列表项二</li></ul>', true);
+      }
 
       // ?open=combo 给截图用：headless 里没法点开浮层再截
       var op = qs.get('open');
@@ -378,6 +445,72 @@
         f.combo2.close();
         return v;
       }, 'b1');
+
+      one('上传：文件名净化后才显示', function () {
+        var got = f.up.addFiles([new File(['a'], '../../x<y>.txt')]);
+        return got.length ? got[0].name : '';
+      }, 'xy.txt');
+      one('上传：超限和类型不对都拦在门外', function () {
+        var big = f.up.addFiles([new File([new Array(21 * 1024).join('a')], 'big.txt')]);
+        var bad = f.up.addFiles([new File(['a'], 'a.exe')]);
+        return big.length + '/' + bad.length;
+      }, '0/0');
+      one('上传：条目能摘掉', function () {
+        document.querySelector('#c-up .yr-upload__x').click();
+        return document.querySelectorAll('#c-up .yr-upload__item').length + '/' + f.up.getFiles().length;
+      }, '0/0');
+      one('富文本：外部 HTML 过白名单', function () {
+        // 字面量里不能直接出现结束标签，拼开写
+        var bad = '<p onclick="x()">a<scr' + 'ipt>x()</scr' + 'ipt><a href="data:text/html,x">b</a></p>';
+        f.ed.setValue(bad, true);
+        return f.ed.getValue();
+      }, '<p>ab</p>');
+      one('富文本：选中后点粗体包上 strong', function () {
+        f.ed.setValue('<p>abc</p>', true);
+        var p = document.querySelector('#c-edit .yr-editor__body p');
+        var r = document.createRange();
+        r.selectNodeContents(p);
+        var s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+        f.ed._cmd('bold');
+        return f.ed.getValue();
+      }, '<p><strong>abc</strong></p>');
+      one('富文本：粘贴纯文本按段铺开', function () {
+        f.ed.setValue('<p>开头</p>', true);
+        f.ed._onPaste({
+          clipboardData: {
+            getData: function (k) {
+              return k === 'text/plain' ? 'A\nB' : '';
+            }
+          },
+          preventDefault: function () {}
+        });
+        return f.ed.getText();
+      }, '开头AB');
+      one('富文本：链接只认白名单地址', function () {
+        f.ed.setValue('<p>t</p>', true);
+        f.ed.url.value = 'javascript:void(0)';
+        f.ed._remember();
+        f.ed._link();
+        var dirty = f.ed.getValue().indexOf('<a') >= 0 ? 'yes' : 'no';
+        f.ed.url.value = 'https://mrtx.cn';
+        f.ed._remember();
+        f.ed._link();
+        var ok = f.ed.getValue().indexOf('https://mrtx.cn') >= 0 ? 'yes' : 'no';
+        return dirty + '/' + ok;
+      }, 'no/yes');
+
+      one('富文本：表格留着表格，合并格数也带过来', function () {
+        f.ed.setValue('<table><tr><td colspan="2">A</td></tr><tr><td>B</td><td>C</td></tr></table>', true);
+        var v = f.ed.getValue();
+        return (v.indexOf('colspan="2"') >= 0 ? 'span' : 'no') + '/' +
+          document.querySelectorAll('#c-edit .yr-editor__body td').length;
+      }, 'span/3');
+      one('富文本：图片只认 http(s) 与 data:image', function () {
+        f.ed.setValue('<p><img src="javascript:x"><img src="data:image/png;base64,AA"><img src="https://x/y.png"></p>', true);
+        return document.querySelectorAll('#c-edit .yr-editor__body img').length;
+      }, '2');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

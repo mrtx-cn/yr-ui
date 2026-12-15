@@ -65,6 +65,14 @@
 
 ![YRUI 区间选择](docs/img/form-range.png)
 
+上传 `upload`——拖拽区 + 多文件 + 逐文件进度；文件名先净化再显示，超限、类型不对在框下直接说；`url` 不给就只收不发：
+
+![YRUI 上传](docs/img/form-upload.png)
+
+富文本 `editor`——粗体 / 斜体 / 列表 / 链接，全部用 `Range` 手拼节点（不用已废弃的 `execCommand`）；粘什么都过一遍白名单，`script`、`javascript:`、外链样式进不来：
+
+![YRUI 富文本](docs/img/form-editor.png)
+
 容器组第一件 `dialog`——模态、确认、抽屉三形态；`Esc` 关、焦点陷阱、关完焦点还给原处、`beforeclose` 可拦。不用原生弹窗：
 
 ![YRUI 对话框](docs/img/dialog-light.png)
@@ -154,9 +162,9 @@ YRUI 不是重写，是从一个已经在跑的多窗口桌面壳里抽离出来
 
 | | 体积（gzip） |
 |---|---|
-| 全量 19 个控件（实测） | 54.55 KB |
+| 全量 21 个控件（实测） | 61.88 KB |
 | 轻量入口（引导/登录页） | 7.6 KB（门禁 30 KB）|
-| 全量入口（桌面） | 门禁 300 KB，余量 82% |
+| 全量入口（桌面） | 门禁 300 KB，余量 79% |
 
 对照：本项目替代的 XUI，`xui-all.js` gzip 410 KB；借观感的 Framework7，光 CSS 就 74.5 KB；弃用的 Tabulator 98.8 KB。
 
