@@ -276,6 +276,33 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
 
 **不串 `check-all`**：要起浏览器、跑一轮 20 秒上下，属"想跑的时候跑"，与 `bench`、`check-a11y` 同一类。
 
+## 编辑器打包（`nw-pack.ps1`）
+
+```powershell
+powershell -File tools\nw-pack.ps1 -DryRun          # 只核输入、报计划，不动文件
+powershell -File tools\nw-pack.ps1 -FetchRuntime   # 运行时没装时按 SOURCES.md 的版本下载（约 215 MB，可续传）
+powershell -File tools\nw-pack.ps1                 # 正式打
+```
+
+产物在 `editor\build\`（`.gitignore` 排除）：改名后的 `YRUI编辑器.exe`、旁边的 `package.nw`（编辑器 10 个文件 + `src\` MIT 运行时 + 截图 + 图标，共 57 项）、以及 `YRUI编辑器-1.0.0-win-x64.zip` 整包（约 215 MB）。
+
+四个实现取舍：
+
+1. **只改 exe 的名字，不动 dll**。`nw.exe` 是入口壳，改名后照旧加载同目录的 `nw.dll`；连 `nw.dll`、`locales\` 一起改名属于自找麻烦。
+2. **图标与版本信息交给 rcedit**（PE 资源改写）。手搓 PE 资源目录能写，但两百行只为改一张图，不值；rcedit 放 `%LOCALAPPDATA%\yrui-tools\`，不进仓库、不给用户分发。
+3. **包内保持 `editor\` 与 `src\` 的上下级关系**。`canvas.html` 里全是 `../src/xxx` 这种相对路径，摊平到根目录就全断；所以包内是 `package.json`（main 指到 `editor/canvas.html`）+ `editor\` + `src\`。
+4. **下载带 `-C -` 续传**。`dl.nwjs.io` 国内慢得离谱（单连接实测 0.6～6 MB/分），断了从头再来会把人逼疯；急的时候 12 路 `curl -r` 分段并发能到 30 MB/分。
+
+打包路上踩到三个坑，都写进脚本注释了：
+
+| 坑 | 表现 | 正解 |
+|---|---|---|
+| 包名 | 应用包叫 `package.nw.zip` 时窗口停在标题 `nw.js`、白屏 | nw.js 只认**没有扩展名**的 `package.nw`（内容是 zip） |
+| 条目分隔符 | 叫对了名，却报 `ERR_FILE_NOT_FOUND`，地址栏是 `chrome-extension://<id>/editor/canvas.html` | PS 5.1 的 `Compress-Archive` 与 .NET Framework 的 `ZipFile::CreateFromDirectory` 都写反斜杠；只有 .NET Core 写正斜杠 → 逐条 `CreateEntryFromFile` 自己写 `/` |
+| 目录锁 | 重打时 `Remove-Item $out` 报"正被另一进程使用" | 上次试跑的编辑器还有残留进程（`YRUI编辑器` / `nw`），先 `Stop-Process` |
+
+版本号、产品名、公司名、版权都从 `editor\package.json` 与脚本参数取，不写死在代码里；换一版改一处即可。
+
 ## 真 Gecko 门禁（`gecko-gate.ps1`）
 
 框架要对齐 APP 的 GeckoView 152 壳，光在 Edge 上绿不算数，得让真 Gecko 跑一遍同一份样式表与组件脚本。
