@@ -65,6 +65,13 @@
       "why": "每个控件自述标题/分组/最小尺寸/属性/事件，编辑器属性面板的唯一数据源"
     },
     {
+      "name": "属性面板 panel",
+      "page": "dev/panel-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "E2：面板由 UI.meta 生成、七种类型编辑器、只写 schema、预览即时生效"
+    },
+    {
       "name": "富文本 XSS",
       "page": "dev/editor-xss.html",
       "query": "",

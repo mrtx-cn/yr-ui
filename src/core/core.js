@@ -362,10 +362,12 @@
   };
 
   // describe() 里写的粗类型 → 编辑器认的七种（`编辑器适配约定.md` 第三节）。
+  // list / enum / color 原样透传：它们各自要求现成的候选值与取值格式，面板据此选控件。
   // array 与 object 一律当 json：光看类型分不出"字符串列表"还是"列定义"，宁可给编辑器
   // 一个 JSON 编辑器，也不猜成 list 猜错。function 同理——存不进 JSON，编辑器只读不写。
   var META_TYPE = {
     string: 'string', number: 'number', boolean: 'boolean',
+    list: 'list', enum: 'enum', color: 'color',
     array: 'json', object: 'json', function: 'json'
   };
   var META_ZERO = { string: '', number: 0, boolean: false, enum: '', color: '', list: null, json: null };
@@ -403,15 +405,23 @@
       var p = list[i];
       var t = META_TYPE[p.type] || 'json';
       var declared = Object.prototype.hasOwnProperty.call(defs, p.name);
-      props.push({
+      var one = {
         key: p.name,
         label: p.label || labelOf(p.desc, p.name),
         type: t,
         default: declared ? defs[p.name] : META_ZERO[t],
         defaultFrom: declared ? 'declared' : 'type',
         required: !!p.required,
-        desc: p.desc || ''
-      });
+        desc: p.desc || '',
+        // enum / list 的候选值必须现在就带出来：面板不许运行时再去问控件
+        // （`编辑器适配约定.md` 第三节"不允许运行时才去查"）
+        options: p.options || null
+      };
+      // 数值范围与单位有就带上，没有就不留空键，免得面板要为 undefined 分支
+      if (typeof p.min === 'number') { one.min = p.min; }
+      if (typeof p.max === 'number') { one.max = p.max; }
+      if (p.unit) { one.unit = p.unit; }
+      props.push(one);
     }
     return {
       id: id,

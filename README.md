@@ -174,14 +174,14 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 21 controls (measured) | 64.10 KB |
+| Full bundle, all 21 controls (measured) | 64.19 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 8.13 KB (gate 30 KB) |
 | Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 79% headroom |
 | API site, first open (page + index + largest module) | 23.04 KB (gate 30 KB) |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 
-Self-tests, run headless against the real code: **408 assertions across 12 pages** (`powershell -File tools\selftest.ps1` runs every page and prints one table: fixture 76, table 94, container 57, form 45, rich-text XSS 23, packer 23, desktop 21, i18n 20, API 13, page schema 12, editor meta 17, core 7), plus 15 manual-review items from `tests\runner.html`. Gates: `check-all.ps1` runs six on every commit — style (42 files / 17,374 lines, 0 violations), license, browser baseline (no IE traces; every CSS/JS feature checked against the shell's Firefox 152 kernel), extension points, pack, size; `-All` adds the static readability (WCAG contrast) and globalization (no external requests / relative paths / no cookie state / UTC-only time) gates.
+Self-tests, run headless against the real code: **435 assertions across 13 pages** (`powershell -File tools\selftest.ps1` runs every page and prints one table: fixture 76, table 94, container 57, form 45, property panel 26, rich-text XSS 23, packer 23, desktop 21, i18n 20, editor meta 18, API 13, page schema 12, core 7), plus 15 manual-review items from `tests\runner.html`. Gates: `check-all.ps1` runs six on every commit — style (42 files / 17,648 lines, 0 violations), license, browser baseline (no IE traces; every CSS/JS feature checked against the shell's Firefox 152 kernel), extension points, pack, size; `-All` adds the static readability (WCAG contrast) and globalization (no external requests / relative paths / no cookie state / UTC-only time) gates.
 
 ## Quick look
 

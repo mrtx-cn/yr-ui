@@ -114,6 +114,13 @@
           (p.defaultFrom === 'declared' || p.defaultFrom === 'type');
       });
     }));
+  one('props 每条都带 options 字段（没候选值时是 null，面板据此选下拉还是文本框）',
+    metas.every(function (m) {
+      return m.props.every(function (p) { return 'options' in p; });
+    }),
+    metas.filter(function (m) {
+      return m.props.some(function (p) { return !('options' in p); });
+    }).map(function (m) { return m.id; }).join(','));
   one('props 的键与 describe() 逐个对得上（不增不减）',
     metas.every(function (m) {
       var ctor = UI.get(m.id);
