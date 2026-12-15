@@ -55,6 +55,12 @@ function Resolve-Tool($candidates, [string]$what) {
         if (Test-Path -LiteralPath $p) { return (Resolve-Path -LiteralPath $p).Path }
         $rel = Join-Path $root $p
         if (Test-Path -LiteralPath $rel) { return (Resolve-Path -LiteralPath $rel).Path }
+        # 只给命令名的（如 "node"）走 PATH：CI 与别的机器上路径各不相同，
+        # 硬编码绝对路径等于把组包绑死在一台机器上
+        if (-not $p.Contains('\') -and -not $p.Contains('/')) {
+            $cmd = Get-Command $p -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+        }
     }
     Say "  [降级] 未找到 $what，产物只拼接不压缩（编进配置 pack.config.json 的 *Candidates 即可）" 'DarkYellow'
     return $null

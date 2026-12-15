@@ -4,8 +4,10 @@
   "banner": "/*! {file} v{version} | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui | MIT */",
   "nodeCandidates": [
     "D:\\nodejs\\node.exe",
-    "C:\\Program Files\\nodejs\\node.exe"
+    "C:\\Program Files\\nodejs\\node.exe",
+    "node"
   ],
+  "$commentNode": "路径可写绝对路径；只写命令名（如 node）时按 PATH 查找 —— CI 上 Node 装在别处，别把组包绑死在一台机器上。",
   "terserCandidates": [
     "%TEMP%\\yrui-minbench\\node_modules\\terser\\bin\\terser",
     "node_modules\\terser\\bin\\terser"

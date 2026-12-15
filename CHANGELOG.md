@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- `.github\workflows\gates.yml`（**待推送**）：**CI 工作流已写好**（`docs\开源准备.md` 第五节的兑现）。`main` 的 push / PR / 手动触发，`windows-latest` 上依次跑 `npm install --no-save terser esbuild` → `check-all.ps1` 六环 → `make-fixtures.ps1 -Check` → `gen-api.ps1 -Check`，`dist\` 无论红绿都存 artifact（7 天）。性能门禁与六档尺寸回归刻意不进 CI（前者受 runner 机型影响，后者要 Playwright 的 Firefox 引擎）。**推送被 GitHub 拒收**：当前 PAT 没有 `workflow` scope，给 token 补权限或网页端新建该文件后生效；两处 README 的门禁徽章同此挂起。
+- `tools\pack.ps1`：`Resolve-Tool` 补 PATH 回退——候选只写命令名（如 `node`）时走 `Get-Command`。CI 上 Node 装在 `C:\Program Files\nodejs`，别处机器又各不同，硬编码绝对路径等于把组包绑死在一台机器上；`pack.config.json` 的 `nodeCandidates` 因此加了裸 `node` 兜底。实测把候选只留 `node` 后 `pack -Only lite` 仍出 8.11 KB gzip（压缩真的走了 PATH 里的 node）。
 - `tools\check-modern.ps1` + `tools\check-modern.config.json`：**现代性门禁**（`docs\许可合规与浏览器基线.md` 第二节的兑现，串进 `check-all` 第三环）。三件事：① 禁用痕迹——`X-UA-Compatible`、`<!--[if`、`-ms-` 前缀、`attachEvent` / `document.all` / `MSIE` 嗅探、`jquery` / `core-js` / `regeneratorRuntime` / `__babel`；② 前缀死代码——`-webkit-` / `-moz-` 只留确实无标准等价物的（`::-webkit-scrollbar`、`-webkit-text-size-adjust`、字形平滑共 5 处登记放行），其余在 Firefox 里就是死代码；③ 特性版本表——把源码用到的 CSS / JS 特性对上 Firefox 最低版本，高于壳内核（152）报错，标 `unsupported` 的直接报错（**View Transitions 属于这一类**，正是第二节 2.4 要防的事）。壳内核版本、规则、例外（文件 + 行内正则 + 理由）、两张版本表全在配置里，换内核只改配置。按行匹配并跳过注释行——按整文件跑正则时 `var(--yr-color-mask)` 会被 `mask:` 误命中，改逐行后误报归零。实测：9 项特性在用（最高 `color-mix()` 要 Firefox 113）、例外 5 处、0 违规；用假探针（`-ms-overflow-style` + `view-transition-name`）验过能正确报 2 处并返回 1。
 - `tools\check-ext.ps1` + `tools\check-ext.config.json`：**扩展点门禁**（`docs\扩展接口约定.md` 第一节那条"只能经 ext() 取实现"的纪律，串进 `check-all`（现第四环））。六条规则：R1 文档第二节白名单 ↔ `src\core\util.js` 的 `UI._def(...)` 双向一致；R2 `_def` 只许在默认实现文件里；R3 `ext('id')` 的 id 必须在白名单内；R4 每个扩展点至少一处真实取用（暂时没消费方的在 `unusedOk` 写理由，接上后过期登记也报红）；R5 除默认实现文件外不许直调 `console.*`；R6 `fetch(` / `new XMLHttpRequest` 只许在 `netAllowed` 列出的文件里。`-List` 打清单（id / 注册 / 取用次数 / 在用·登记未用）。注释行整行跳过、字符串字面量先剥再匹配，但取用计数用未剥的原行——id 本身在字符串里，剥完就永远数不到。
 - `docs\扩展接口约定.md`：第一节补"已落地"与六条规则表、`-List` 实测输出、落地时揪出的问题与修法；`tools\README.md` 补「扩展点门禁」一节并把"四环"改"五环"（本轮再加现代性，现六环）。
@@ -31,7 +33,7 @@
 - `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、5.2 改写成「首句切词 + 不剪枝 + 同义词双向」、第七节补文档站实现要点与两张截图、第八节文档站侧清单全部勾上、第九节把「文档站改吃自己狗粮」列为待定。
 
 ### Changed
-- `README.md` 与全仓文档收口：Status 改为现状（21 控件全落、`UI.page` E0、API 站、fixture 双通路、门禁全绿，剩余 M5/E1/RTL）；Numbers 表换实测值（full 62.36 / lite 8.11 KB）并补自检与门禁口径；Time 章节改 `YR.UI.ext('time.fmt@1')`（原写 `util.fmtUTC()`）；Data 章节补 `testdata\`、`.json.js` 孪生与 `tests\runner.html`；Repository layout 补 `tests\` 与 `testdata\`。同时把全仓"四环""三道门禁"这类与现状不符的提法统一（`tools\README.md`、`docs\控件清单与规格.md`、`docs\测试与数据.md`、`docs\开源准备.md`、`docs\项目目标.md`、`docs\扩展接口约定.md`）。
+- `README.md` / `README.zh-CN.md` 与全仓文档收口：中英两份的 Status 同改现状（21 控件全落、`UI.page` E0、API 站、fixture 双通路、六道门禁，剩余 M5/E1/RTL）；体积表换实测值（full 62.36 / lite 8.11 KB，补 API 站首开 23.04 KB）并补自检与门禁口径；Time 章节改 `YR.UI.ext('time.fmt@1')`（原写 `util.fmtUTC()`）；Data 章节补 `testdata\`、`.json.js` 孪生与 `tests\runner.html`；目录补 `api\`、`i18n\`、`dev\`、`tests\`、`testdata\`。中文版此前还停在"桌面壳四件"的状态，这次一并补齐。另把全仓"四环""五环""三道门禁"这类与现状不符的提法统一（`tools\README.md`、`docs\控件清单与规格.md`、`docs\测试与数据.md`、`docs\开源准备.md`、`docs\项目目标.md`、`docs\扩展接口约定.md`）。
 
 ### Fixed
 - `src\table\grid.js`：9 处告警直调 `global.console.warn/error`，绕过 `log@1`——业务把日志接到自己的上报系统时，这些"超出 maxRows""格式化器出错""拖拽不支持"的告警全都收不到。统一改走 `UI.ext('log@1')(level, msg, data)`，前缀 `[YRUI]` 由默认实现加，不再手写。

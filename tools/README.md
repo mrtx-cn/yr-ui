@@ -9,7 +9,7 @@
 | `check-modern.ps1` | 现代性门禁：IE 痕迹 / 打包依赖 / 多余前缀，外加"用到的 CSS·JS 特性 → Firefox 最低版本"对照壳内核（现 152）；`-List` 打全表 | **已实现** |
 | `check-modern.config.json` | 现代性配置：壳内核版本、禁用规则与例外（文件 + 行内正则 + 理由）、特性版本表。**换内核只改这里** | **已实现** |
 | `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
-| `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径、压缩参数、单片告警线（`chunkWarnKB`）与按控件的告警线覆盖（`chunkWarnOverrides`）。**运维改这里，脚本里没有硬编码** | **已实现** |
+| `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径（绝对路径，或只写 `node` 这类命令名按 PATH 找）、压缩参数、单片告警线（`chunkWarnKB`）与按控件的告警线覆盖（`chunkWarnOverrides`）。**运维改这里，脚本里没有硬编码** | **已实现** |
 | `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
@@ -255,6 +255,23 @@ powershell -File tools\bench.ps1 -Quiet
 
 1. **.ps1 必须存成带 BOM 的 UTF-8**。Windows PowerShell 5.1 默认按 ANSI(936) 读脚本，没有 BOM 时中文注释会变乱码，连引号都会被误判成语法错误，报一堆莫名其妙的 `Missing ')'`。改脚本时注意保持 BOM。
 2. **读中文文本文件要显式指定 UTF-8**。`Get-Content` 在 5.1 下按系统代码页读，`LICENSE`、`SOURCES.md` 这类 UTF-8 无 BOM 的文件会读成乱码，导致"版权主体找不到"这种假失败。脚本里统一用 `[System.IO.File]::ReadAllLines($p, [Text.Encoding]::UTF8)`。
+
+## CI（`.github\workflows\gates.yml`）
+
+**状态：文件已写好，还没推上去。** 推送用的 Personal Access Token 缺 `workflow` scope，GitHub 拒绝收这个路径下的文件（`refusing to allow a Personal Access Token to create or update workflow ... without workflow scope`）。补权限或在网页端新建该文件后即可生效。
+
+`main` 的 push / PR / 手动触发，跑在 `windows-latest`：
+
+```
+npm install --no-save terser esbuild   →  check-all.ps1（六环）
+                                       →  make-fixtures.ps1 -Check
+                                       →  gen-api.ps1 -Check
+                                       →  dist\ 作为 artifact 存 7 天
+```
+
+压缩器装在仓库根 `node_modules`，正好是 `pack.config.json` 里的相对候选，所以 CI 不必改配置。**`node` 那一项写成裸命令名**（`Get-Command` 按 PATH 找）：runner 上 Node 的位置与开发机不同，写死绝对路径等于把组包绑死在一台机器上。
+
+两条刻意不进 CI：性能门禁（`bench.ps1`，受 runner 机型影响，发版前在固定机器上单独跑）、六档尺寸回归（要 Playwright 的 Firefox 引擎才贴近 GeckoView，等移动形态定稿再做）。
 
 ## 待办
 

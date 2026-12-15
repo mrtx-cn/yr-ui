@@ -2,6 +2,7 @@
 
 <p>
   <a href="LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-3da639.svg"></a>
+  <a href="https://github.com/mrtx-cn/yr-ui/actions/workflows/gates.yml"><img alt="门禁" src="https://github.com/mrtx-cn/yr-ui/actions/workflows/gates.yml/badge.svg"></a>
   <a href="https://github.com/mrtx-cn/yr-ui/releases"><img alt="版本" src="https://img.shields.io/badge/version-v0.1.0%20pre--alpha-orange.svg"></a>
   <img alt="全量体积：≤300 KB gzip" src="https://img.shields.io/badge/bundle-%E2%89%A4300%20KB%20gzip-blue.svg">
   <img alt="第三方依赖：0" src="https://img.shields.io/badge/dependencies-0-brightgreen.svg">
@@ -11,7 +12,7 @@
 
 > 同一套代码，PC 上是桌面，手机上是 App。不用再为会员端单独做一套后台。
 
-**当前状态：pre-alpha。** 设计已在 `docs\` 定稿。已落地：内核三件（`core` / `util` / `skin`）与桌面壳四件——窗口管理器（`shell`）、任务栏、分屏器（`pager`）、图标分区（`icons`），配套 `dev\` 自检页、压缩体积门禁与组包脚本。其余控件在做。
+**当前状态：pre-alpha。** 设计已在 `docs\` 定稿。已落地：内核（`core` / `util` / `skin`）、**21 个控件全部落地**（桌面壳、表单、容器、表格）、页面 schema 解释器 `YR.UI.page()`（M4 / E0）、自动生成的 API 文档站、静态测试数据与双通路加载器，以及六道脚本门禁（风格 / 许可 / 现代性 / 扩展点 / 组包 / 体积）。剩余：编辑器（M5）、容器插槽（M4 / E1）、RTL 补丁（1.2.0）。
 
 ## 预览
 
@@ -162,11 +163,14 @@ YRUI 不是重写，是从一个已经在跑的多窗口桌面壳里抽离出来
 
 | | 体积（gzip） |
 |---|---|
-| 全量 21 个控件（实测） | 61.88 KB |
-| 轻量入口（引导/登录页） | 7.6 KB（门禁 30 KB）|
+| 全量 21 个控件（实测） | 62.36 KB |
+| 轻量入口（引导/登录页） | 8.11 KB（门禁 30 KB）|
 | 全量入口（桌面） | 门禁 300 KB，余量 79% |
+| API 文档站首开（页面 + 索引 + 最大模块） | 23.04 KB（门禁 30 KB）|
 
 对照：本项目替代的 XUI，`xui-all.js` gzip 410 KB；借观感的 Framework7，光 CSS 就 74.5 KB；弃用的 Tabulator 98.8 KB。
+
+无头实测的自检量：6 个页面共 234 项断言（表格 94、容器 57、表单 43、桌面 21、页面 12、内核 7），另有 `tests\runner.html` 的 72 项 fixture 判定与 15 项人工核对。每次提交跑六道门禁：风格（42 文件 / 17368 行，0 违规）、许可、现代性（无 IE 痕迹，用到的 CSS/JS 特性逐项对壳内核 Firefox 152）、扩展点、组包、体积。
 
 ## 长什么样
 
@@ -197,17 +201,22 @@ await YR.UI.require('grid');   // 自动带依赖，先到 CSS 再挂 JS
 
 ## 时间
 
-只认 UTC。框架里没有时区机制，`YR.UI.util.fmtUTC()` 是唯一格式化入口；要显示 `UTC+8` 由业务自己加偏移。
+只认 UTC。框架里没有时区机制，`YR.UI.ext('time.fmt@1')` 是唯一格式化入口，默认实现输出 `2026-12-11 12:43:28 UTC`。业务要显示 `UTC+8` 就替换这一个函数（`YR.UI.extend('time.fmt@1', fn)`），表格的时间列与任务栏时钟会一起跟随，不必 fork。
 
 ## 数据
 
-只认 JSON，不支持 XML。测试与演示全部跑静态 JSON 文件，不需要服务器。
+只认 JSON，不支持 XML。测试与演示全部跑 `testdata\` 下的静态 JSON，不需要服务器、不需要 mock；`file://` 下 `fetch` 被 CORS 拦，所以每份 json 旁边带一份生成的 `.json.js` 孪生（孪生文件不许手改）。入口：`tests\runner.html`。
 
 ## 目录
 
 ```
 docs\            规范文档（中文），先看这里
-src\             框架源码（M1 之前为空）
+src\             框架源码：core\ skin\ shell\ 每个控件一个目录
+api\             生成的 API 元数据 + API 文档站（生成物，不许手改）
+i18n\            构建搜索索引用的停用词与同义词表
+dev\             零请求自检页，任意浏览器直接打开
+tests\           测试入口（静态 JSON，file:// 可跑）
+testdata\        14 份 fixture + 生成的 .json.js 孪生 + 清单（孪生不许手改）
 packs\           组包清单
 tools\           构建/自检脚本 + 打包器页面
 vendor\          第三方参照文件（不进产物），见 vendor\SOURCES.md
