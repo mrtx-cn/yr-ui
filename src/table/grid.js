@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 53 10.5
+ * @size-budget 60 10.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
