@@ -1,0 +1,36 @@
+{
+  "$comment": "bench.ps1 的配置。运维改这里：场景、采样时长、门禁指标、容差全部在配置里，脚本内不写死路径与百分比。",
+  "$commentCases": "query 里的 {ms} 会被 caseMs 替换；页面固定 dev\\perf-probe.html（性能基线.md 第六节）。",
+  "$commentGate": "gateKeys 只放无头模式下能稳定复现的指标，每条可带 abs/rel 两个容差：rel 是相对劣化上限，abs 是绝对劣化下限（两个都超才判失败）。没写就走全局 regress。",
+  "$commentTolerance": "为什么要 abs：无头下 FCP/LCP 被对齐到帧，88→100 只是一次抖动；主题切换本身 0.1ms 级，10% 才 0.008ms，比计时器噪声还小。只看百分比等于拿噪声判失败。真实判定以 docs\\性能基线.md 的前台真机口径为准。",
+  "$commentIgnore": "帧类指标（平均/p50/p95/最大/掉帧率/采样帧数）在无头下必然被掐到一两帧，进门禁就是天天红；请求数在 file:// 下拿不到。它们只记录、不判定。",
+  "$commentBaseline": "基线入仓（可 diff、可评审），历史流水写 bench-out\\（.gitignore 已排除）。",
+  "browserConfig": "tools\\shot.config.json",
+  "page": "dev\\perf-probe.html",
+  "waitMs": 9000,
+  "caseMs": 1200,
+  "outDir": "bench-out",
+  "baseline": "tools\\bench-baseline.json",
+  "regress": 0.1,
+  "cases": [
+    { "id": "grid", "query": "?case=grid&ms={ms}&flat=1" },
+    { "id": "theme", "query": "?case=theme&ms={ms}&flat=1" }
+  ],
+  "gateKeys": [
+    { "key": "grid 首屏", "rel": 0.15, "abs": 5 },
+    { "key": "grid DOM 节点数", "rel": 0.0, "abs": 0 },
+    { "key": "主题切换", "rel": 0.5, "abs": 0.3 },
+    { "key": "FCP", "rel": 0.3, "abs": 60 },
+    { "key": "LCP", "rel": 0.3, "abs": 60 },
+    { "key": "CLS", "rel": 1.0, "abs": 0.05 }
+  ],
+  "ignoreKeys": [
+    "平均帧耗时",
+    "p50 帧耗时",
+    "p95 帧耗时",
+    "最大帧耗时",
+    "掉帧率",
+    "采样帧数",
+    "请求数"
+  ]
+}

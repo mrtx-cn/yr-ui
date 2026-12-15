@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 性能探针 — FCP / CLS / 帧耗时 / 请求数</title>
+<script>
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var t = q.get('theme') || localStorage.getItem('yr-theme') || 'dm-dark';
+      var dark = t !== 'light';
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      var p = localStorage.getItem('yr-palette') || 'dm';
+      document.documentElement.dataset.yrPalette = (p === 'ios' || p === 'iso') ? 'ios' : 'dm';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'dark';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  body {
+    margin: 0;
+    padding: var(--yr-space-6);
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+  h1 {
+    font-size: var(--yr-font-size-lg);
+    margin-block: 0 var(--yr-space-2);
+  }
+  p.lead {
+    margin-block: 0 var(--yr-space-5);
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+    max-inline-size: 760px;
+    line-height: 1.7;
+  }
+  table {
+    border-collapse: collapse;
+    font-size: var(--yr-font-size-sm);
+    max-inline-size: 900px;
+  }
+  th, td {
+    padding: var(--yr-space-1) var(--yr-space-3);
+    text-align: start;
+    border-block-end: 1px solid var(--yr-color-line);
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    color: var(--yr-color-fg-weak);
+    font-weight: 500;
+  }
+  td.v {
+    font-family: var(--yr-font-family-mono);
+  }
+  td.pass {
+    color: var(--yr-color-ok);
+  }
+  td.fail {
+    color: var(--yr-color-danger);
+  }
+  td.na {
+    color: var(--yr-color-fg-weak);
+  }
+  #stage {
+    margin-block-start: var(--yr-space-5);
+    block-size: 360px;
+  }
+  #foot {
+    margin-block-start: var(--yr-space-4);
+    font-size: var(--yr-font-size-sm);
+    color: var(--yr-color-fg-weak);
+    max-inline-size: 760px;
+    line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+
+<h1>性能探针</h1>
+<p class="lead">
+  按 <code>docs\性能基线.md</code> 第六节的口径量：FCP / CLS 用 <code>PerformanceObserver</code>，
+  帧耗时用 <code>requestAnimationFrame</code> 采样，请求数读 <code>PerformanceResourceTiming</code>。
+  红线来自第三、四节，判定直接打在表里。
+</p>
+
+<p class="lead">
+  参数：<code>?case=grid|theme|all</code> 跑场景；<code>?ms=3000</code> 改采样时长；
+  <code>?theme=light</code> 切亮色。<b>后台标签页与无头浏览器会节流 rAF，帧耗时必须在前后台真机上量。</b>
+</p>
+
+<div id="stage"></div>
+<table id="out">
+  <thead>
+    <tr><th>指标</th><th>实测</th><th>红线</th><th>判定</th></tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+<div id="foot"></div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script>
+  // 场景脚本按参数决定要不要引：探针本身只依赖内核三件
+  (function () {
+    var c = new URLSearchParams(location.search).get('case') || '';
+    var want = { grid: ['../src/form/input.css', '../src/table/grid.css', '../src/form/input.js',
+      '../src/table/grid.js'] };
+    if (c !== 'grid' && c !== 'all') {
+      return;
+    }
+    want.grid.forEach(function (src) {
+      document.write(src.slice(-3) === '.js'
+        ? '<script src="' + src + '"><\/script>'
+        : '<link rel="stylesheet" href="' + src + '">');
+    });
+  })();
+</script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+    var qs = new URLSearchParams(location.search);
+    var CASE = qs.get('case') || '';
+    var SPAN = Number(qs.get('ms')) || 3000;
+
+    // 量到的数字都进这里：{ name, val, unit, red, worse }
+    var rows = [];
+    var fcp = 0;
+    var cls = 0;
+    var lcp = 0;
+
+    /**
+     * 记一条指标。
+     * @param {string} name 名称
+     * @param {number} val 实测值，负数表示没采到
+     * @param {string} unit 单位
+     * @param {number} red 红线，0 表示只报数不判定
+     * @param {Object} [opt] 选项：`skip` 只报数、`weak` 样本不足不做判定
+     * @returns {void}
+     */
+    function add(name, val, unit, red, opt) {
+      var o = opt || {};
+      rows.push({ name: name, val: val, unit: unit, red: red, skip: !!o.skip, weak: !!o.weak });
+    }
+
+    // ------------------------------------------------------------------ 观测
+    try {
+      new PerformanceObserver(function (list) {
+        list.getEntries().forEach(function (e) {
+          if (e.name === 'first-contentful-paint') {
+            fcp = e.startTime;
+          }
+        });
+      }).observe({ type: 'paint', buffered: true });
+    } catch (e) {
+      fcp = -1;
+    }
+
+    try {
+      new PerformanceObserver(function (list) {
+        list.getEntries().forEach(function (e) {
+          // 用户输入引起的偏移不算 CLS（规范如此）
+          if (!e.hadRecentInput) {
+            cls += e.value;
+          }
+        });
+      }).observe({ type: 'layout-shift', buffered: true });
+    } catch (e) {
+      cls = -1;
+    }
+
+    try {
+      new PerformanceObserver(function (list) {
+        var list2 = list.getEntries();
+        lcp = list2[list2.length - 1].startTime;
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+    } catch (e) {
+      lcp = -1;
+    }
+
+    /**
+     * 用 rAF 采样一段时间，返回每帧耗时（毫秒）。
+     * @param {number} ms 采样时长
+     * @param {Function} [onFrame] 每帧回调，用来制造负载
+     * @returns {Promise<Array<number>>} 帧耗时数组
+     */
+    function sample(ms, onFrame) {
+      return new Promise(function (res) {
+        var deltas = [];
+        var last = 0;
+        var t0 = 0;
+        var done = false;
+        // 无头浏览器与后台标签页可能压根不给 rAF；到点还没收齐就用定时器兜底，
+        // 否则探针会一直挂着不出数（排查时最烦这种"页面看着正常但没结果"）
+        var guard = setTimeout(finish, ms + 800);
+        function finish() {
+          if (done) {
+            return;
+          }
+          done = true;
+          clearTimeout(guard);
+          res(deltas);
+        }
+        function tick(ts) {
+          if (!t0) {
+            t0 = ts;
+          }
+          if (last) {
+            deltas.push(ts - last);
+          }
+          last = ts;
+          if (onFrame) {
+            onFrame(deltas.length);
+          }
+          if (ts - t0 < ms) {
+            requestAnimationFrame(tick);
+          } else {
+            finish();
+          }
+        }
+        requestAnimationFrame(tick);
+      });
+    }
+
+    /**
+     * 分位值。
+     * @param {Array<number>} arr 已排序数组
+     * @param {number} p 0–1
+     * @returns {number} 分位值
+     */
+    function pct(arr, p) {
+      if (!arr.length) {
+        return 0;
+      }
+      var i = Math.min(arr.length - 1, Math.floor(arr.length * p));
+      return arr[i];
+    }
+
+    /**
+     * 帧统计：均值 / p50 / p95 / 最大 / 掉帧率（>16.7ms 记掉帧）。
+     * @param {Array<number>} d 帧耗时数组
+     * @returns {Object} 统计
+     */
+    function stat(d) {
+      var s = d.slice().sort(function (a, b) { return a - b; });
+      var sum = 0;
+      var drop = 0;
+      d.forEach(function (v) {
+        sum += v;
+        if (v > 16.7) {
+          drop++;
+        }
+      });
+      return {
+        n: d.length,
+        avg: d.length ? sum / d.length : 0,
+        p50: pct(s, 0.5),
+        p95: pct(s, 0.95),
+        max: s.length ? s[s.length - 1] : 0,
+        drop: d.length ? (drop / d.length) * 100 : 0
+      };
+    }
+
+    /**
+     * 造演示数据。
+     * @param {number} n 行数
+     * @returns {Array<Object>} 行数组
+     */
+    function rowsOf(n) {
+      var out = [];
+      for (var i = 0; i < n; i++) {
+        out.push({
+          code: 'RK-' + String(20260000 + i),
+          name: '出库单 #' + (i + 1),
+          qty: (i * 7) % 500 + 1,
+          price: ((i * 37) % 9000 + 100) / 100,
+          at: '2026-12-15 08:00:00',
+          state: ['已审核', '待审核', '已作废'][i % 3]
+        });
+      }
+      return out;
+    }
+
+    /**
+     * 场景：万行表格。量首屏渲染、DOM 节点数，再在滚动中采帧。
+     * @returns {Promise} 采完 resolve
+     */
+    function caseGrid() {
+      var host = document.createElement('div');
+      host.style.blockSize = '320px';
+      document.getElementById('stage').appendChild(host);
+      var data = rowsOf(10000);
+      var cols = [
+        { field: 'code', title: '编号', width: 130 },
+        { field: 'name', title: '名称', minWidth: 160 },
+        { field: 'qty', title: '数量', width: 90, type: 'num', align: 'right' },
+        { field: 'price', title: '金额', width: 100, type: 'num', align: 'right' },
+        { field: 'at', title: '时间', width: 170 },
+        { field: 'state', title: '状态', width: 100 }
+      ];
+      var t0 = performance.now();
+      var g = new UI.grid(host, { height: 320, columns: cols, data: data });
+      // 读一次高度强制布局，否则测到的只是"对象构造完"的时间
+      var h = host.getBoundingClientRect().height;
+      var t1 = performance.now();
+      add('grid 首屏（10000 行灌入 + 首屏渲染）', t1 - t0, 'ms', 0, { skip: true });
+      add('grid DOM 节点数（100 列 × 30 行口径，本页 6 列）', host.querySelectorAll('*').length, '个', 1200);
+      if (h < 1 && host.offsetParent !== null) {
+        // 只在挂载区可见时判这条：?flat=1 把整块收起来了，宿主当然是 0 高
+        add('grid 高度异常（宿主没撑开）', h, 'px', 0, { skip: true });
+      }
+      var el = g.scrollEl || host;
+      var step = 40;
+      return sample(SPAN, function () {
+        el.scrollTop += step;
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) {
+          el.scrollTop = 0;
+        }
+      }).then(function (d) {
+        return d;
+      });
+    }
+
+    /**
+     * 场景：主题切换。只改变量，红线 50ms。
+     * @returns {Promise} resolve 后帧数组为空
+     */
+    function caseTheme() {
+      var before = document.documentElement.dataset.yrTheme;
+      var other = before === 'dark' ? 'light' : 'dark';
+      var bgs = [];
+      var h = 0;
+      var N = 200;
+      var t0 = performance.now();
+      for (var i = 0; i < N; i++) {
+        UI.skin.setTheme(other);
+        UI.token.clear();
+        // 令牌读在 :root 上，读它才会真正触发样式重算；再读一次 body 高度把布局也逼出来
+        if (i === 0) {
+          bgs.push(UI.token('color-bg'));
+        }
+        h = document.body.offsetHeight;
+        UI.skin.setTheme(before);
+        UI.token.clear();
+      }
+      var total = performance.now() - t0;
+      UI.skin.setTheme(before);
+      UI.token.clear();
+      // 单次切换常常在 performance.now() 的分辨率以下（量出来是 0），跑 N 次取平均才看得见
+      add('主题切换（含令牌重算 + 一次布局，' + N + ' 次平均）', total / N, 'ms', 50);
+      if (h < 0 || !bgs.length) {
+        add('主题切换采样异常', -1, '', 0, { skip: true });
+      }
+      if (bgs[0] && bgs[0] === UI.token('color-bg')) {
+        add('主题没真的切（令牌值没变）', -1, '', 0, { skip: true });
+      }
+      return Promise.resolve([]);
+    }
+
+    /**
+     * 把结果表画出来。
+     * @returns {void}
+     */
+    function report() {
+      var tb = document.getElementById('tbody');
+      var bad = 0;
+      rows.forEach(function (r) {
+        var tr = document.createElement('tr');
+        var td1 = document.createElement('td');
+        td1.textContent = r.name;
+        var td2 = document.createElement('td');
+        td2.className = 'v';
+        // 负数表示没采到（file:// 的 resource timing、无头下的 paint 条目都可能是空的）
+        td2.textContent = r.val < 0 ? '未采到'
+          : (r.val > 0 && r.val < 1 ? r.val.toFixed(3) : Math.round(r.val * 100) / 100) + (r.unit ? ' ' + r.unit : '');
+        var td3 = document.createElement('td');
+        td3.className = 'na';
+        td3.textContent = r.skip ? '只报数' : (r.red > 0 ? '≤ ' + r.red + (r.unit ? ' ' + r.unit : '') : '—');
+        var td4 = document.createElement('td');
+        if (r.val < 0) {
+          td4.className = 'na';
+          td4.textContent = '不适用';
+        } else if (r.weak) {
+          td4.className = 'na';
+          td4.textContent = '样本不足';
+        } else if (r.skip || r.red <= 0) {
+          td4.className = 'na';
+          td4.textContent = '—';
+        } else if (r.val <= r.red) {
+          td4.className = 'pass';
+          td4.textContent = '通过';
+        } else {
+          td4.className = 'fail';
+          td4.textContent = '超红线';
+          bad++;
+        }
+        tr.appendChild(td1);
+        tr.appendChild(td2);
+        tr.appendChild(td3);
+        tr.appendChild(td4);
+        tb.appendChild(tr);
+      });
+      document.getElementById('out').setAttribute('data-perf', bad ? 'over' : 'ok');
+      var foot = document.getElementById('foot');
+      foot.textContent = (bad ? '有 ' + bad + ' 项超红线' : '全部在红线内') +
+        '。视口 ' + innerWidth + '×' + innerHeight + '，DPR ' + (window.devicePixelRatio || 1) +
+        '，UA ' + navigator.userAgent.replace(/^.*?(Edg|Chrome|Firefox)\//, '$1/').slice(0, 60) + '。';
+    }
+
+    /**
+     * 请求数：按 initiatorType 分组。
+     * @returns {Object} { total, byType }
+     */
+    function requests() {
+      // file:// 下 Chromium 不给 resource timing 条目，这时报 -1（不适用），不报 0 骗人
+      if (location.protocol === 'file:') {
+        return { total: -1, byType: {} };
+      }
+      var list = performance.getEntriesByType('resource');
+      var byType = {};
+      list.forEach(function (e) {
+        var k = e.initiatorType || 'other';
+        byType[k] = (byType[k] || 0) + 1;
+      });
+      return { total: list.length, byType: byType };
+    }
+
+    UI.ready(function () {
+      // ?flat=1 收起场景挂载区，只留结果表——截图与贴报告时用
+      if (qs.get('flat') === '1') {
+        document.getElementById('stage').style.display = 'none';
+      }
+      var chain = Promise.resolve([]);
+      if (CASE === 'grid' || CASE === 'all') {
+        chain = chain.then(caseGrid);
+      }
+      if (CASE === 'theme' || CASE === 'all') {
+        chain = chain.then(function (d) {
+          // grid 的帧数组要留住，theme 本身没有帧数据
+          return caseTheme().then(function () {
+            return d;
+          });
+        });
+      }
+      if (CASE !== 'grid' && CASE !== 'theme' && CASE !== 'all') {
+        chain = chain.then(function () {
+          return sample(SPAN);
+        });
+      }
+
+      chain.then(function (d) {
+        var s = stat(d || []);
+        // 一行都不许省：无头/后台可能一帧都没给，折成 -1 让表格结构稳定（回归门禁按指标名取值，
+        // 行有时有、有时没有，比对就变成"新增/缺失"的噪声）
+        var weak = s.n < 30;
+        add('平均帧耗时', s.n ? s.avg : -1, 'ms', 16.7, { weak: weak });
+        add('p50 帧耗时', s.n ? s.p50 : -1, 'ms', 0, { skip: true });
+        add('p95 帧耗时', s.n ? s.p95 : -1, 'ms', 0, { skip: true });
+        add('最大帧耗时', s.n ? s.max : -1, 'ms', 0, { skip: true });
+        // 掉帧率是比例：帧数不足 30 时一两帧就能凑出 100%，这个数字没有意义，宁可报"未采到"
+        add('掉帧率（>16.7ms）', (s.n >= 30) ? s.drop : -1, '%', 5, { weak: weak });
+        add('采样帧数', s.n, '帧', 0, { skip: true });
+        add('FCP', fcp > 0 ? fcp : -1, 'ms', 500);
+        add('CLS', cls >= 0 ? cls : -1, '', 0.1);
+        add('LCP', lcp > 0 ? lcp : -1, 'ms', 0, { skip: true });
+        var req = requests();
+        add('请求数（本页实测，dev 页口径，不判定）', req.total >= 0 ? req.total : -1, '个', 0, { skip: true });
+        var parts = Object.keys(req.byType).map(function (k) {
+          return k + ' ' + req.byType[k];
+        });
+        report();
+        var foot = document.getElementById('foot');
+        foot.textContent += ' 请求分布：' + parts.join(' / ') + '。';
+      });
+    });
+  })();
+</script>
+</body>
+</html>

@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Added
+- `tools\bench.ps1` + `tools\bench.config.json`：**性能回归门禁**（`docs\性能基线.md` 6.1 的落地）。无头打开 `dev\perf-probe.html` 的 `grid` / `theme` 场景，用 `--dump-dom` 按指标名从结果表取值，写流水 `bench-out\YYYYMMDD-HHmmss.json`（不入仓），再与基线 `tools\bench-baseline.json` 逐项比，**进门槛的指标劣化超容差即返回 1**。容差分 `rel`（相对）与 `abs`（绝对）两条，两条都超才判失败——无头下 FCP/LCP 对齐到帧（84→92 只是抖动）、主题切换本身 0.1 ms 级，只看百分比等于拿噪声判失败。帧类指标（平均 / p50 / p95 / 最大 / 掉帧率 / 采样帧数）列进 `ignoreKeys` **只记录不判定**：无头与后台标签页把 `requestAnimationFrame` 掐到一两帧，这些数字没有意义。`-Update` 认新基线、`-Baseline` 换基线比对、`-Quiet` 少打几行；浏览器路径与公共参数复用 `shot.config.json`，不重复维护。基线入仓可 diff、可评审，历史流水留 `bench-out\`（原文档写的 `bench-out\baseline.json` 与 `.gitignore` 冲突，按"基线必须可评审"改到 `tools\` 下）。
+- `dev\perf-probe.html`：**性能探针页**（性能基线第六节的取证工具）。FCP / LCP / CLS 走 `PerformanceObserver`（`layout-shift` 过滤 `hadRecentInput`），帧耗时用 `requestAnimationFrame` 采样后出均值 / `p50` / `p95` / 最大 / 掉帧率（>16.7 ms 记掉帧，样本 < 30 标「样本不足」不做判定），请求数读 `PerformanceResourceTiming` 按 `initiatorType` 分组（`file://` 下浏览器不给条目，显示「不适用」）。场景 `?case=grid` 测万行 × 6 列的首屏构造 + 强制布局耗时、DOM 节点数、滚动帧耗时；`?case=theme` 交替切主题并 `UI.token.clear()` + 读一次 `offsetHeight` 逼重算，跑 200 次取平均（单次低于计时器分辨率）；`?ms=` 改采样时长、`?flat=1` 收起挂载区只留结果表（截图用）。每条结果直接与红线比，判定打在表里。
+- `docs\性能基线.md`：第六节改成实测口径的工具表 + 探针用法 + 帧耗时只能在前后台真机上量的告警 + 2026-12-15 无头冒烟数字与插图；6.1 重写成 `bench.ps1` 的真实规则（容差双条件、帧类不进无头门禁、基线入仓位置）并列出首次落地的基线与三次实测抖动范围。
+- `docs\img\perf-probe.png`：探针结果表实机截图（`?case=all&ms=600&flat=1`，1280×640）；`tools\README.md` 补「性能门禁」一节（用法、配置项、三条设计取舍）与待办订正。
 - `src\core\core.js`：**页面 schema 解释器 `YR.UI.page(tree, host)`**（M4 / E0，契约见 `docs\编辑器适配约定.md` 第五节与 8.3.1）。只认 `id` / `type` / `props` / `children` 四个字段，`props` 原样交给控件构造器——解释器不认识任何控件的私有属性，加控件不用改这里。不带 `type` 的节点是纯分组容器（`div.yr-node--group`），带 `type` 的节点直接把 div 当宿主交给构造器、**不额外挂 class**，所以渲染结果与手工 `new` 逐字相同；未加载的控件先整树扫一遍再一次 `UI.require()` 补齐；`id` 重复只告警不中断；带 `type` 的节点若还挂着 `children`，告警并忽略（容器插槽是 E1）。返回 `{ el, nodes, destroy }`，`destroy()` 逆序销毁并注销实例。
 - `dev\page-test.html`：**E0 判据页**。同一份 props 一边走 schema、一边直接 `new`（input / combo / check / date / grid 五件），逐个节点比 `outerHTML`（先抹掉自增 id / `for` / `aria-*`），并验 props 生效、分组顺序、未实现插槽时子节点被忽略、`destroy` 后 DOM 清空与实例注销，**12 项全过**；不一致时把第一处分歧的位置与两侧片段打出来。
 - `docs\编辑器适配约定.md`：加 8.3.1「E0 已落地」，写清六条渲染规则与体积账（`core` 5.98 → 7.26 KB，全量包 61.88 → 62.38 KB）；`docs\项目目标.md` 的 M4 行标注 E0 已完成、插槽随 E1。
@@ -18,6 +22,8 @@
 - `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、5.2 改写成「首句切词 + 不剪枝 + 同义词双向」、第七节补文档站实现要点与两张截图、第八节文档站侧清单全部勾上、第九节把「文档站改吃自己狗粮」列为待定。
 
 ### Fixed
+- `dev\perf-probe.html`：无头/后台一帧 rAF 都不给时，帧耗时那几行**整个不输出**，导致同一页两次 `--dump-dom` 的行数不同（6 行 / 12 行），回归门禁按指标名取值就退化成"新增 / 缺失"的噪声。现在无论有没有帧都照常输出这六行，取不到记 `-1` 显示「未采到」；掉帧率在样本 < 30 时一并记 `-1`——它是比例，一两帧就能凑出 100%，报出来只会误导。
+- `tools\bench.ps1`：结果表里的 `>` 在 DOM 里是 `&gt;`，指标名不解码与基线对不上；取值前统一过 `[Net.WebUtility]::HtmlDecode`。
 - `tools\gen-api.ps1`：`api\api.json.js` 注水版漏 `lang` / `hash` 两个头字段，导致 `file://` 双开时页头显示「21 个模块 · undefined · undefined」。注水版与 `index.json` 头字段现在同源同值。
 - `api\api.html`：自检在 http 通路误报 3 项失败——`openMod()` 走 `fetch` 是异步的，`selftest()` 在 Promise 没 resolve 时就同步查 DOM（`file://` 下注水版已填好 `MODS`，所以没暴露）。改成 `Promise.resolve(openMod(...)).then(...)` 再断言参数表 / 事件 / 锚点三项，两条通路现在都 13/13。
 - `api\api.html`：查询结果面板的签名一栏渲染成 `[object Object]`（把成员对象直接塞进 `textContent`），改用成员上的 `sig` 字段。

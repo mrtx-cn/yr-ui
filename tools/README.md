@@ -136,6 +136,34 @@ powershell -File tools\shot.ps1 -Url '...' -Out 'docs\img\x.png' -WaitMs 10000
 
 顺带两条经验：每次截图用独立的 `--user-data-dir`（临时目录，截完删），免得撞上正在运行的 Edge 实例；`--virtual-time-budget` 管的是页面内的虚拟时间，页面里 `requestAnimationFrame`、字体、图片都靠它等齐，抓断言页给 6000 起。
 
+## 性能门禁（`bench.ps1`）
+
+`docs\性能基线.md` 第六节定的是"不许拍脑袋"，6.1 定的是一条硬门禁：与基线比，指标劣化超阈值就是失败。本脚本是执行者：无头打开 `dev\perf-probe.html` 的各场景，从结果表按指标名取值，写一份流水，再与基线逐项比。
+
+```powershell
+# 采一次当基线（发版时用，会改 tools\bench-baseline.json，改动要写进提交说明）
+powershell -File tools\bench.ps1 -Update
+
+# 与基线比，劣化超阈值返回 1（可串进 CI）
+powershell -File tools\bench.ps1
+
+# 换一份基线比对（试跑、或跟另一台机器的基线比）
+powershell -File tools\bench.ps1 -Baseline 'D:\baseline.json'
+
+# 少打几行
+powershell -File tools\bench.ps1 -Quiet
+```
+
+配置全在 `tools\bench.config.json`：场景列表、采样时长、`gateKeys`（哪些指标进门槛，逐条带 `rel` 相对容差与 `abs` 绝对容差）、`ignoreKeys`（只记录不判定）、基线路径、输出目录、全局 `regress`。浏览器路径与公共参数复用 `shot.config.json`，不重复维护。
+
+产物：历史流水写 `bench-out\YYYYMMDD-HHmmss.json`（`.gitignore` 已排除）；**基线入仓**在 `tools\bench-baseline.json`，这样基线改动能在 diff 与评审里看见——原文档写的 `bench-out\baseline.json` 与 `.gitignore` 冲突，按"基线必须可评审"改成放 `tools\` 下。
+
+三条设计取舍，别改回去：
+
+1. **帧类指标不进无头门禁。** 无头与后台标签页把 `requestAnimationFrame` 掐到每秒一两帧，平均/掉帧率算出来是噪声，进门禁就是天天红。它们在配置里列进 `ignoreKeys`，输出里带 `·` 只记录；帧耗时只能在前后台真机上量。
+2. **`abs` 绝对容差不是放水。** 无头下 FCP/LCP 对齐到帧，84→92 就是一次抖动；主题切换本身 0.1 ms 级，10% 才 0.01 ms，比计时器分辨率还小。两个容差**都超**才判失败，具体数值在配置里可调。
+3. **结果表的行必须稳定。** 探针在拿不到帧时也照样输出那几行（值记 `-1` 显示"未采到"），否则同一页两次 dump 出的行数不同，比对会退化成"新增/缺失"的噪声。
+
 ## 风格自检的豁免机制（两层底座 + 行内逃生口）
 
 20 条规则默认对 `src\` 下所有 `.js` / `.css` 生效，只有两处按职责豁免，且写死在脚本里、不可配置：
@@ -156,6 +184,6 @@ powershell -File tools\shot.ps1 -Url '...' -Out 'docs\img\x.png' -WaitMs 10000
 
 ## 待办
 
-- [ ] `pack.ps1`：需要 `src\` 至少有一个控件才能真跑通，先按 `docs\组包规范.md` 第七节把参数与退出码定好再写
-- [ ] 把上面八个脚本串成一个 `tools\check-all.ps1`（全绿才允许提交）
+- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（四环全绿才允许提交）
+- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常四环不该为它变慢，发版前单独跑
 - [ ] `check-style.ps1` 的 JS09/JS10 目前只提示，后续可结合 `util.esc` 调用链做更准的判断
