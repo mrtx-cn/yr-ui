@@ -517,6 +517,17 @@
       var pose = qs.get('pose');
       if (pose) {
         setTimeout(function () {
+          if (pose === 'range') {
+            // 拉一块选区给文档截图：先点左上角，再 Shift 点右下角
+            var gf2 = document.querySelector('#c-fmt');
+            var a2 = gf2 && gf2.querySelector('.yr-grid__row[data-i="0"] .yr-grid__td[data-f="score"]');
+            var b2 = gf2 && gf2.querySelector('.yr-grid__row[data-i="2"] .yr-grid__td[data-f="ok"]');
+            if (a2 && b2) {
+              a2.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+              b2.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+            }
+            return;
+          }
           if (pose === 'nav' || pose === 'invalid') {
             var gx2 = document.querySelector('#c-extra');
             if (!gx2) {
@@ -1208,6 +1219,49 @@
         var h = gf.history();
         return (h.undo > 0) + '/' + (h.redo === 0);
       }, 'true/true');
+      one('Shift 点格子拉出矩形选区', function () {
+        fx('name', 0).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        fx('rate', 1).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+        var r = gf.getRange();
+        var n = document.querySelectorAll('#c-fmt .yr-grid__td.is-rng').length;
+        return [r.r1, r.c1, r.r2, r.c2, n].join(',');
+      }, '0,0,1,2,6');
+      one('Ctrl+A 选中全部单元格', function () {
+        document.querySelector('#c-fmt').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+        var r = gf.getRange();
+        var n = document.querySelectorAll('#c-fmt .yr-grid__td.is-rng').length;
+        return [r.r1, r.c1, r.r2, r.c2].join(',') + '/' + n;
+      }, '0,0,2,10/33');
+      one('Ctrl+C 复制出制表符分列的文本', function () {
+        var got = '';
+        var fn = function (e) {
+          got = e.detail.text;
+        };
+        gf.host.addEventListener('yr:beforecopy', fn);
+        fx('name', 0).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        fx('amount', 0).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+        document.querySelector('#c-fmt').dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+        gf.host.removeEventListener('yr:beforecopy', fn);
+        return got;
+      }, '密封圈 A\t12345.6');
+      one('粘贴 2×2 按列类型落值（数字列转成数字）', function () {
+        fx('name', 0).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        fx('amount', 1).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+        var ev = new Event('paste', { bubbles: true, cancelable: true });
+        ev.clipboardData = {
+          getData: function () {
+            return '钢圈\t100\n轴套\t200';
+          }
+        };
+        document.querySelector('#c-fmt').dispatchEvent(ev);
+        var d = gf.getData();
+        return d[0].name + '/' + d[0].amount + '/' + typeof d[0].amount + '/' + d[1].name + '/' + d[1].amount;
+      }, '钢圈/100/number/轴套/200');
+      one('Esc 收掉选区，数据不动', function () {
+        document.querySelector('#c-fmt').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return (gf.getRange() === null) + '/' +
+          (document.querySelectorAll('#c-fmt .yr-grid__td.is-rng').length === 0) + '/' + gf.getData()[1].amount;
+      }, 'true/true/200');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 49 10
+ * @size-budget 53 10.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -361,6 +361,9 @@
     this._sel = new Set();
     // 撤销栈只记"改过哪一格、从什么改成什么"。行对象按引用记，setData 换数据时整栈清掉
     this._hist = { undo: [], redo: [], max: Math.max(0, Math.floor(this.o.history) || 0) };
+    // 选区只存"锚点"，另一头永远是当前光标格：Shift+方向键一边走一边拉，不用维护两份状态
+    this._rangeAnchor = null;
+    this._rngSig = '';
     this._open = new Set();
     this._filters = {};
     this._q = '';
@@ -738,6 +741,22 @@
         self._pick(node, e.shiftKey);
         return;
       }
+      // Shift 点格子是拉选区。但"行选择"为 single / multi 的表里 Shift 已经归行区间选择，
+      // 同一个手势不能干两件事，那里就不接单元格选区
+      if (self.o.selectable !== 'single' && self.o.selectable !== 'multi') {
+        if (e.shiftKey) {
+          if (!self._rangeAnchor) {
+            var ar = self.flat.indexOf(self._cursor);
+            var ac = self._ccIdx();
+            self._rangeAnchor = {
+              r: ar < 0 ? Number(td.parentElement.dataset.i) : ar,
+              c: Math.max(0, ac)
+            };
+          }
+        } else {
+          self._rangeAnchor = null;
+        }
+      }
       self._cursor = node;
       self._cc = td.dataset.f;
       self._focusHost();
@@ -784,11 +803,30 @@
         self.cancel();
         return;
       }
+      // 没在编辑时 Esc 先收选区，收完再按一次才轮到外层（比如关窗口）
+      if (e.key === 'Escape' && self.getRange()) {
+        self.clearRange();
+        return;
+      }
       // 编辑态由编辑器自己吃键（它已经 stopPropagation），这里只管"没在编辑"的表级导航
       if (self._ed || self._pop) {
         return;
       }
       self._navKey(e);
+    });
+    // 粘贴走原生 paste 事件：它带着 clipboardData，不用申请读剪贴板权限，
+    // 在文件协议下（本项目的自检页就是）也能用
+    this.host.addEventListener('paste', function (e) {
+      if (self._ed || self._pop) {
+        return;   // 编辑框里的粘贴归输入框自己
+      }
+      var dt = e.clipboardData;
+      var text = dt ? dt.getData('text/plain') : '';
+      if (!text) {
+        return;
+      }
+      e.preventDefault();
+      self.paste(text);
     });
   };
 
@@ -882,6 +920,17 @@
         this.redo();
         return;
       }
+      // 全选单元格、复制选区。没选区时 Ctrl+C 放行，别把浏览器的复制也吃掉
+      if (hk === 'a' && !e.shiftKey) {
+        e.preventDefault();
+        this.selectAllCells();
+        return;
+      }
+      if (hk === 'c' && this.getRange()) {
+        e.preventDefault();
+        this.copyRange();
+        return;
+      }
     }
     var mut = e.ctrlKey || e.metaKey || e.altKey;
     if (mut) {
@@ -901,6 +950,15 @@
       c = 0;
     }
     var moved = true;
+    // Shift + 方向键 / Home / End 是拉单元格选区：锚点钉在出发那一格，之后只管走光标，
+    // 光标走到哪，选区就涨到哪
+    if (e.shiftKey && /^(Arrow|Home|End)/.test(e.key)) {
+      if (!this._rangeAnchor) {
+        this._rangeAnchor = { r: r, c: c };
+      }
+    } else if (/^(Arrow|Home|End)/.test(e.key)) {
+      this._rangeAnchor = null;
+    }
     switch (e.key) {
       case 'ArrowDown':
         moved = this._aim(r + 1, c);
@@ -1661,6 +1719,8 @@
     if (this._selCk) {
       this._paintSelAll();
     }
+    // 选中区块要跟着重画上色：行池是复用的，滚一下旧行会带着上一段的选区颜色
+    this._paintRange();
     this._placeEd();
   };
 
@@ -2630,6 +2690,263 @@
         return;
       }
     }
+  };
+
+  /**
+   * 当前选区。返回的是**归一化**的矩形（左上到右下），调用方不用管是从哪头拉的。
+   * 没有选区返回 null。
+   * @returns {{r1: number, c1: number, r2: number, c2: number}|null} 行列下标
+   */
+  Grid.prototype.getRange = function () {
+    var a = this._rangeAnchor;
+    var list = this._navCols();
+    if (!a || !this._cursor || !this.flat.length || !list.length) {
+      return null;
+    }
+    var maxR = this.flat.length - 1;
+    var maxC = list.length - 1;
+    var r = this.flat.indexOf(this._cursor);
+    var c = this._ccIdx();
+    if (r < 0 || c < 0) {
+      return null;
+    }
+    return {
+      r1: Math.min(a.r, r),
+      c1: Math.min(a.c, c),
+      r2: Math.min(Math.max(a.r, r), maxR),
+      c2: Math.min(Math.max(a.c, c), maxC)
+    };
+  };
+
+  /**
+   * 收掉选区（光标留着，方便接着键盘走格）。
+   * @returns {Grid} this
+   */
+  Grid.prototype.clearRange = function () {
+    this._rangeAnchor = null;
+    this._paintRange();
+    return this;
+  };
+
+  /**
+   * 全选单元格（`Ctrl+A`）。只选数据格，序号列与勾选列不算进来。
+   * @returns {Grid} this
+   */
+  Grid.prototype.selectAllCells = function () {
+    var list = this._navCols();
+    if (!this.flat.length || !list.length) {
+      return this;
+    }
+    this._rangeAnchor = { r: 0, c: 0 };
+    this._aim(this.flat.length - 1, list.length - 1);
+    return this;
+  };
+
+  /**
+   * 上色：把落在选区里的格子挂上 `is-rng`。
+   * 行池是复用的，所以每次重画都按当前行号与列号重算一遍，别指望上一次的类还在。
+   * @returns {void}
+   */
+  Grid.prototype._paintRange = function () {
+    var r = this.getRange();
+    var list = this._navCols();
+    var rowsEls = this.canvasEl.children;
+    for (var i = 0; i < rowsEls.length; i++) {
+      var el = rowsEls[i];
+      var idx = Number(el.dataset.i);
+      var onRow = !!r && idx >= r.r1 && idx <= r.r2;
+      for (var j = 0; j < el.children.length; j++) {
+        var td = el.children[j];
+        var c = list.indexOf(td.dataset.f);
+        td.classList.toggle('is-rng', onRow && c >= 0 && c >= r.c1 && c <= r.c2);
+      }
+    }
+    this.host.classList.toggle('is-rnging', !!r);
+    var sig = r ? [r.r1, r.c1, r.r2, r.c2].join(',') : '';
+    if (sig !== this._rngSig) {
+      this._rngSig = sig;
+      emit(this, 'rangechange', { range: r });
+    }
+  };
+
+  /**
+   * 选区里的值（原值，不是格式化后的样子——复制出去要能粘回来）。
+   * @returns {Array<Array<string>>} 二维数组
+   */
+  Grid.prototype.getRangeData = function () {
+    var r = this.getRange();
+    if (!r) {
+      return [];
+    }
+    var list = this._navCols();
+    var out = [];
+    for (var i = r.r1; i <= r.r2; i++) {
+      var node = this.flat[i];
+      if (!node) {
+        continue;
+      }
+      var line = [];
+      for (var j = r.c1; j <= r.c2; j++) {
+        var v = node.row[list[j]];
+        line.push(v === null || v === undefined ? '' : (Array.isArray(v) ? v.join(',') : String(v)));
+      }
+      out.push(line);
+    }
+    return out;
+  };
+
+  /**
+   * 复制选区（`Ctrl+C`），出的是制表符分列、换行分行的纯文本，粘到 Excel / V30 的表格里都认。
+   * 先走异步剪贴板 API，被浏览器拦了退回 `execCommand`。
+   * @returns {boolean} 没有选区返回 false
+   */
+  Grid.prototype.copyRange = function () {
+    var data = this.getRangeData();
+    if (!data.length) {
+      return false;
+    }
+    var text = data.map(function (line) {
+      return line.join('\t');
+    }).join('\n');
+    if (!emit(this, 'beforecopy', { text: text, data: data }, true)) {
+      return false;
+    }
+    var self = this;
+    var done = function (ok) {
+      emit(self, 'copy', { text: text, data: data, ok: ok });
+    };
+    var nav = global.navigator;
+    if (nav && nav.clipboard && nav.clipboard.writeText) {
+      nav.clipboard.writeText(text).then(function () {
+        done(true);
+      }, function () {
+        done(self._clipFallback(text));
+      });
+    } else {
+      done(this._clipFallback(text));
+    }
+    return true;
+  };
+
+  /**
+   * 老路子复制：临时塞一个透明 textarea，选中、执行、撤掉。
+   * @param {string} text 文本
+   * @returns {boolean} 成功返回 true
+   */
+  Grid.prototype._clipFallback = function (text) {
+    var ta = UI.el('textarea', { class: 'yr-grid__clip' });
+    ta.value = text;
+    ta.setAttribute('readonly', 'readonly');
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (err) {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  };
+
+  /**
+   * 剪贴板文本按列类型转成值。多选的下拉按逗号拆成数组，勾叉认 1/true/是。
+   * @param {Object} col 列
+   * @param {string} s 文本
+   * @returns {*} 值
+   */
+  Grid.prototype._parseCell = function (col, s) {
+    var kind = col.editor === true ? 'text' : col.editor;
+    // 什么算数字列：列上写了 type: 'num'、用了数字类编辑器，或者格式化器本身就是数字
+    // （金额 / 进度 / 星标）。这些列粘进来 "100" 得是数字 100，不然排序和格式化都会当成字符串
+    var num = col.type === 'num' || kind === 'number' || kind === 'star' || kind === 'range' ||
+      col.formatter === 'money' || col.formatter === 'progress' || col.formatter === 'star';
+    if (num) {
+      if (s === '') {
+        return null;
+      }
+      var n = Number(s);
+      return isNaN(n) ? s : n;
+    }
+    if (kind === 'tickCross') {
+      return /^(1|true|y|yes|是|✓)$/i.test(s);
+    }
+    if (col.multiple || (col.editorParams && col.editorParams.multiple)) {
+      return s === '' ? [] : s.split(',');
+    }
+    if (col.parse) {
+      return col.parse(s);
+    }
+    return s;
+  };
+
+  /**
+   * 粘贴：从选区左上角（没有选区就当前光标格）按行列铺开。
+   * 序号列 / 勾选列 / `readOnly` 列跳过，每格各自过一遍校验，坏值单独跳过不让整块白粘。
+   * @param {string} text 制表符分列、换行分行的文本
+   * @returns {number} 真写进去的格数
+   */
+  Grid.prototype.paste = function (text) {
+    if (!text) {
+      return 0;
+    }
+    var self = this;
+    var list = this._navCols();
+    var r = this.getRange();
+    var r0;
+    var c0;
+    if (r) {
+      r0 = r.r1;
+      c0 = r.c1;
+    } else {
+      r0 = this.flat.indexOf(this._cursor);
+      c0 = this._ccIdx();
+    }
+    if (r0 < 0 || c0 < 0) {
+      return 0;
+    }
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    if (lines.length && lines[lines.length - 1] === '') {
+      lines.pop();
+    }
+    if (!emit(this, 'beforepaste', { rows: lines.length, at: { r: r0, c: c0 } }, true)) {
+      return 0;
+    }
+    var hit = [];
+    for (var i = 0; i < lines.length; i++) {
+      var node = this.flat[r0 + i];
+      if (!node) {
+        break;
+      }
+      var cells = lines[i].split('\t');
+      for (var j = 0; j < cells.length; j++) {
+        var field = list[c0 + j];
+        var col = field ? this._col(field) : null;
+        if (!col || col.readOnly || col._no || col._sel) {
+          continue;
+        }
+        var val = this._parseCell(col, cells[j]);
+        if (this._check(val, col, node.row)) {
+          continue;
+        }
+        var from = node.row[field];
+        if (sameVal(from, val)) {
+          continue;
+        }
+        node.row[field] = val;
+        this._push({ row: node.row, field: field, from: from, to: val });
+        hit.push({ row: node.row, field: field, value: val });
+      }
+    }
+    if (!hit.length) {
+      return 0;
+    }
+    this.render(true);
+    hit.forEach(function (c) {
+      emit(self, 'change', { row: c.row, field: c.field, value: c.value, source: 'paste' });
+    });
+    emit(this, 'paste', { cells: hit, count: hit.length });
+    return hit.length;
   };
 
   /**

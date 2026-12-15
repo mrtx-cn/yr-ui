@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- `src\table\grid.js` / `grid.css`：**区域选择与剪贴板**——`Shift+方向键` / `Shift+点格子` 拉矩形选区、`Ctrl+A` 全选、`Esc` 收掉，选中格挂 `is-rng`（光标格 `is-rng.is-cur` 再加一圈描边）。选区只存**锚点**，另一头永远是光标格，不另存一张格子清单。`getRange()` / `clearRange()` / `selectAllCells()` / `getRangeData()` / `copyRange()` / `paste()` 都可脚本调用；`Ctrl+C` 出制表符分列、换行分行的纯文本，先走 `navigator.clipboard`，被拦了退回 `execCommand`，`beforecopy` 可拦。`Ctrl+V` 走原生 `paste` 事件里的 `clipboardData`（不申请读剪贴板权限，`file://` 下也能用），从选区左上角铺开，序号列 / 勾选列 / `readOnly` 列跳过，每格各自过校验、坏值只跳那一格，数字型列转 `Number`、多选按逗号拆数组、勾叉认 `1/true/是`；落值走 `_set()` 记撤销（**撤销粒度到格**，不是到整块），发 `paste`（带 `cells` / `count`）以及每格 `change`（`source: 'paste'`）。指针拖过格子**不拉框**——那会跟拖行、文字选区抢同一个手势，选区只走键盘与 `Shift` 点击。
+- `dev\table-test.html`：新增 5 项断言（`Shift` 拉出 2 行 3 列矩形、`Ctrl+A` 全选、`Ctrl+C` 出 TSV 文本、2×2 粘贴按列类型落值、`Esc` 收掉选区），自检 89 → **94 项全过**（暗 dm + 亮 ios 各一遍）；新增 `?pose=range` 摆选区姿势（`docs\img` 这轮没加图——Edge 无头往 E: 写截图一直报拒绝访问，与代码无关）。
+- 预算按实测修订：`grid` **52.18 / 10.20**（预算 53 / 10.5），全量包 **54.55 / 300 KB**（余量 82%）。
 - `src\table\grid.js`：**撤销 / 重做**（`Ctrl+Z` / `Ctrl+Y`，也认 `Ctrl+Shift+Z`）——格内提交与弹窗提交合并到同一个 `_set()`，值真变了才记一步 `{ 行, 字段, 原值, 新值 }`（数组按元素比，多选不会被当成每次都是新值）。默认留 100 步，`history: 0` 关掉；撤销 / 重做后重画并把光标落回改过的那一格、滚到可见；`setData()` 换数据时整栈清空（旧行对象已经不在表里）。新增 `history()` / `clearHistory()`，发 `undo` / `redo` / `history`，`change` 带上 `source: 'undo' | 'redo'`。Tabulator 没有这个模块，是 grid 自己的扩展。
 - `dev\table-test.html`：新增 3 项断言（`Ctrl+Z` 撤回原值 / `Ctrl+Y` 再重做、撤销后光标落在改过的那一格、改一格只记一步且重做栈清空），自检 86 → **89 项全过**（暗 dm + 亮 ios 各一遍）。
 - `src\table\grid.js`：**格式化器补齐七种，名字照抄 Tabulator**——`money`（千分位走 `Intl`，`precision` / `symbol` / `thousand` 可配）、`progress`（宽度按值算，带 `role=progressbar` 与三个 aria 值）、`star`（`★☆` 字符拼，不引图标）、`tickCross`（复用内置 `check` / `close` 图标 + `is-ok` / `is-no`）、`color`（色块 + 色值，非法写法不上背景）、`link`（`urlField` / `labelField`，点链接不触发选行）、`image`（`loading=lazy`，`urlPrefix` / `height` / `width`）。列上写 `formatter: 'money'` 即可，从 V30 平移的列定义不用改写成函数。
