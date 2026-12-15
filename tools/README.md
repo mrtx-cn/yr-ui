@@ -258,7 +258,7 @@ powershell -File tools\bench.ps1 -Quiet
 
 ## CI（`.github\workflows\gates.yml`）
 
-**状态：文件已写好，还没推上去。** 推送用的 Personal Access Token 缺 `workflow` scope，GitHub 拒绝收这个路径下的文件（`refusing to allow a Personal Access Token to create or update workflow ... without workflow scope`）。补权限或在网页端新建该文件后即可生效。
+已生效，徽章在 README 顶部。**这个文件不能用 PAT 推**：GitHub 要求 token 带 `workflow` scope，否则整次推送被拒（`refusing to allow a Personal Access Token to create or update workflow ... without workflow scope`），所以它是网页端新建的。改了要让 git 认账，得用带该权限的 token 或继续走网页端。
 
 `main` 的 push / PR / 手动触发，跑在 `windows-latest`：
 
