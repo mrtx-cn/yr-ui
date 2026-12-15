@@ -4,7 +4,7 @@
  * @name        提示
  * @group       容器
  * @dep         core,util,skin
- * @size-budget 3.6 1.4
+ * @size-budget 3.8 1.4
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -65,6 +65,21 @@
     this.host.addEventListener('blur', hide);
     // 提示开着时点下去就该收，不然它挡住刚弹出来的菜单
     this.host.addEventListener('pointerdown', hide);
+    return this;
+  };
+
+  /**
+   * 增量更新。提示是"挂在别人身上的一层状态"，改文字不必重绑事件——
+   * `bind()` 每次都 addEventListener，重绑只会让监听越积越多。
+   * @param {Object} next 新选项（text / place / delay）
+   * @returns {Tip} this
+   */
+  Tip.prototype.update = function (next) {
+    Object.assign(this.o, next || {});
+    if (this._on) {
+      // 正显示着就按新文字重画一遍，位置也跟着重算
+      this.show();
+    }
     return this;
   };
 

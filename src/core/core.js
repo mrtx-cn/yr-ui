@@ -336,6 +336,20 @@
    * @returns {Function} ctor
    */
   UI.define = function (id, ctor, meta) {
+    // 没写 update 的控件，按"拆了再按新配置建一次"给一个默认增量（`编辑器适配约定.md` 第四节）。
+    // 控件自己写了 update（shell 的窗口清单、dialog 的就地改）就用它的，这里不覆盖。
+    if (ctor && ctor.prototype && !ctor.prototype.update &&
+        typeof ctor.prototype.mount === 'function' && typeof ctor.prototype.destroy === 'function') {
+      /**
+       * 按新配置更新控件。默认实现走 `UI.renew`（拆了按合并后的配置重建），
+       * 宿主、实例、焦点都留住；控件自己写了 update 的用自己那份，这里不覆盖。
+       * @param {Object} next 新选项，只写要改的键
+       * @returns {Object} 控件实例（还是它自己）
+       */
+      ctor.prototype.update = function (next) {
+        return UI.renew(this, next);
+      };
+    }
     REGISTRY.set(id, ctor);
     if (meta) {
       METAS.set(id, meta);
@@ -455,6 +469,143 @@
    */
   UI.instanceOf = function (el) {
     return INSTANCES.get(el);
+  };
+
+  // ---------------------------------------------------------------------
+  // 六之一、增量更新（`编辑器适配约定.md` 第四节）
+  // 控件只要 mount / destroy 幂等，就能靠"拆了按新配置再建一次"拿到 update；
+  // 想更省的自己写 update，core 只在注册时补缺，不覆盖已有实现。
+  // ---------------------------------------------------------------------
+
+  /**
+   * 记下控件内部的焦点位置：宿主到焦点元素的下标路径 + 输入框选区。
+   * 路径只认元素下标，结构一变就自己在还原时放弃——宁可别聚焦，也别聚焦到错的地方。
+   * @param {Element} host 宿主
+   * @returns {Object|null} 快照
+   */
+  function focusSnap(host) {
+    var doc = global.document;
+    var a = doc && doc.activeElement;
+    if (!a || a === host || !host.contains(a)) {
+      return null;
+    }
+    var path = [];
+    var cur = a;
+    while (cur && cur !== host) {
+      if (!cur.parentNode) {
+        return null;
+      }
+      path.unshift(Array.prototype.indexOf.call(cur.parentNode.children, cur));
+      cur = cur.parentNode;
+    }
+    var snap = { path: path, tag: a.tagName };
+    // 光标位置也要还回去：只把焦点抢回来、光标跳到行首，一样算丢
+    if (typeof a.selectionStart === 'number') {
+      snap.sel = [a.selectionStart, a.selectionEnd];
+    }
+    return snap;
+  }
+
+  /**
+   * 按快照把焦点与选区还回去。
+   * @param {Element} host 宿主
+   * @param {Object|null} snap 快照
+   * @returns {boolean} 还原成功返回 true
+   */
+  function focusBack(host, snap) {
+    if (!snap) {
+      return false;
+    }
+    var el = host;
+    for (var i = 0; i < snap.path.length; i++) {
+      el = el.children[snap.path[i]];
+      if (!el) {
+        return false;
+      }
+    }
+    if (el.tagName !== snap.tag || typeof el.focus !== 'function') {
+      return false;
+    }
+    el.focus();
+    if (snap.sel && typeof el.setSelectionRange === 'function') {
+      try {
+        el.setSelectionRange(snap.sel[0], snap.sel[1]);
+      }
+      catch (e) {
+        // number / color 这类输入框不支持选区，忽略
+      }
+    }
+    return true;
+  }
+
+  /**
+   * 按新配置更新一个控件：合并选项 → 重挂 → 焦点与当前值都留住。
+   * 三条保证：宿主元素与实例引用不变（`UI.instanceOf(host)` 仍是它）、
+   * 更新期间不发 `change`（不然编辑器改属性会被自己的回调再改一遍）、
+   * 焦点在控件内且结构没变时，焦点与光标位置原样还原。
+   * @param {Object} inst 控件实例
+   * @param {Object} next 新选项（只写要改的键）
+   * @returns {Object} 传进来的实例
+   * @example
+   * var box = new YR.UI.input('#host', { placeholder: '客户' });
+   * YR.UI.renew(box, { placeholder: '客户名称', required: true });
+   */
+  UI.renew = function (inst, next) {
+    if (!inst) {
+      return inst;
+    }
+    // 菜单、对话框这类"自己挂到 body 上"的控件没有宿主，照样能按新配置重建
+    var host = inst.host || null;
+    var snap = host ? focusSnap(host) : null;
+    var patch = Object.assign({}, next || {});
+    // 没显式改 value 就沿用当下的值：改个占位文字把用户手里的输入打回初值，是最烦人的那种"顺带损坏"
+    if (!('value' in patch) && typeof inst.getValue === 'function') {
+      try {
+        patch.value = inst.getValue();
+      }
+      catch (e) {
+        // 读不出来的控件（还没挂载等）就不带值
+      }
+    }
+    var quiet = true;
+    /**
+     * 更新窗口内把 change 掐掉，别让"改属性"变成一次业务变更。
+     * @param {Event} ev 事件
+     * @returns {void}
+     */
+    function mute(ev) {
+      if (quiet) {
+        ev.stopImmediatePropagation();
+      }
+    }
+    var ctor = inst.constructor;
+    // 选项字段各控件叫法不一（`opts` 与 `o`），谁在就合谁，别逼 18 个文件改名
+    var bagKey = inst.opts ? 'opts' : (inst.o ? 'o' : null);
+    var merged = Object.assign({}, (bagKey ? inst[bagKey] : null) || {}, patch);
+    if (host) {
+      host.addEventListener('yr:change', mute, true);
+    }
+    try {
+      if (typeof inst.destroy === 'function') {
+        inst.destroy();
+      }
+      // 重新走一遍构造，而不是只调 mount：好几个控件是"mount 建骨架 + 构造里再填一次"
+      // （pagebar 的 render、layout 的 setPanes、tree 的 render），只调 mount 会留下一副空架子
+      if (host) {
+        ctor.call(inst, host, merged);
+      }
+      else {
+        ctor.call(inst, merged);
+      }
+    }
+    finally {
+      quiet = false;
+      if (host) {
+        host.removeEventListener('yr:change', mute, true);
+      }
+    }
+    focusBack(host, snap);
+    return inst;
   };
 
   /**

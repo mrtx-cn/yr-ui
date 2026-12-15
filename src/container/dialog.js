@@ -166,6 +166,33 @@
   };
 
   /**
+   * 增量更新。对话框是"已经开在用户眼前"的东西，不能关了重开——
+   * 那就就地改：标题换字、按钮重画、宽度改数、内容给新的才重塞。
+   * @param {Object} next 新选项（只写要改的键）
+   * @returns {Dialog} this
+   */
+  Dialog.prototype.update = function (next) {
+    var patch = Object.assign({}, next || {});
+    Object.assign(this.o, patch);
+    if (!this.el) {
+      return this;
+    }
+    if ('title' in patch && this.titleEl) {
+      this.titleEl.textContent = patch.title;
+    }
+    if ('buttons' in patch) {
+      this.setButtons(patch.buttons);
+    }
+    if ('content' in patch) {
+      this.setContent(patch.content);
+    }
+    if ('width' in patch && this.panel) {
+      this.panel.style.width = patch.width > 0 ? patch.width + 'px' : '';
+    }
+    return this;
+  };
+
+  /**
    * 把内容塞进正文区。字符串按文本处理，不解析 HTML——避免调用方漏转义。
    * @param {string|Element|Array} c 内容
    * @returns {Dialog} this

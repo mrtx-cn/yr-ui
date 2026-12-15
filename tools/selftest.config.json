@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "内部约定：selftest.ps1 的页面清单。加一页只改这里，脚本不动。",
   "extraArgs": [ "--headless=new", "--disable-gpu", "--no-first-run" ],
   "edgeCandidates": [
@@ -72,6 +72,12 @@
       "why": "E2：面板由 UI.meta 生成、七种类型编辑器、只写 schema、预览即时生效"
     },
     {
+      "name": "增量更新 update",
+      "page": "dev/update-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "update(nextProps)：宿主与实例不变、选项增量合并、不发 change、焦点与光标归位、连更不涨节点"
+    },    {
       "name": "富文本 XSS",
       "page": "dev/editor-xss.html",
       "query": "",

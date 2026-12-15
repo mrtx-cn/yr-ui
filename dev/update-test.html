@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>增量更新自检 · YRUI</title>
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  body { margin: 0; padding: 24px 28px 48px; font: 14px/1.7 var(--yr-font-family); background: var(--yr-color-bg); color: var(--yr-color-fg); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--yr-color-fg-weak); font-size: 13px; margin-bottom: 18px; }
+  #chk { border: 1px solid var(--yr-color-line); border-radius: 8px; padding: 12px 14px; background: var(--yr-color-surface); }
+  #chk > div:first-child { font-weight: 600; margin-bottom: 6px; }
+  #chk .ok { color: var(--yr-color-ok); }
+  #chk .no { color: var(--yr-color-danger); }
+  #stage { position: absolute; left: -9999px; top: 0; width: 360px; }
+  #stage > div { width: 320px; min-height: 200px; }
+  table { border-collapse: collapse; margin-top: 18px; font-size: 13px; }
+  th, td { border: 1px solid var(--yr-color-line); padding: 4px 8px; text-align: left; }
+  th { background: var(--yr-color-surface-2); font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>增量更新自检</h1>
+<div class="sub">验 <code>update(nextProps)</code>：宿主与实例不变、选项增量合并、更新期间不发 <code>change</code>、
+焦点与光标留在原处、连更二十次不涨节点。这是画布改属性与拖动时改尺寸的底座。</div>
+
+<div id="chk"></div>
+<div id="tbl"></div>
+<div id="stage"></div>
+
+<script src="../src/core/util.js"></script>
+<script src="../src/core/core.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/form/combo.js"></script>
+<script src="../src/form/date.js"></script>
+<script src="../src/form/check.js"></script>
+<script src="../src/form/upload.js"></script>
+<script src="../src/form/editor.js"></script>
+<script src="../src/table/pagebar.js"></script>
+<script src="../src/container/layout.js"></script>
+<script src="../src/container/tabs.js"></script>
+<script src="../src/container/dialog.js"></script>
+<script src="../src/container/menu.js"></script>
+<script src="../src/container/tree.js"></script>
+<script src="../src/container/tip.js"></script>
+<script src="../src/shell/pager.js"></script>
+<script src="../src/shell/icons.js"></script>
+<script src="../src/shell/taskbar.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script src="../src/table/grid.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var rows = [];
+
+  // 页面自己出错也要有字：断言没跑完表现为红，而不是一片空白骗人
+  window.onerror = function (msg) {
+    var box = document.getElementById('chk');
+    if (!box) { return; }
+    var d = document.createElement('div');
+    d.className = 'no';
+    d.textContent = '脚本异常：' + msg;
+    box.appendChild(d);
+  };
+
+  /**
+   * 记一条断言。
+   * @param {string} name 断言名
+   * @param {boolean} ok 是否通过
+   * @param {string} [extra] 失败补充
+   * @returns {void}
+   */
+  function one(name, ok, extra) {
+    rows.push([name, !!ok, ok ? '' : (extra || '')]);
+  }
+
+  var stage = document.getElementById('stage');
+
+  /**
+   * 造一个宿主并挂到台后舞台上（看得见会被页面样式干扰，看不见位置不影响布局计算）。
+   * @returns {Element} 宿主
+   */
+  function host() {
+    var d = document.createElement('div');
+    stage.appendChild(d);
+    return d;
+  }
+
+  // 每个控件一份最小可用配置 + 一个"改了能看出来"的补丁
+  var CASES = [
+    { id: 'input', opts: { value: '甲', placeholder: '原来是这个' }, patch: { placeholder: '改过的占位' },
+      look: function (x) { return x.el.placeholder; }, want: '改过的占位' },
+    { id: 'combo', opts: { items: [{ value: 'a', label: '甲' }], value: 'a' }, patch: { placeholder: '请选择' },
+      look: function (x) { return x.o.placeholder; }, want: '请选择' },
+    { id: 'date', opts: {}, patch: { placeholder: '选个日子' },
+      look: function (x) { return x.o.placeholder; }, want: '选个日子' },
+    { id: 'check', opts: { options: [{ value: 1, label: '甲' }] }, patch: { mode: 'switch' },
+      look: function (x) { return x.host.classList.contains('yr-check--switch'); }, want: true },
+    { id: 'upload', opts: {}, patch: { accept: '.pdf' },
+      look: function (x) { return x.opts.accept; }, want: '.pdf' },
+    { id: 'editor', opts: { value: '<p>甲</p>' }, patch: { placeholder: '写点什么' },
+      look: function (x) { return x.opts.placeholder; }, want: '写点什么' },
+    { id: 'pagebar', opts: { total: 100 }, patch: { page: 3 },
+      look: function (x) { return x.o.page; }, want: 3 },
+    { id: 'layout', opts: { panes: [{}, {}] }, patch: { direction: 'v' },
+      look: function (x) { return x.o.direction; }, want: 'v' },
+    { id: 'tabs', opts: { items: [{ title: '甲', content: 'x' }, { title: '乙', content: 'y' }] }, patch: { active: '乙' },
+      look: function (x) { return x.o.active; }, want: '乙' },
+    { id: 'menu', noHost: true, opts: { items: [{ text: '甲' }] }, patch: { items: [{ text: '甲' }, { text: '乙' }] },
+      look: function (x) { return x.o.items.length; }, want: 2 },
+    { id: 'tree', opts: { data: [{ id: 1, text: '甲' }] }, patch: { check: 'multi' },
+      look: function (x) { return x.o.check; }, want: 'multi' },
+    { id: 'tip', opts: { text: '提示' }, patch: { text: '换过的提示' },
+      look: function (x) { return x.o.text; }, want: '换过的提示' },
+    { id: 'pager', opts: { count: 5, index: 1 }, patch: { index: 3 },
+      look: function (x) { return x.opts.index; }, want: 3 },
+    { id: 'icons', opts: { items: [{ icon: 'close', text: '甲' }] }, patch: { portrait: 5 },
+      look: function (x) { return x.opts.portrait; }, want: 5 },
+    { id: 'taskbar', opts: { clock: false }, patch: { format: 'HH:mm' },
+      look: function (x) { return x.opts.format; }, want: 'HH:mm' },
+    { id: 'grid', opts: { columns: [{ field: 'a', title: 'A', width: 80 }], data: [{ a: 1 }], height: 200 },
+      patch: { rowHeight: 40 }, look: function (x) { return x.o.rowHeight; }, want: 40 }
+  ];
+
+  var stat = [];
+
+  CASES.forEach(function (cs) {
+    var ctor = UI.get(cs.id);
+    var h = cs.noHost ? null : host();
+    var inst = null;
+    try {
+      inst = cs.noHost ? new ctor(cs.opts) : new ctor(h, cs.opts);
+    }
+    catch (e0) {
+      one(cs.id + '：能建起来', false, e0 && e0.message ? e0.message : String(e0));
+      if (h) { h.remove(); }
+      return;
+    }
+    var n0 = h ? h.children.length : 0;
+    var bodyBefore = document.body.children.length;
+    var changes = 0;
+    var onCh = function () { changes++; };
+    if (h) { h.addEventListener('yr:change', onCh, true); }
+    var keepsHost = null;
+    var merged = null;
+    var look = null;
+    var err = '';
+    try {
+      inst.update(cs.patch);
+      keepsHost = h ? (inst.host === h && h.isConnected) : true;
+      var bag = inst.opts || inst.o || {};
+      merged = Object.keys(cs.patch).every(function (k) {
+        return bag[k] !== undefined;
+      });
+      look = cs.look(inst);
+    }
+    catch (e) {
+      err = e && e.message ? e.message : String(e);
+    }
+    one(cs.id + '：更新后宿主与实例不变、选项合并、改完看得见',
+      keepsHost && merged && look === cs.want && !err,
+      err || ('host=' + keepsHost + ' merged=' + merged + ' look=' + look + ' want=' + cs.want));
+    one(cs.id + '：更新期间不发 change（不形成改属性→回调→再改的回环）', changes === 0, '收到 ' + changes + ' 次');
+
+    var grew = '';
+    try {
+      for (var i = 0; i < 20; i++) {
+        inst.update({});
+      }
+      if (h && h.children.length !== n0) { grew += ' 宿主子节点 ' + n0 + '→' + h.children.length; }
+      if (document.body.children.length !== bodyBefore) {
+        grew += ' body 子节点 ' + bodyBefore + '→' + document.body.children.length;
+      }
+    }
+    catch (e2) {
+      grew = e2 && e2.message ? e2.message : String(e2);
+    }
+    one(cs.id + '：连更二十次不涨节点（含挂在 body 上的浮层）', grew === '', grew);
+    if (h) { h.removeEventListener('yr:change', onCh, true); }
+
+    var emptied = '';
+    try {
+      inst.destroy();
+      if (h && h.textContent !== '') { emptied = '宿主还留着内容'; }
+    }
+    catch (e3) {
+      emptied = e3 && e3.message ? e3.message : String(e3);
+    }
+    one(cs.id + '：更新过的实例 destroy 之后宿主干净', emptied === '', emptied);
+    stat.push([cs.id, cs.opts ? Object.keys(cs.opts).length : 0, n0, grew === '' ? '不涨' : '涨']);
+    if (h) { h.remove(); }
+  });
+
+  // ---- 焦点与光标：只把焦点抢回来、光标跳到行首，一样算丢 ----
+  var fh = host();
+  var fi = new UI.input(fh, { value: '客户名称', placeholder: 'p' });
+  fi.focus();
+  fi.el.setSelectionRange(2, 4);
+  fi.update({ placeholder: '改过的占位' });
+  one('更新后焦点还在原来那个输入框', document.activeElement === fh.querySelector('input'));
+  one('更新后光标位置原样还回（2–4）',
+    fh.querySelector('input').selectionStart === 2 && fh.querySelector('input').selectionEnd === 4,
+    fh.querySelector('input').selectionStart + '–' + fh.querySelector('input').selectionEnd);
+  one('没显式改 value 就保住用户手里的输入', fh.querySelector('input').value === '客户名称',
+    fh.querySelector('input').value);
+  fi.destroy();
+  fh.remove();
+
+  // ---- 对话框：就地改，不能关了重开 ----
+  var d = new UI.dialog({ title: '旧标题', content: '正文', width: 0 });
+  var sameEl = d.el;
+  d.update({ title: '新标题', content: '新正文', width: 400 });
+  one('对话框就地换标题（元素没换、没重开）',
+    d.el === sameEl && d.titleEl.textContent === '新标题',
+    d.titleEl.textContent);
+  one('对话框就地改宽度与正文',
+    d.panel.style.width === '400px' && d.body.textContent === '新正文',
+    d.panel.style.width + ' / ' + d.body.textContent);
+  d.destroy();
+
+  // ---- 通用兜底：没写 update 的控件也拿到了增量 ----
+  var missing = UI.ids().filter(function (id) {
+    var proto = UI.get(id).prototype;
+    return typeof proto.update !== 'function';
+  });
+  one('全部 ' + UI.ids().length + ' 个控件都有 update()', missing.length === 0, missing.join(','));
+
+  // ---- 出结果 ----
+  var bad = rows.filter(function (r) { return !r[1]; });
+  var box = document.getElementById('chk');
+  box.textContent = '';
+  var head = document.createElement('div');
+  head.className = bad.length ? 'no' : 'ok';
+  head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+  box.appendChild(head);
+  rows.forEach(function (r) {
+    var line = document.createElement('div');
+    line.className = r[1] ? 'ok' : 'no';
+    line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+    box.appendChild(line);
+  });
+
+  var t = document.createElement('table');
+  var cols = ['控件', '初始选项数', '宿主子节点', '连更 20 次'];
+  var tr = document.createElement('tr');
+  cols.forEach(function (c) {
+    var th = document.createElement('th');
+    th.textContent = c;
+    tr.appendChild(th);
+  });
+  t.appendChild(tr);
+  stat.forEach(function (s) {
+    var r2 = document.createElement('tr');
+    s.forEach(function (v, i) {
+      var td = document.createElement('td');
+      td.textContent = String(v);
+      if (i >= 1) { td.className = 'num'; }
+      r2.appendChild(td);
+    });
+    t.appendChild(r2);
+  });
+  document.getElementById('tbl').appendChild(t);
+}());
+</script>
+</body>
+</html>
