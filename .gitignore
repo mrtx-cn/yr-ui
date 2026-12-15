@@ -5,8 +5,9 @@ dist/
 editor/nwjs/
 editor/build/
 
-# 打包器生成的控件清单（由 pack.ps1 -ExportControls 从 src\ 派生）
+# 打包器生成的控件清单（由 pack.ps1 从 src\ 派生；.json.js 是给 file:// 双击读的注水版）
 tools/packer/controls.json
+tools/packer/controls.json.js
 
 # 依赖与本地环境
 node_modules/

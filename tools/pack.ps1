@@ -235,24 +235,51 @@ function Get-Banner([string]$fileName) {
 }
 
 # ---------------- -ExportControls：给打包器页面派生控件清单 ----------------
-if ($ExportControls) {
+# 控件清单只有一个来源：src\ 的头注释。页面不许手抄一份（手抄必然与源码漂移）。
+# 出两份：controls.json（给人看 / http 下 fetch）与 controls.json.js（注水版，让页面双击也能读——
+# file:// 下 fetch 会被 CORS 拦，与 testdata\ 的双通路是同一条道理）。
+function Write-Controls {
+    # dist\manifest.json 存在就顺手把上次组包的实测 gzip 带上——打包器页面双击打开（file://）读不到 dist\，
+    # 但读得到同目录的 controls.json.js，这样"实测列"在双击场景也不会永远空着。
+    $chunkMap = @{}
+    $manPath = Join-Path $root 'dist\manifest.json'
+    if (Test-Path -LiteralPath $manPath) {
+        try {
+            $man = [System.IO.File]::ReadAllText($manPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            foreach ($k in $man.chunks) { $chunkMap[$k.id] = $k }
+        } catch {
+            Write-Host "  [提示] dist\manifest.json 读不动，实测列留空：$($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
     $list = New-Object System.Collections.Generic.List[object]
     foreach ($id in ($srcJs.Keys | Sort-Object)) {
         $h = Get-Header $id
+        $k = if ($chunkMap.ContainsKey($id)) { $chunkMap[$id] } else { $null }
         $list.Add([ordered]@{
-            id         = $id
-            name       = $h.name
-            group      = $h.group
-            dep        = @($h.dep)
-            budgetJs   = $h.budgetJs
-            budgetCss  = $h.budgetCss
-            hasCss     = $srcCss.ContainsKey($id)
+            id        = $id
+            name      = $h.name
+            group     = $h.group
+            dep       = @($h.dep)
+            budgetJs  = $h.budgetJs
+            budgetCss = $h.budgetCss
+            hasCss    = $srcCss.ContainsKey($id)
+            # 下面三个是"上次组包留下的实测"，没有就是 null（页面据此显示「估算」）
+            gzipJs    = if ($k) { $k.gzipKB } else { $null }
+            gzipCss   = if ($k) { $k.cssGzipKB } else { $null }
+            minJs     = if ($k) { $k.minKB } else { $null }
         }) | Out-Null
     }
-    $outFile = Join-Path $root 'tools\packer\controls.json'
     # 必须 .ToArray()：PowerShell 5.1 里 @($list) 包一层 List 会抛 "Argument types do not match"
-    Write-Text $outFile (ConvertTo-Json -InputObject $list.ToArray() -Depth 5)
-    Say "已派生控件清单：tools\packer\controls.json（$($list.Count) 项）" 'Green'
+    $json = (ConvertTo-Json -InputObject $list.ToArray() -Depth 5) -replace "`r`n", "`n"
+    $dir = Join-Path $root 'tools\packer'
+    Write-Text (Join-Path $dir 'controls.json') ($json + "`n")
+    Write-Text (Join-Path $dir 'controls.json.js') ("window.YR_PACKER_CONTROLS = " + $json + ";`n")
+    return $list.Count
+}
+
+if ($ExportControls) {
+    $n = Write-Controls
+    Say "已派生控件清单：tools\packer\controls.json + .json.js（$n 项）" 'Green'
     exit 0
 }
 
@@ -456,6 +483,15 @@ $manifest = [ordered]@{
 }
 Write-Text (Join-Path $distDir 'manifest.json') (ConvertTo-Json -InputObject $manifest -Depth 6)
 Say "  已写 dist\manifest.json" 'DarkGray'
+
+# 顺手重新派生打包器页面的控件清单：每次组包都刷一遍，页面上的依赖/预算就不可能落后于源码。
+# 出错也不该挡组包（清单只是工具页的数据），所以只提示不中断。
+try {
+    $ctlCount = Write-Controls
+    Say "  已刷 tools\packer\controls.json（$ctlCount 项）" 'DarkGray'
+} catch {
+    Write-Host "  [提示] tools\packer\controls.json 没刷新：$($_.Exception.Message)" -ForegroundColor Yellow
+}
 
 # ---------------- 判定 ----------------
 Say ('-' * 62) 'DarkGray'

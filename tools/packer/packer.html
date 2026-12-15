@@ -51,7 +51,7 @@
   }
   .group-t .gname{font-weight:600; color:var(--ink); font-size:12.5px}
   .row{
-    display:grid; grid-template-columns:22px 1fr auto; gap:10px; align-items:start;
+    display:grid; grid-template-columns:22px 1fr 150px; gap:10px; align-items:start;
     padding:9px 6px; border-bottom:1px solid #f2f4f7; cursor:pointer;
   }
   .row:hover{background:#fafbfd}
@@ -60,7 +60,10 @@
   .row .nm{font-weight:600; font-size:13px}
   .row .id{font-family:var(--mono); font-size:11px; color:var(--ink2); margin-left:6px}
   .row .ds{color:var(--ink2); font-size:12px; margin-top:1px}
-  .row .sz{font-family:var(--mono); font-size:12px; color:var(--ink2); white-space:nowrap}
+  .row .sz{font-family:var(--mono); font-size:12px; color:var(--ink2); white-space:nowrap; text-align:right; line-height:1.45}
+  .row .sz b{color:var(--ink); font-weight:600}
+  .row .sz i{display:block; font-style:normal; font-size:10.5px; color:#8b93a3}
+  .row .sz .real{color:#1a7f43}
   .tag{
     display:inline-block; font-size:11px; padding:0 6px; border-radius:999px; margin-left:6px;
     background:#eef1f6; color:var(--ink2);
@@ -114,7 +117,7 @@
   <section class="panel">
     <div class="panel-h">
       <span>控件清单</span>
-      <span class="hint">右侧数字为 gzip：JS + CSS。蓝色「必选」锁定不可取消，橙色「依赖」随主控件联动</span>
+      <span class="hint">右列上行是 gzip（实测优先、没有就用估算），下行灰字是源码里的预算（压缩前 KB）。蓝色「必选」锁定不可取消，橙色「依赖」随主控件联动，↑N 是有几个控件依赖它</span>
     </div>
     <div class="panel-b" id="list"></div>
   </section>
@@ -159,7 +162,7 @@
 </main>
 
 <footer>
-  <span id="dataNote">体积为估算值，真实数字以 <code>tools\pack.ps1</code> 实测的 <code>manifest.json</code> 为准。</span>
+  <span id="dataNote">体积默认是估算值（gzip）；跑过一次 <code>tools\pack.ps1</code> 后，本页会自动读 <code>dist\manifest.json</code> 换成实测值。file:// 下读不到时，把 <code>dist\manifest.json</code> 直接拖到本页也行。</span>
   本页只产出清单与命令，实际打包在本地执行。
 </footer>
 
@@ -249,10 +252,18 @@ function order(ids){
   });
 }
 function sizeOf(ids){
-  // 返回 {js, css, total}：CSS 与 JS 分开记账，预算按两者相加判
-  var js = 0, css = 0;
-  ids.forEach(function(id){ if(BY_ID[id]){ js += BY_ID[id].gz; css += BY_ID[id].css; } });
-  return { js: js, css: css, total: js + css };
+  // 返回 {js, css, total, real, est}：CSS 与 JS 分开记账，预算按两者相加判。
+  // 有实测（manifest）就用实测 gzip，缺的才退回估算——两种数不许混着不说明。
+  var js = 0, css = 0, real = 0, est = 0;
+  ids.forEach(function(id){
+    var c = BY_ID[id];
+    if(!c) return;
+    var hasReal = typeof c.realJs === 'number';
+    js  += hasReal ? c.realJs : c.gz;
+    css += (typeof c.realCss === 'number') ? c.realCss : c.css;
+    if(hasReal) real++; else est++;
+  });
+  return { js: js, css: css, total: js + css, real: real, est: est };
 }
 function el(tag, cls, html){
   var n = document.createElement(tag);
@@ -292,12 +303,29 @@ function renderList(){
       var tags = '';
       if(isMust) tags += '<span class="tag must" title="' + MUST_REASON[c.id] + '">必选</span>';
       if(isAuto) tags += '<span class="tag auto" title="被已选控件依赖，自动带入">依赖</span>';
-      if(c.done) tags += '<span class="tag done" title="源码已落地，体积取 pack.ps1 实测预算">已实现</span>';
+      if(c.done) tags += '<span class="tag done" title="源码已落地，预算取源码 @size-budget">已实现</span>';
       if(c.dep.length) tags += '<span class="tag">依赖 ' + c.dep.join(',') + '</span>';
+      // 反查：改内核前先看这一格——有几个控件依赖它
+      var rev = REV[c.id] || [];
+      if(rev.length) tags += '<span class="tag" title="依赖它的控件：' + rev.join('、') + '">↑' + rev.length + '</span>';
       mid.innerHTML = '<div><span class="nm">' + c.name + '</span><span class="id">' + c.id + '</span>' + tags + '</div>'
         + '<div class="ds">' + (isMust ? MUST_REASON[c.id] : c.desc) + '</div>';
       row.appendChild(mid);
-      row.appendChild(el('div','sz', c.gz.toFixed(1) + ' + ' + c.css.toFixed(1)));
+
+      // 体积两行：上行 gzip（实测优先），下行压前预算
+      var box = el('div','sz');
+      var hasReal = typeof c.realJs === 'number';
+      var line = '<b class="' + (hasReal ? 'real' : '') + '">'
+        + (hasReal ? c.realJs.toFixed(2) : c.gz.toFixed(1)) + ' + '
+        + ((typeof c.realCss === 'number') ? c.realCss.toFixed(2) : c.css.toFixed(1)) + '</b> gz';
+      if(hasReal) line += '<i>实测</i>';
+      if(c.done && c.budgetJs != null){
+        line += '<i>预算 ' + c.budgetJs + ' / ' + c.budgetCss + '</i>';
+      } else {
+        line += '<i>估算</i>';
+      }
+      box.innerHTML = line;
+      row.appendChild(box);
 
       row.addEventListener('click', function(e){
         if(locked){
@@ -374,8 +402,9 @@ function renderSummary(){
   var bar = document.getElementById('bar');
   bar.className = 'bar' + (size > 300 ? ' bad' : (size > 240 ? ' warn' : ''));
   bar.querySelector('i').style.width = pct + '%';
+  var mix = sz.real && sz.est ? '（实测 ' + sz.real + ' 项 / 估算 ' + sz.est + ' 项）' : (sz.real ? '（全部实测）' : '（全部估算）');
   document.getElementById('barLeft').textContent = size.toFixed(1) + ' KB（JS ' + sz.js.toFixed(1)
-    + ' / CSS ' + sz.css.toFixed(1) + '，' + pct.toFixed(0) + '%）';
+    + ' / CSS ' + sz.css.toFixed(1) + '，' + pct.toFixed(0) + '%）' + mix;
 
   var depHost = document.getElementById('deps');
   depHost.innerHTML = '';
@@ -420,8 +449,9 @@ function buildPack(){
     'powershell -File tools\\pack.ps1 -Only ' + packId + '   # yrui.ctl.<id>.min.js + .min.css';
 
   var chunks = ids.map(function(id){ return 'yrui.ctl.' + id + '.min.js'; });
-  var hint = ids.length + ' 个控件 · 估算 ' + size.toFixed(1) + ' KB gzip（JS ' + sz.js.toFixed(1)
-    + ' + CSS ' + sz.css.toFixed(1) + '）· ' + (size > 300 ? '超预算' : '在预算内');
+  var mix = sz.real && sz.est ? '，实测 ' + sz.real + ' 项 / 估算 ' + sz.est + ' 项' : (sz.real ? '，全部实测' : '，全部估算');
+  var hint = ids.length + ' 个控件 · ' + size.toFixed(1) + ' KB gzip（JS ' + sz.js.toFixed(1)
+    + ' + CSS ' + sz.css.toFixed(1) + mix + '）· ' + (size > 300 ? '超预算' : '在预算内');
   document.getElementById('outHint').textContent = hint;
 
   var note = document.getElementById('note');
@@ -430,7 +460,7 @@ function buildPack(){
     + (chunks.length > 3 ? ' …' : '') + '　CSS 由控件自己带（先到 CSS 再挂 JS，防闪空壳），`skin` 的 CSS 留在 lite 包不拆。';
 
   if(size > 300){
-    var w = el('div','warnbox','⚠ 估算 ' + size.toFixed(1) + ' KB 已超 300 KB 门禁。要么去掉非必需控件，要么等 M2 实测后按真实体积重算——别按估算值报喜。');
+    var w = el('div','warnbox','⚠ 合计 ' + size.toFixed(1) + ' KB 已超 300 KB 门禁。要么去掉非必需控件，要么先跑 tools\\pack.ps1 拿实测数再看——别按估算值报喜。');
     note.appendChild(w);
   }
 
@@ -479,37 +509,97 @@ document.getElementById('btnDlJson').addEventListener('click', function(){
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
 });
 
-/* ===== 实测数据：controls.json 由 tools\pack.ps1 -ExportControls 从 src\ 派生 =====
-   读到了就把预算换成实测值并标「已实现」；读不到（file:// 双击打开）就用上面的估算，不影响出清单 */
-function mergeReal(){
-  return fetch('controls.json').then(function(r){ return r.ok ? r.json() : null; }).then(function(list){
-    if(!list || !list.length) return false;
-    var hit = 0;
-    list.forEach(function(real){
-      var c = BY_ID[real.id];
-      if(!c) return;
-      hit += 1;
-      c.done = true;
-      if(typeof real.budgetJs === 'number' && real.budgetJs > 0) c.gz = real.budgetJs;
-      if(typeof real.budgetCss === 'number' && real.budgetCss > 0) c.css = real.budgetCss;
-      if(real.dep && real.dep.length) c.dep = real.dep.slice();
-    });
-    return hit > 0;
-  }).catch(function(){ return false; });
+/* ===== 数据一：控件清单（controls.json.js / controls.json，均由 tools\pack.ps1 从 src\ 派生） =====
+   先注入 .json.js：file:// 双击打开时 fetch 会被 CORS 拦，script 不受影响（与 testdata\ 的双通路同构）。
+   读不到就继续用上面内联的估算值，出清单的能力不受影响。 */
+function loadControls(){
+  return new Promise(function(resolve){
+    var s = document.createElement('script');
+    s.src = 'controls.json.js';
+    s.onload = function(){ resolve(window.YR_PACKER_CONTROLS || null); };
+    s.onerror = function(){
+      fetch('controls.json').then(function(r){ return r.ok ? r.json() : null; })
+        .then(resolve, function(){ resolve(null); });
+    };
+    document.head.appendChild(s);
+  });
+}
+
+/* 预算（压缩前 KB）来自源码头 @size-budget；依赖也以源码为准。
+   注意预算不是 gzip：以前这里直接拿预算当 gzip 覆盖估算值，等于把 11.5 当成 11.5 KB 下载量，单位错了。 */
+function applyControls(list){
+  if(!list || !list.length) return 0;
+  var hit = 0;
+  list.forEach(function(real){
+    var c = BY_ID[real.id];
+    if(!c) return;
+    hit += 1;
+    c.done = true;
+    c.budgetJs  = (typeof real.budgetJs  === 'number') ? real.budgetJs  : null;
+    c.budgetCss = (typeof real.budgetCss === 'number') ? real.budgetCss : null;
+    if(real.dep && real.dep.length) c.dep = real.dep.slice();
+    // 派生清单里带的「上次组包实测」先顶上，后面若读到更新的 manifest 再覆盖
+    if(typeof real.gzipJs === 'number'){ c.realJs = real.gzipJs; c.realFrom = 'derived'; }
+    if(typeof real.gzipCss === 'number') c.realCss = real.gzipCss;
+  });
+  return hit;
+}
+
+/* ===== 数据二：实测体积（dist\manifest.json 的 chunks[].gzipKB） =====
+   http 下自动取；file:// 下读不到，把 manifest.json 拖进本页即可。 */
+function applyManifest(m){
+  if(!m || !m.chunks || !m.chunks.length) return 0;
+  var hit = 0;
+  m.chunks.forEach(function(k){
+    var c = BY_ID[k.id];
+    if(!c) return;
+    if(typeof k.gzipKB === 'number'){ c.realJs = k.gzipKB; c.realFrom = 'manifest'; hit += 1; }
+    if(typeof k.cssGzipKB === 'number') c.realCss = k.cssGzipKB;
+  });
+  return hit;
+}
+
+function rebuilRev(){
+  // 依赖表按源码（或真实清单）重建，否则取消主控件时连带取消会算错
+  REV = {};
+  CONTROLS.forEach(function(c){
+    (c.dep || []).forEach(function(d){ (REV[d] = REV[d] || []).push(c.id); });
+  });
+}
+
+function refreshNote(){
+  var realCnt = CONTROLS.filter(function(c){ return typeof c.realJs === 'number'; }).length;
+  var doneCnt = CONTROLS.filter(function(c){ return c.done; }).length;
+  var fromManifest = CONTROLS.some(function(c){ return c.realFrom === 'manifest'; });
+  var note = document.getElementById('dataNote');
+  if(!note) return;
+  note.textContent = '控件清单 ' + doneCnt + '/' + CONTROLS.length + ' 项来自源码（预算为压缩前 KB，源码 @size-budget）；'
+    + (realCnt
+        ? 'gzip 实测 ' + realCnt + ' 项（来源：' + (fromManifest ? '本次读到的 dist\\manifest.json' : '上次组包派生的 controls.json') + '）。'
+        : 'gzip 还没有实测——跑一次 tools\\pack.ps1，或把 dist\\manifest.json 拖到本页。');
 }
 
 renderAll();
-mergeReal().then(function(realRead){
-  if(realRead){
-    // 依赖表按真实依赖重建，否则取消主控件时连带取消会算错
-    REV = {};
-    CONTROLS.forEach(function(c){
-      c.dep.forEach(function(d){ (REV[d] = REV[d] || []).push(c.id); });
-    });
-    var note = document.getElementById('dataNote');
-    if(note) note.textContent = '体积为 tools\\pack.ps1 实测预算（已实现控件），未实现控件仍为估算值';
-    renderAll();
-  }
+loadControls().then(function(list){
+  if(applyControls(list)){ rebuilRev(); renderAll(); }
+  return fetch('../dist/manifest.json').then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(m){ if(applyManifest(m)){ renderAll(); } }, function(){ return null; });
+}).then(refreshNote, refreshNote);
+
+/* 拖入 manifest.json：file:// 下双击打开也能用实测数 */
+document.addEventListener('dragover', function(e){ e.preventDefault(); });
+document.addEventListener('drop', function(e){
+  e.preventDefault();
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if(!f) return;
+  var fr = new FileReader();
+  fr.onload = function(){
+    var m = null;
+    try { m = JSON.parse(fr.result); } catch(err){ return; }
+    var hit = applyManifest(m);
+    if(hit){ renderAll(); refreshNote(); }
+  };
+  fr.readAsText(f);
 });
 </script>
 </body>
