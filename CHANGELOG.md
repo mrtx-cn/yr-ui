@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Changed
+- `src\table\grid.js`：**排序语言从写死 `zh-CN` 改成读宿主 `<html lang>`**（没写才回退），并把"每行调一次 `localeCompare(lang)`"换成**每次排序建一个 `Intl.Collator(lang, {numeric:true})`**——一万行下建 Collator 的次数差三个数量级，顺带让德语变音、瑞典语 `Ä` 这类词序按宿主语言走。验法：同一份数据在 `lang="sv"` 下 `Zebra` 排前（瑞典语 `Ä` 在 `Z` 之后），切 `lang="de"` 再排 `Äpfel` 排前。`grid` 52.21 → 52.5 左右，`full` 62.65 → 62.73。
+
+### Fixed
+- `src\table\grid.js`：**正文单元格截断补 `title`**（`全球化约定.md` 6.1 第二条）。做法不是渲染时每格挂属性（虚拟滚动下白花内存），而是宿主上一条 `mouseover`：量到 `scrollWidth > clientWidth`（真被裁）才把文本写进 `title`，没裁不挂。与表头那次的 `title` 兜底同一套口径。
+
 ### Added
 - `tools\check-global.ps1` + `tools\check-global.config.json`：**全球化门禁**（`全球化约定.md` 第四节的兑现）。四条规定静态查，只扫 `src\`（`dev\`/`tests\` 里的 `https://` 是样本串）：**G1 零外部请求**（出现的域名必须在 `urlAllow`，现只有 `www.w3.org`——SVG 命名空间）、**G2 相对路径**（CSS `url(/…)`）、**G3 无状态**（`document.cookie` / `sessionStorage` / `window.name =`）、**G4 时间只走 UTC**（裸 `getFullYear/getMonth/getDate/getHours/getMinutes/getSeconds/getDay` 与 `toLocale*`）。注释行整行跳过，例外按"文件 + 行内正则 + 理由"写进配置，脚本里不开口子。**首跑即 0 违规**（既有代码本来就守住了）；再用探针验过能咬：故意写 `cdn.example.com`、`url(/img/x.png)`、`document.cookie`、`getHours()`、`toLocaleDateString()` 五个点位，报到 5 处并 `exit 1`，同一行的 `www.w3.org` 命名空间正确放行。**不串 `check-all`**：并进去成七环，要动散在 6 个文档与 CI 工作流里的口径，等业主拍板（与 `check-a11y`、`bench` 同处理）。
 - `tools\packer\packer.html` + `tools\pack.ps1`：**打包器页面接上源码与实测**（`组包规范.md` 14.5 三条待办全清）。① `-ExportControls` 从"只出 `controls.json`"变成出两份：`controls.json`（人看 / http 下 fetch）与 `controls.json.js`（`window.YR_PACKER_CONTROLS`，给"双击打开"用——`file://` 下 fetch 被 CORS 拦，与 `testdata\` 的双通路同构），且**每次跑 `pack.ps1` 都顺手重派生**，页面数据不可能落后于源码；② 派生时若 `dist\manifest.json` 在，把上次组包的 `gzipJs / gzipCss / minJs` 一并写进去，双击场景也有实测列（页面标注来源是"上次组包派生"还是"本次读到的 manifest"）；③ 每个控件挂 `↑N` 标签，悬停列出"依赖它的控件"——改内核前先看这一格；④ 体积列改两行：上行 gzip（实测优先、缺的用估算，并注明"实测 N / 估算 M"），下行灰字是源码里的压缩前预算。另支持把 `dist\manifest.json` 直接拖进页面读实测（`file://` 免服务器）。实测：双击打开即 21/21 项来自源码、默认选中 16 个控件合计 **71.4 KB gzip（全部实测）**。

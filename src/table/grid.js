@@ -776,6 +776,15 @@
       }
       emit(self, 'rowclick', { row: node.row, field: td.dataset.f });
     });
+    // 正文格是 `overflow:hidden + ellipsis`，溢出就看不见全文。这里按需补 title：
+    // 悬停到某一格才量一次宽度，量到真被裁了才挂——一万行全量挂 title 属于白花内存。
+    this.host.addEventListener('mouseover', function (e) {
+      var tv = e.target.closest ? e.target.closest('.yr-grid__tv') : null;
+      if (!tv || tv.title || tv.scrollWidth <= tv.clientWidth) {
+        return;
+      }
+      tv.title = tv.textContent;
+    });
     this.host.addEventListener('dblclick', function (e) {
       var td = e.target.closest('.yr-grid__td');
       if (!td) {
@@ -1336,6 +1345,10 @@
   Grid.prototype._sortRows = function (list) {
     var self = this;
     var cf = this.o.tree ? (this.o.tree.children || 'children') : '';
+    // 排序语言跟着文档走：<html lang="de"> 就按德语排，没写才回退 zh-CN。
+    // 用一次 Intl.Collator 而不是每行 localeCompare——一万行下建 Collator 的次数差三个数量级。
+    var lang = String((document.documentElement && document.documentElement.lang) || '').trim() || 'zh-CN';
+    var col = new Intl.Collator(lang, { numeric: true });
     var cmp = function (a, b) {
       for (var i = 0; i < self._sort.length; i++) {
         var s = self._sort[i];
@@ -1345,8 +1358,8 @@
         if (typeof x === 'number' && typeof y === 'number') {
           r = x - y;
         } else {
-          r = String(x === null || x === undefined ? '' : x)
-            .localeCompare(String(y === null || y === undefined ? '' : y), 'zh-CN', { numeric: true });
+          r = col.compare(String(x === null || x === undefined ? '' : x),
+            String(y === null || y === undefined ? '' : y));
         }
         if (r) {
           return s.dir === 'desc' ? -r : r;
