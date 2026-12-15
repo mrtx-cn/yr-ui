@@ -1,0 +1,61 @@
+# YRUI 门禁 CI
+#
+# 依据 docs\开源准备.md 第五节：门禁全脚本化，PR 不达标不合并。
+# 这里只跑"纯脚本 + 无头"的部分；性能门禁（tools\bench.ps1）不串进来——
+# 无头采集一轮十几秒且受 runner 机型影响，发版前在固定机器上单独跑。
+#
+# 不进 CI 的还有：六档尺寸回归（docs\测试与数据.md 第七节），它要 Playwright 的
+# Firefox 引擎才贴近 GeckoView 真实表现，等移动形态定稿后单独做工作流。
+
+name: gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: 六环门禁
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 准备压缩器
+        # 组包要 terser + esbuild。装在仓库根 node_modules 下，正好命中
+        # tools\pack.config.json 里的相对候选，不必改配置。
+        shell: pwsh
+        run: npm install --no-save --no-audit --no-fund terser esbuild
+
+      - name: 六环门禁（风格 / 许可 / 现代性 / 扩展点 / 组包 / 体积）
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\check-all.ps1
+
+      - name: fixture 同步门禁
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-fixtures.ps1 -Check
+
+      - name: API 文档同步门禁
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen-api.ps1 -Check
+
+      - name: 存产物（红了也能比体积）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: ignore
+          retention-days: 7
