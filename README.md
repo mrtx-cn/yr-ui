@@ -148,6 +148,16 @@ Full keyboard grid: arrow keys move the cursor cell, `Tab` walks the cells, `Ent
 
 ![YRUI grid formatters](docs/img/grid-fmt.png)
 
+The API site `api\api.html` — built from the JSDoc in `src\` by `tools\gen-api.ps1`, one file, zero external requests, usable offline straight off the disk. Module tree by group on the left, module detail with parameter tables, return types and emitted events in the middle:
+
+![YRUI API site, module detail](docs/img/api-mod.png)
+
+Plain-language search on the right: the query is cut into Chinese bigrams at runtime and matched against an inverted index generated at build time, so "怎么选中行" resolves to `grid#getSelected` instead of needing the exact name:
+
+![YRUI API site, plain-language search](docs/img/api-search.png)
+
+`?selftest=1` runs 13 assertions — index size, exact/prefix/fuzzy name match, `Grid.` member listing, three plain-language queries, detail rendering, anchor jumps — over both the `file://` and http paths, 13/13 each.
+
 ---
 
 ## What it is
@@ -166,6 +176,7 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 | Full bundle, all 21 controls (measured) | 61.88 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 7.6 KB (gate 30 KB) |
 | Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 79% headroom |
+| API site, first open (page + index + largest module) | 23.04 KB (gate 30 KB) |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 
@@ -209,6 +220,8 @@ JSON only. No XML support. Tests and demos run against static JSON files — no 
 ```
 docs\            specification (Chinese) — read this first
 src\             framework source: core\, skin\, shell\ (one folder per control)
+api\             generated API metadata + the API site (generated, do not hand-edit)
+i18n\            stop words and synonym tables used to build the search index
 dev\             zero-request self-test pages, opened in any browser
 packs\           pack manifests
 tools\           build / check scripts, and the packer page

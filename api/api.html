@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>YRUI API 文档</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  YRUI API 文档站。数据来自 tools\gen-api.ps1 的产物（index.json / mod\*.json / api.json.js），
+  本页自身是手写的，不参与生成，重新生成数据不会覆盖它。
+  两条通路：http 走 fetch 取分片；file:// 双击打开时改用 api.json.js 的注水版（零外部请求）。
+  查询逻辑全在本页：按 API 查询是分层精确匹配，按功能描述查询查生成期切好的关键词倒排，
+  运行期只切用户输入、不建索引。
+-->
+<style>
+:root{
+  --bg:#0f1115; --panel:#161a21; --panel2:#1b2029; --line:#252b36;
+  --fg:#e6e9ef; --fg2:#98a2b3; --weak:#1e2430; --acc:#4f8cff; --acc2:#2a4a7f;
+  --ok:#3fb950; --no:#f85149; --warn:#d29922;
+}
+body[data-theme="light"]{
+  --bg:#f5f6f8; --panel:#ffffff; --panel2:#f0f2f5; --line:#e3e6ea;
+  --fg:#1b1f24; --fg2:#5c6672; --weak:#eef1f5; --acc:#1f6feb; --acc2:#dbe7fb;
+  --ok:#1a7f37; --no:#cf222e; --warn:#9a6700;
+}
+@media (prefers-color-scheme: light){
+  body:not([data-theme]){
+    --bg:#f5f6f8; --panel:#ffffff; --panel2:#f0f2f5; --line:#e3e6ea;
+    --fg:#1b1f24; --fg2:#5c6672; --weak:#eef1f5; --acc:#1f6feb; --acc2:#dbe7fb;
+    --ok:#1a7f37; --no:#cf222e; --warn:#9a6700;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+a{color:var(--acc);text-decoration:none}
+.layout{display:flex;height:100%}
+aside{width:248px;flex:none;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+.brand{padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+.brand b{font-size:15px}
+.brand span{display:block;color:var(--fg2);font-size:12px;margin-top:2px}
+.tree{flex:1;overflow:auto;padding:6px 0 14px}
+.grp{padding:10px 14px 4px;color:var(--fg2);font-size:12px;letter-spacing:.5px}
+.mod{padding:6px 14px;cursor:pointer;display:flex;gap:8px;align-items:baseline;border-left:2px solid transparent}
+.mod:hover{background:var(--weak)}
+.mod.on{background:var(--acc2);border-left-color:var(--acc)}
+.mod em{font-style:normal;color:var(--fg2);font-size:12px;margin-left:auto}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+.tools{display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.tools input{flex:1;min-width:180px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--fg);padding:7px 10px;font:inherit}
+.tools input:focus{outline:none;border-color:var(--acc)}
+.tools .hint{color:var(--fg2);font-size:12px;align-self:center}
+.content{flex:1;display:flex;min-height:0}
+.doc{flex:1;overflow:auto;padding:16px 20px 60px;min-width:0}
+.res{width:340px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto}
+.res .head{padding:8px 12px;color:var(--fg2);font-size:12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.row{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:var(--weak)}
+.row .id{font-family:Consolas,"Courier New",monospace;font-size:13px}
+.row .sig{color:var(--fg2);font-size:12px}
+.row .d{color:var(--fg2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--weak);color:var(--fg2);border:1px solid var(--line);margin-right:6px}
+.tag.method{color:var(--acc)}
+.tag.ctor{color:var(--ok)}
+.tag.event{color:var(--warn)}
+h1{font-size:20px;margin:4px 0 6px}
+h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.lead{color:var(--fg2);margin:0 0 10px}
+.mem{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;background:var(--panel)}
+.mem .sig{font-family:Consolas,"Courier New",monospace;font-size:13px}
+.mem .sig b{color:var(--acc)}
+.mem p{margin:6px 0 0;color:var(--fg2)}
+.mem table{border-collapse:collapse;margin-top:8px;width:100%;font-size:13px}
+.mem th,.mem td{border-top:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.mem th{color:var(--fg2);font-weight:400;white-space:nowrap}
+.mem code{font-family:Consolas,"Courier New",monospace;font-size:12px;color:var(--fg)}
+.mem pre{margin:8px 0 0;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;overflow:auto;font-size:12px}
+.mem .rtn{color:var(--fg2);font-size:13px;margin-top:6px}
+.mem:target,.mem.hit{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc2)}
+.empty{padding:24px;color:var(--fg2)}
+#chk{font-size:12px;color:var(--fg2);padding:0 16px 10px}
+#chk .no{color:var(--no)}
+#chk .ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand"><b>YRUI API</b><span id="ver">载入中…</span></div>
+    <div class="tree" id="tree"></div>
+  </aside>
+  <main>
+    <div class="tools">
+      <input id="q1" placeholder="按 API 查询：Grid#select / select / selet / Grid." autocomplete="off">
+      <input id="q2" placeholder="按功能描述查询：怎么选中行 / 滚动到顶部" autocomplete="off">
+      <span class="hint" id="hint"></span>
+    </div>
+    <div id="chk"></div>
+    <div class="content">
+      <div class="doc" id="doc"><div class="empty">左侧选一个模块，或在上面搜。</div></div>
+      <div class="res" id="res"><div class="head" id="resHead">查询结果</div></div>
+    </div>
+  </main>
+</div>
+<script src="api.json.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var IDX = null, MODS = {}, curMod = '', kwKeys = null;
+  var el = function (id) { return document.getElementById(id); };
+  var docEl = el('doc'), treeEl = el('tree'), resEl = el('res');
+
+  // ---------------------------------------------------------------- 取数据
+
+  function boot() {
+    if (window.YRUI_API && location.protocol === 'file:') {
+      return useIndex(window.YRUI_API);
+    }
+    return fetch('index.json').then(function (r) {
+      if (!r.ok) { throw new Error('HTTP ' + r.status); }
+      return r.json();
+    }).then(useIndex).catch(function () {
+      // http 下取不到就退回注水版；两条都失败才报错
+      if (window.YRUI_API) { return useIndex(window.YRUI_API); }
+      throw new Error('index.json 读不到，也没有 api.json.js');
+    });
+  }
+
+  function useIndex(idx) {
+    IDX = idx;
+    for (var k in idx.m) { MODS[k] = idx.m[k]; }
+    el('ver').textContent = idx.ver + ' · ' + idx.mods.length + ' 个模块 ·' + idx.lang + ' · ' + idx.hash;
+    buildTree();
+    route();
+    runFromQuery();
+    if (location.search.indexOf('selftest=1') >= 0) { selftest(); }
+  }
+
+  function buildTree() {
+    var groups = {}, order = [];
+    IDX.mods.forEach(function (m) {
+      if (!groups[m.g]) { groups[m.g] = []; order.push(m.g); }
+      groups[m.g].push(m);
+    });
+    var frag = document.createDocumentFragment();
+    order.forEach(function (g) {
+      var t = document.createElement('div');
+      t.className = 'grp';
+      t.textContent = g;
+      frag.appendChild(t);
+      groups[g].forEach(function (m) {
+        var d = document.createElement('div');
+        d.className = 'mod';
+        d.dataset.id = m.id;
+        var s = document.createElement('span');
+        s.textContent = m.n;
+        var em = document.createElement('em');
+        em.textContent = m.cn + ' · ' + m.c;
+        d.appendChild(s);
+        d.appendChild(em);
+        d.onclick = function () { openMod(m.id); };
+        frag.appendChild(d);
+      });
+    });
+    treeEl.innerHTML = ''; // yr-style-ok 这里只放自建节点，没有任何外部数据
+    treeEl.appendChild(frag);
+  }
+
+  // ---------------------------------------------------------------- 模块详情
+
+  function openMod(id) {
+    curMod = id;
+    [].forEach.call(treeEl.querySelectorAll('.mod'), function (n) {
+      n.classList.toggle('on', n.dataset.id === id);
+    });
+    if (MODS[id]) { paint(id, MODS[id]); return; }
+    var meta = IDX.mods.filter(function (m) { return m.id === id; })[0];
+    return fetch(meta.f).then(function (r) { return r.json(); }).then(function (m) {
+      MODS[id] = m;
+      paint(id, m);
+    });
+  }
+
+  function paint(id, m) {
+    var box = document.createElement('div');
+    var h1 = document.createElement('h1');
+    h1.textContent = m.name + '　' + m.id;
+    box.appendChild(h1);
+    var lead = document.createElement('p');
+    lead.className = 'lead';
+    lead.textContent = m.desc || '';
+    box.appendChild(lead);
+    var facts = document.createElement('div');
+    facts.className = 'lead';
+    facts.textContent = '分组 ' + m.grp + (m.sup ? ('　形态 ' + m.sup) : '　形态 命名空间') + '　成员 ' + m.mem.length;
+    box.appendChild(facts);
+
+    var kinds = { ctor: '构造函数', smethod: '静态方法', method: '方法', prop: '属性', event: '事件' };
+    m.mem.forEach(function (mem) {
+      box.appendChild(memBox(id, mem, kinds));
+    });
+    docEl.innerHTML = ''; // yr-style-ok 同上，只装自建节点
+    docEl.appendChild(box);
+    docEl.scrollTop = 0;
+  }
+
+  function memBox(modId, mem, kinds) {
+    var box = document.createElement('section');
+    box.className = 'mem';
+    box.id = 'm-' + modId + '-' + mem.n;
+    var tag = document.createElement('span');
+    tag.className = 'tag ' + mem.k;
+    tag.textContent = kinds[mem.k] || mem.k;
+    box.appendChild(tag);
+
+    var sig = document.createElement('span');
+    sig.className = 'sig';
+    var b = document.createElement('b');
+    b.textContent = mem.n;
+    sig.appendChild(b);
+    sig.appendChild(document.createTextNode(mem.sig || ''));
+    box.appendChild(sig);
+
+    if (mem.desc) {
+      var p = document.createElement('p');
+      p.textContent = mem.desc;
+      box.appendChild(p);
+    }
+    if (mem.dep) {
+      var dep = document.createElement('p');
+      dep.textContent = '已废弃：' + mem.dep;
+      box.appendChild(dep);
+    }
+    if (mem.p && mem.p.length) {
+      var tb = document.createElement('table');
+      var head = document.createElement('tr');
+      ['参数', '类型', '说明'].forEach(function (t) {
+        var th = document.createElement('th');
+        th.textContent = t;
+        head.appendChild(th);
+      });
+      tb.appendChild(head);
+      mem.p.forEach(function (one) {
+        var tr = document.createElement('tr');
+        var c1 = document.createElement('td');
+        var code = document.createElement('code');
+        code.textContent = one[0];
+        c1.appendChild(code);
+        var c2 = document.createElement('td');
+        c2.textContent = one[1] || '';
+        var c3 = document.createElement('td');
+        c3.textContent = one[2] || '';
+        tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3);
+        tb.appendChild(tr);
+      });
+      box.appendChild(tb);
+    }
+    if (mem.r) {
+      var r = document.createElement('div');
+      r.className = 'rtn';
+      r.textContent = '返回：' + mem.r;
+      box.appendChild(r);
+    }
+    if (mem.fire && mem.fire.length) {
+      var f = document.createElement('div');
+      f.className = 'rtn';
+      f.textContent = '触发事件：' + mem.fire.join('、');
+      box.appendChild(f);
+    }
+    if (mem.ex) {
+      var pre = document.createElement('pre');
+      pre.textContent = mem.ex;
+      box.appendChild(pre);
+    }
+    return box;
+  }
+
+  // ---------------------------------------------------------------- 按 API 查询
+
+  function camelAbbr(name) {
+    var parts = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(' ');
+    return parts.map(function (s) { return s.charAt(0); }).join('').toLowerCase();
+  }
+
+  // 编辑距离 ≤ max 的轻量判据：只做“够不够近”，不做完整回溯
+  function near(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) { return false; }
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= b.length; j++) { prev[j] = j; }
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length] <= max;
+  }
+
+  var KIND_W = { method: 3, smethod: 2.5, prop: 2, event: 1.5, ctor: 1 };
+
+  function searchApi(q) {
+    var s = q.trim();
+    if (!s) { return []; }
+    var hits = [];
+    var lower = s.toLowerCase();
+    var mod = s.indexOf('#') > 0 ? s.split('#')[0].toLowerCase() : '';
+    var name = s.indexOf('#') > 0 ? s.split('#')[1].toLowerCase() : lower;
+
+    IDX.idx.forEach(function (it) {
+      var member = it.i.split('#')[1];
+      if (mod && it.m.toLowerCase() !== mod) { return; }
+      var score = 0;
+      if (member.toLowerCase() === name) { score = 100; }
+      else if (member.toLowerCase().indexOf(name) === 0) { score = 80; }
+      else if (name.length >= 2 && camelAbbr(member) === name) { score = 60; }
+      else if (name.length >= 4 && near(member.toLowerCase(), name, 2)) { score = 40; }
+      if (!score) { return; }
+      hits.push({ id: it.i, m: it.m, k: it.k, s: it.s, score: score + (KIND_W[it.k] || 1), name: member });
+    });
+
+    // `Grid.` 这种是浏览态：列出该模块全部成员
+    if (s.indexOf('.') > 0 && s.indexOf('#') < 0) {
+      var want = s.replace(/\.$/, '').toLowerCase();
+      IDX.mods.forEach(function (mm) {
+        if (mm.n.toLowerCase() === want || mm.id === want) {
+          IDX.idx.forEach(function (it) {
+            if (it.m === mm.id) {
+              hits.push({ id: it.i, m: it.m, k: it.k, s: it.s, score: 50, name: it.i.split('#')[1] });
+            }
+          });
+        }
+      });
+    }
+    hits.sort(function (a, b) { return b.score - a.score; });
+    return dedupe(hits);
+  }
+
+  function dedupe(list) {
+    var seen = {}, out = [];
+    list.forEach(function (h) {
+      if (seen[h.id]) { return; }
+      seen[h.id] = true;
+      out.push(h);
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- 按描述查询
+
+  function tokens(text) {
+    var out = [], i;
+    var ascii = text.match(/[A-Za-z][A-Za-z0-9]+/g) || [];
+    ascii.forEach(function (w) { out.push(w.toLowerCase()); });
+    var cjk = text.match(/[\u4e00-\u9fa5]{2,}/g) || [];
+    cjk.forEach(function (run) {
+      for (i = 0; i <= run.length - 2; i++) { out.push(run.substr(i, 2)); }
+    });
+    return out;
+  }
+
+  function searchDesc(q) {
+    if (!kwKeys) { kwKeys = IDX.kw; }
+    var ts = tokens(q).filter(function (t) { return kwKeys[t]; });
+    if (!ts.length) { return []; }
+    var score = {}, weight = {};
+    ts.forEach(function (t) {
+      var w = t.length * t.length;
+      weight[t] = w;
+      kwKeys[t].forEach(function (id) {
+        score[id] = (score[id] || 0) + w;
+        if (id.split('#')[1].toLowerCase().indexOf(t) >= 0) { score[id] += w * 2; }
+      });
+    });
+    var out = [];
+    for (var id in score) {
+      var kind = 'method';
+      IDX.idx.forEach(function (it) { if (it.i === id) { kind = it.k; } });
+      out.push({ id: id, m: id.split('#')[0], k: kind, s: 0, score: score[id], name: id.split('#')[1] });
+    }
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, 50);
+  }
+
+  // ---------------------------------------------------------------- 结果面板
+
+  function show(list, kindText, q) {
+    var head = el('resHead');
+    head.textContent = kindText + '：' + (list.length ? (list.length + ' 条') : '没有命中');
+    var frag = document.createDocumentFragment();
+    if (!list.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = q ? '没搜到。换个说法，或先用 API 查询定位名字。' : '在上面的输入框里搜索。';
+      frag.appendChild(e);
+    }
+    list.forEach(function (h) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      var id = document.createElement('div');
+      id.className = 'id';
+      id.textContent = h.id;
+      var t = document.createElement('span');
+      t.className = 'tag ' + h.k;
+      t.textContent = h.k;
+      var mm = MODS[h.m] ? memberOf(h.m, h.name) : null;
+      var sig = document.createElement('div');
+      sig.className = 'sig';
+      sig.textContent = (mm && mm.sig) ? mm.sig : '';
+      var d = document.createElement('div');
+      d.className = 'd';
+      d.textContent = (mm && mm.desc) ? mm.desc : '';
+      row.appendChild(t);
+      row.appendChild(id);
+      if (sig.textContent) { row.appendChild(sig); }
+      if (d.textContent) { row.appendChild(d); }
+      row.onclick = function () { jump(h.m, h.name); };
+      frag.appendChild(row);
+    });
+    resEl.innerHTML = ''; // yr-style-ok 只装自建节点
+    resEl.appendChild(head);
+    resEl.appendChild(frag);
+    // 只搜不点的时候正文区闲着，给一句引导，别让人以为页面坏了
+    var blank = docEl.querySelector('.empty');
+    if (list.length && blank) {
+      blank.textContent = '右侧 ' + list.length + ' 条命中，点一条进模块详情。';
+    }
+  }
+
+  function memberOf(modId, name) {
+    var m = MODS[modId];
+    if (!m) { return null; }
+    for (var i = 0; i < m.mem.length; i++) {
+      if (m.mem[i].n === name) { return m.mem[i]; }
+    }
+    return null;
+  }
+
+  function jump(modId, name) {
+    var go = function () {
+      var target = el('m-' + modId + '-' + name);
+      if (!target) { return; }
+      [].forEach.call(docEl.querySelectorAll('.hit'), function (n) { n.classList.remove('hit'); });
+      target.classList.add('hit');
+      target.scrollIntoView({ block: 'start' });
+    };
+    if (!MODS[modId]) { openMod(modId).then(go); } else { openMod(modId); go(); }
+  }
+
+  // ---------------------------------------------------------------- 路由（支持 #mod#member 深链）
+
+  function route() {
+    var h = decodeURIComponent(location.hash.replace(/^#/, ''));
+    if (!h) { return; }
+    var parts = h.split('#');
+    if (!parts[0]) { return; }
+    if (parts[1]) { jump(parts[0], parts[1]); } else { openMod(parts[0]); }
+  }
+
+  // ---------------------------------------------------------------- 事件绑定
+
+  el('q1').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { runApi(); }
+  });
+  el('q2').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { runDesc(); }
+  });
+
+  function runApi() {
+    var q = el('q1').value;
+    var list = searchApi(q);
+    show(list, '按 API 查询', q);
+    el('hint').textContent = list.length > 50 ? '命中太多，缩小范围（如加上模块名）' : '';
+  }
+
+  function runDesc() {
+    var q = el('q2').value;
+    var list = searchDesc(q);
+    show(list, '按功能描述查询', q);
+    el('hint').textContent = list.length
+      ? ('切出关键词：' + tokens(q).filter(function (t) { return kwKeys && kwKeys[t]; }).join(' / '))
+      : '';
+  }
+
+  window.addEventListener('hashchange', route);
+
+  // 深链：?q1= / ?q2= 直接把查询跑出来，方便贴链接和截图（索引到位后由 useIndex 调）
+  function runFromQuery() {
+    var sp = new URLSearchParams(location.search);
+    if (sp.get('q1')) { el('q1').value = sp.get('q1'); runApi(); }
+    if (sp.get('q2')) { el('q2').value = sp.get('q2'); runDesc(); }
+  }
+
+  // ---------------------------------------------------------------- 自检（?selftest=1）
+
+  function selftest() {
+    var out = [], fail = 0;
+    function ok(name, cond, extra) {
+      if (cond) { out.push({ ok: true, t: name }); } else { out.push({ ok: false, t: name + (extra ? ('：' + extra) : '') }); fail++; }
+    }
+    function report() {
+      var box = el('chk');
+      box.innerHTML = ''; // yr-style-ok 只装自建节点
+      var sum = document.createElement('div');
+      sum.className = fail ? 'no' : 'ok';
+      sum.textContent = fail ? ('API 自检：' + (out.length - fail) + ' / ' + out.length + ' 项通过，' + fail + ' 项失败') : ('API 自检：' + out.length + ' 项全过');
+      box.appendChild(sum);
+      out.forEach(function (o) {
+        if (o.ok) { return; }
+        var l = document.createElement('div');
+        l.className = 'no';
+        l.textContent = '× ' + o.t;
+        box.appendChild(l);
+      });
+    }
+
+    ok('索引载入 ' + IDX.mods.length + ' 个模块', IDX.mods.length === 21);
+    ok('成员总数 336', IDX.idx.length === 336, String(IDX.idx.length));
+    var a = searchApi('Grid#select');
+    ok('API 精确 Grid#select', a.length > 0 && a[0].id === 'grid#select', a.length ? a[0].id : '空');
+    var b = searchApi('select');
+    ok('成员名精确 select 排在第一', b.length > 0 && b[0].name.toLowerCase() === 'select', b.length ? b[0].id : '空');
+    var c = searchApi('selet');
+    var cHit = c.filter(function (h) { return h.name.toLowerCase() === 'select'; })[0];
+    ok('selet 纠错到 select', !!cHit, c.length ? c[0].id : '空');
+    var d = searchApi('Grid.');
+    ok('Grid. 列出模块全部成员', d.length >= 40, String(d.length));
+    var e = searchDesc('怎么选中行');
+    var eHit = e.filter(function (h) { return /select/i.test(h.name); })[0];
+    ok('描述查询「怎么选中行」出 select 类成员', !!eHit, e.length ? e[0].id : '空');
+    var f = searchDesc('滚到第几行');
+    ok('描述查询「滚到第几行」出 grid#scrollTo', f.length > 0 && f[0].id === 'grid#scrollTo', f.length ? f[0].id : '空');
+    var g = searchDesc('弹窗确认');
+    ok('描述查询「弹窗确认」出 dialog 的成员', g.length > 0 && g[0].m === 'dialog', g.length ? g[0].id : '空');
+    ok('关键词倒排非空（' + Object.keys(IDX.kw).length + ' 个词）', Object.keys(IDX.kw).length > 0);
+
+    // 详情渲染要等模块分片到位——http 下 openMod 是异步的，所以这一段放到 then 里
+    Promise.resolve(openMod('upload')).then(function () {
+      ok('模块详情能渲染参数表', !!docEl.querySelector('.mem table'));
+      ok('模块详情能渲染事件', !!docEl.querySelector('.mem .tag.event'));
+      jump('upload', 'upload');
+      ok('点结果能跳到成员锚点', !!el('m-upload-upload'));
+      report();
+    }, function (err) {
+      ok('模块分片能取到', false, err && err.message);
+      report();
+    });
+  }
+
+  // ---------------------------------------------------------------- 起
+
+  boot().catch(function (err) {
+    docEl.innerHTML = ''; // yr-style-ok 只装自建节点
+    var e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = '数据载入失败：' + err.message + '。先跑 tools\\gen-api.ps1 生成 api\\ 数据。';
+    docEl.appendChild(e);
+  });
+})();
+</script>
+</body>
+</html>

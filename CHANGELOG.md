@@ -5,11 +5,19 @@
 ## [Unreleased]
 
 ### Added
+- `api\api.html`：**API 文档站**。单文件、零外部请求，`file://` 双击即用。左侧 248px 模块树（按分组、带成员数）、顶部两个搜索框、中栏模块详情（参数表 / 返回类型 / 触发事件 / 废弃提示）、右栏 340px 查询结果。取数双通路：`file://` 用 `api.json.js` 注水，http 走 `fetch('index.json')` + 点开才取模块分片。深链 `#<mod>` 直开模块、`?q1=` / `?q2=` 直接跑查询（贴链接、复现问题用）。`?selftest=1` 跑 13 项断言，`file://` 与 http 两条通路各 **13/13**。
+- `docs\img\api-mod.png` / `docs\img\api-search.png`：文档站两张实机截图（模块详情参数表、描述查询 16 条命中）；`README.md` 补「API site」一节、`Numbers` 表加首开体积行、仓库结构补 `api\` 与 `i18n\`。
 - `tools\gen-api.ps1`：**API 元数据生成器**（`docs\API文档与查询.md` 的落地）。读 `src\<group>\<id>.js` 的 JSDoc 与代码结构，产出 `api\index.json`（模块清单 + 成员名 + 生成期切好的关键词倒排）、`api\mod\<id>.json`（单模块完整说明，点开才取）、`api\api.json.js`（`file://` 注水版），`-Dts` 另出 `api\yr-ui.d.ts`，`-Check` 是文档门禁（公开成员缺说明、`@param` 缺说明即返回 1）。成员从 `X.prototype.m = function` / `X.m = function` 认，**事件从 `emit(self, 'name', { payload })` 认**（payload 的键就是事件携带字段），只认七个子集标签 `@param` / `@returns` / `@fires` / `@example` / `@since` / `@deprecated` / `@internal`，下划线成员与 `@internal` 不进公开文档。
-- `i18n\stopwords.zh-CN.json` / `i18n\synonyms.zh-CN.json`：中文切词的停用词表与同义词表，都是数据文件，改完重跑脚本即可；同义词在**生成期展开一次**，运行期不查表。中文按二字滑窗切（只在连续汉字段内切，不跨标点），英文按词转小写，只出现一次且不在成员名里的二字词剪掉（那是「中行」「据的」这类碎片）。
-- `api\` 首批产物：**21 个模块 / 336 条成员 / 587 个关键词**，hash `515cbe82`。`index.json` 56.0 KB（gz **10.3 KB**）、21 个模块分片原始 49.6 KB（逐个 gzip 合计 21.9 KB，最大 `grid` 3.21 KB）、`api.json.js` gz 23.2 KB、`yr-ui.d.ts` 515 行 gz 7.81 KB。文档站首次打开预算 30 KB 的数据侧只占 13.5 KB。
+- `i18n\stopwords.zh-CN.json` / `i18n\synonyms.zh-CN.json`：中文切词的停用词表与同义词表，都是数据文件，改完重跑脚本即可；同义词在**生成期展开一次**，运行期不查表。中文按二字滑窗切（只在连续汉字段内切，不跨标点），英文按词转小写。
+- `api\` 产物：**21 个模块 / 336 条成员 / 1021 个关键词**，hash `515cbe82`。`index.json` 62.3 KB（gz **12.42 KB**）、21 个模块分片原始 49.55 KB（逐个 gzip 合计 21.89 KB，最大 `grid` 3.21 KB）、`api.json.js` 112.18 KB（gz 25.29）、`yr-ui.d.ts` 515 行 gz 7.81 KB、`api.html` 22.16 KB（gz **7.56**）。文档站首次打开 = 7.56 + 12.42 + 3.21 = **23.04 KB**（预算 30 KB）。
+- 索引口径两次修订（写进 `docs\API文档与查询.md` 5.2 与第六节）：① 全量描述切词 → 1849 个词、gz 19.2 KB 太重；② 「只出现一次的二字词剪掉」→ 587 个词、gz 10.3 KB，但把「滚到」「顶部」这类唯一而精确的词剪了，语义查询废掉；③ **定案：只取成员名 + 说明第一句（按 `。；` 切）建倒排、不剪枝**，召回与体积都站得住。同义词同时改为**双向展开**，否则搜「弹窗」打不中文本里只写「对话框」的成员。
 - `src\core\core.js` / `util.js` / `src\skin\skin.js`：文件头各补一句模块说明。这三个是命名空间模块，原先只有 `yrui · core` 这种标题行，文档门禁判「模块缺说明」——按「源码是唯一真相」的原则补在源码里，不在生成器里塞特例。
-- `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、第八节验收清单按生成器/文档站两侧分开勾。
+- `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、5.2 改写成「首句切词 + 不剪枝 + 同义词双向」、第七节补文档站实现要点与两张截图、第八节文档站侧清单全部勾上、第九节把「文档站改吃自己狗粮」列为待定。
+
+### Fixed
+- `tools\gen-api.ps1`：`api\api.json.js` 注水版漏 `lang` / `hash` 两个头字段，导致 `file://` 双开时页头显示「21 个模块 · undefined · undefined」。注水版与 `index.json` 头字段现在同源同值。
+- `api\api.html`：自检在 http 通路误报 3 项失败——`openMod()` 走 `fetch` 是异步的，`selftest()` 在 Promise 没 resolve 时就同步查 DOM（`file://` 下注水版已填好 `MODS`，所以没暴露）。改成 `Promise.resolve(openMod(...)).then(...)` 再断言参数表 / 事件 / 锚点三项，两条通路现在都 13/13。
+- `api\api.html`：查询结果面板的签名一栏渲染成 `[object Object]`（把成员对象直接塞进 `textContent`），改用成员上的 `sig` 字段。
 - `tools\shot.ps1` + `tools\shot.config.json`：**Edge 无头截图脚本**，入参 `-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`，浏览器候选路径与公共参数读配置（脚本里不写死）。`-Out` 可以写相对仓库根目录的路径，脚本自己转绝对路径、先建目录、删旧图、独立 `--user-data-dir`、等进程真退、再按「文件在不在、字节数是否为零」判成败，失败时把 Edge 原始输出一并打出来。退出码 `0` / `1`。
 - `tools\pack.config.json`：新增 `chunkWarnOverrides`（按控件的单片告警线覆盖），`grid` 定 56 KB；`tools\pack.ps1` 取覆盖值判告警，其余 20 个分片仍守 `chunkWarnKB` 的 40 KB 线。grid 一整套表格 52.18 KB 是天生大，拆不拆属架构决定，不能天天红一次把信号耗掉。
 - `tools\README.md`：补截图用法与两条实测坑（`--screenshot` 只认绝对路径、`&` 调 GUI 程序不等进程），补 `chunkWarnOverrides` 的说明。

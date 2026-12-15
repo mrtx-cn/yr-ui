@@ -245,10 +245,15 @@ function Get-Tokens($text) {
     $seen = @{}
     $s = [string]$text
 
-    # 同义词：先把"同义写法"也塞进文本，等于展开一次
+    # 同义词**双向**展开：文本里出现"对话框"，也把"弹窗"挂上；反过来同理。
+    # 只做单方向的话，用户搜"弹窗"就永远打不中写"对话框"的描述
     $extra = ''
     foreach ($key in $synonyms.Keys) {
-        if ($s.Contains($key)) { $extra = $extra + ' ' + ($synonyms[$key] -join ' ') }
+        $hit = $s.Contains($key)
+        if (-not $hit) {
+            foreach ($alt in $synonyms[$key]) { if ($alt -and $s.Contains($alt)) { $hit = $true; break } }
+        }
+        if ($hit) { $extra = $extra + ' ' + $key + ' ' + ($synonyms[$key] -join ' ') }
     }
     $s = $s + ' ' + $extra
 
@@ -493,9 +498,12 @@ foreach ($mod in $mods) {
         })
         $slot++
         [void]$hashParts.Add($mod.id + '#' + $m.n)
-        # 倒排：成员名（含驼峰拆词）权重靠"名字命中加分"在运行期做，这里只入表
+        # 倒排只吃成员名 + 说明的第一句：长描述整段切进去，二字碎片会从几百个涨到一千八百个，
+        # 索引 gzip 从 10 KB 涨到 19 KB，而多出来的多半是"The 的 的"这类噪声。
+        # 第一句已经足够定位（说明的写法本来就是第一句讲干什么、后面讲为什么）
+        $first = ([string]$m.desc -split '[。；]')[0]
         foreach ($t in (Get-Tokens ($m.n + ' ' + (Split-Camel $m.n)))) { $nameHit[$t] = $true }
-        $tokens = Get-Tokens ($m.n + ' ' + (Split-Camel $m.n) + ' ' + $m.desc)
+        $tokens = Get-Tokens ($m.n + ' ' + (Split-Camel $m.n) + ' ' + $first)
         foreach ($t in $tokens) {
             if (-not $kw.ContainsKey($t)) { $kw[$t] = New-Object System.Collections.ArrayList }
             if (-not $kw[$t].Contains($mod.id + '#' + $m.n)) { [void]$kw[$t].Add($mod.id + '#' + $m.n) }
@@ -509,9 +517,8 @@ $hash8 = (($sha[0..3] | ForEach-Object { $_.ToString('x2') }) -join '')
 
 $kwOrdered = [ordered]@{}
 foreach ($key in ($kw.Keys | Sort-Object)) {
-    # 剪枝：只出现过一次的纯描述二字词，多半是"中行""据的"这类滑窗碎片，
-    # 留着只涨体积不涨召回；成员名里出现过的词一律留（那是真 API 词）
-    if ($kw[$key].Count -lt 2 -and -not $nameHit.ContainsKey($key)) { continue }
+    # 不剪枝。早先试过"只出现一次的二字词删掉"，一来省不了多少（多数滑窗词本来就在多条描述里出现），
+    # 二来把「滚到」「顶部」这种唯一但精确的词删了，语义查询就废了——召回比那几 KB 值钱
     $kwOrdered[$key] = @($kw[$key])
 }
 
@@ -535,7 +542,11 @@ foreach ($mod in $mods) {
         id = $mod.cls; name = $mod.name; grp = $mod.group; sup = $mod.sup; desc = $mod.desc; mem = $mod.mem
     }
 }
-$noteSize = To-JsonText ([ordered]@{ schema = 1; ver = $verText; mods = $indexMods; idx = $indexMembers; kw = $kwOrdered; m = $allMods })
+# 注水版要和 index.json 头字段保持一致，否则 file:// 下头部会显示 undefined
+$noteSize = To-JsonText ([ordered]@{
+        schema = 1; ver = $verText; lang = 'zh-CN'; hash = $hash8
+        mods = $indexMods; idx = $indexMembers; kw = $kwOrdered; m = $allMods
+    })
 $jsPath = Join-Path $apiDir 'api.json.js'
 $jsText = "/* YRUI API 注水版，由 tools\gen-api.ps1 生成，不要手改。file:// 下双击 api.html 时用它。 */`nwindow.YRUI_API = " + $noteSize + ";`n"
 [IO.File]::WriteAllText($jsPath, $jsText, $encNoBom)
