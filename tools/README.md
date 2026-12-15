@@ -21,6 +21,8 @@
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
 | `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
 | `make-fixtures.ps1` | 由 `testdata\**\*.json` 派生 `.json.js` 孪生与 `index.json`；`-Check` 只验是否同步（给 CI） | **已实现** |
+| `check-global.ps1` | 全球化门禁（静态）：`src\` 里零外部请求、CSS 无绝对路径、无 cookie/session 状态、时间只走 UTC；`-List` 打规则与允许清单 | **已实现** |
+| `check-global.config.json` | 全球化配置：扫描目录、允许的外部域名、四条规则（id / 说明 / 作用范围 / 正则 / 例外含理由）。**加例外改这里不改脚本** | **已实现** |
 | `packer\packer.html` | 分批组包页面（选控件 → 出 `packs\*.json`），单文件自包含 | **已实现** |
 
 ## 用法
@@ -194,6 +196,32 @@ powershell -File tools\check-modern.ps1 -List   # 打全部规则 + 特性版本
 3. **`unsupported` 与 `minFirefox` 分两路判定。** 前者是"壳里根本没有，必须换实现"，后者是"版本不够才轮得到"，报错文案分开写；`unsupported` 那条的 `minFirefox` 只是填表占位，不参与比较。
 
 当前实测：9 项特性在用（最高的 `color-mix()` 要 Firefox 113），例外放行 5 处，0 违规。
+
+## 全球化门禁（`check-global.ps1`）
+
+`docs\全球化约定.md` 第四节把"全天候部署"列成一张表，其中四条能静态查，做成门禁。只扫 `src\`——`dev\` 与 `tests\` 里的 `https://` 是样本数据与断言串，不是真请求。
+
+```powershell
+powershell -File tools\check-global.ps1         # 判定，有违规返回 1
+powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
+```
+
+| 规则 | 查什么 | 为什么 |
+|---|---|---|
+| G1 零外部请求 | `src\` 里出现的 `http(s)://` 域名必须在 `urlAllow`（现只有 `www.w3.org`，SVG 命名空间） | 不引 CDN 的字体/图标/脚本/样式，断网或被墙都不影响首屏 |
+| G2 相对路径 | CSS `url(/…)` | 产物要能部署在 `/` 或 `/app/` 任意子路径 |
+| G3 无状态 | `document.cookie` / `sessionStorage` / `window.name =` | 前端不靠 session/cookie 存状态（`localStorage` 的键前缀另有 `check-style` 的 JS09） |
+| G4 时间只走 UTC | 裸 `getFullYear/getMonth/getDate/getHours/getMinutes/getSeconds/getDay`、`toLocale*` | 显示与日志一律 UTC，否则跨机房排查对不上 |
+
+三个实现取舍：
+
+1. **注释行整行跳过**——文档里写 `https://mrtx.cn` 当例子是正常的，不该报。
+2. **例外带理由**：`allow` 一条 = 文件（可通配）+ 行内正则 + 理由，脚本里不开口子。现在 3 条，全是 SVG 命名空间与一个 `https://` 占位提示。
+3. **`urlAllow` 按域名放行**，不是按字符串——同一条违规行里只要有一个域名不在清单里就报。
+
+当前实测：**四条全 0 违规**（首跑即绿，说明既有代码本来就守住了）；用探针验过能咬——故意写 `cdn.example.com`、`url(/img/x.png)`、`document.cookie`、`getHours()`、`toLocaleDateString()` 五个点位，报到 5 处并 `exit 1`，而同一行里的 `www.w3.org` 命名空间正确放行。
+
+**不串 `check-all`**：与 `check-a11y`、`bench` 同一类，要不要变成七环得先改散在 6 个文档与 CI 工作流里的"六环"口径，等业主拍板。
 
 ## 测试数据（`make-fixtures.ps1`）
 

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "note": "全球化四条纪律的静态门禁配置（docs\\全球化约定.md 第四节）。只扫 src\\：dev\\ 与 tests\\ 里的 http 串是样本数据，不是请求。",
+  "scan": {
+    "js": "src",
+    "css": "src"
+  },
+  "urlAllow": [
+    "www.w3.org"
+  ],
+  "rules": [
+    {
+      "id": "G1",
+      "name": "零外部请求",
+      "why": "不引 CDN 的字体/图标/脚本/样式；断网、被墙都不影响首屏",
+      "scope": "js,css",
+      "pattern": "https?://",
+      "allow": [
+        { "file": "core/util.js", "match": "createElementNS\\('http://www\\.w3\\.org/2000/svg'", "reason": "SVG 命名空间是标识符，不发起请求" },
+        { "file": "form/editor.js", "match": "createElementNS\\('http://www\\.w3\\.org/2000/svg'", "reason": "同上" },
+        { "file": "form/editor.js", "match": "placeholder = 'https://'", "reason": "链接输入框的占位提示文字" }
+      ]
+    },
+    {
+      "id": "G2",
+      "name": "相对路径",
+      "why": "产物要能部署在 / 或 /app/ 任意子路径，不许出现以 / 开头的引用",
+      "scope": "css",
+      "pattern": "url\\(\\s*['\"]?/",
+      "allow": []
+    },
+    {
+      "id": "G3",
+      "name": "无状态",
+      "why": "前端不依赖 session / cookie 存状态（localStorage 的键前缀另有 check-style 的 JS09 管）",
+      "scope": "js",
+      "pattern": "document\\.cookie|sessionStorage|window\\.name\\s*=",
+      "allow": []
+    },
+    {
+      "id": "G4",
+      "name": "时间只走 UTC",
+      "why": "显示与日志一律 UTC；裸取本地时间会让跨机房排查对不上",
+      "scope": "js",
+      "pattern": "\\.getFullYear\\(|\\.getMonth\\(|\\.getDate\\(|\\.getHours\\(|\\.getMinutes\\(|\\.getSeconds\\(|\\.getDay\\(|toLocaleDateString\\(|toLocaleTimeString\\(|toLocaleString\\(",
+      "allow": []
+    }
+  ]
+}
