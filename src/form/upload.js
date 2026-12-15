@@ -641,6 +641,11 @@
     title: '文件上传',
     group: '表单',
     layout: { mode: 'flow', minW: 200, minH: 120, resizable: ['w', 'h'] },
+    defs: {
+      multiple: true, accept: '', maxSize: 0, maxCount: 0, allowDanger: false,
+      url: '', field: 'file', method: 'POST', headers: null, data: null,
+      auto: false, disabled: false
+    },
     events: [{ key: 'change', label: '文件清单变化' }, { key: 'done', label: '上传完成' }, { key: 'remove', label: '移除文件' }]
   });
 

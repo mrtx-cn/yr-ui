@@ -842,6 +842,10 @@
     title: '富文本',
     group: '表单',
     layout: { mode: 'flow', minW: 240, minH: 160, resizable: ['w', 'h'] },
+    defs: {
+      value: '', placeholder: '在这里写…', tools: ['bold', 'italic', 'ul', 'ol', 'link'],
+      required: false, readonly: false, disabled: false
+    },
     events: [{ key: 'change', label: '内容改变' }, { key: 'beforechange', label: '改前（可拦）' }, { key: 'link', label: '插入链接' }]
   });
 

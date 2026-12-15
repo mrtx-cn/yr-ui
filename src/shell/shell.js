@@ -1010,6 +1010,7 @@
     group: '桌面',
     container: true,
     layout: { mode: 'block', minW: 320, minH: 240, resizable: ['w', 'h'] },
+    defs: { url: 'about:blank', w: 720, h: 480, x: -1, y: -1 },
     slots: [{ key: 'desk', label: '桌面', multiple: true }]
   });
 

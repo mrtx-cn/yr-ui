@@ -420,7 +420,7 @@
     group: '容器',
     container: true,
     layout: { mode: 'block', minW: 240, minH: 160, resizable: ['w', 'h'] },
-    defs: { title: '', content: '', mode: 'modal', width: 0, closable: true, mask: true, esc: true },
+    defs: { title: '', content: '', mode: 'modal', width: 0, buttons: null, closable: true, mask: true, esc: true },
     slots: [{ key: 'body', label: '正文' }],
     events: [{ key: 'open', label: '打开' }, { key: 'beforeclose', label: '关前（可拦）' }, { key: 'close', label: '关闭' }]
   });

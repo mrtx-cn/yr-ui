@@ -300,7 +300,8 @@
   UI.define('icons', Icons, {
     title: '图标区',
     group: '桌面',
-    layout: { mode: 'block', minW: 80, minH: 80, resizable: ['w', 'h'] }
+    layout: { mode: 'block', minW: 80, minH: 80, resizable: ['w', 'h'] },
+    defs: { items: [], portrait: 3, landscape: 4 }
   });
 
   UI.selfTest.extend('icons: 竖屏 3 列横屏 4 列、拖拽换序发 order', function () {

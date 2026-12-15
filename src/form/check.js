@@ -294,6 +294,7 @@
     title: '勾选',
     group: '表单',
     layout: { mode: 'flow', minW: 100, minH: 32, resizable: ['w'] },
+    defs: { mode: 'checkbox', name: '', options: [], value: null, disabled: false },
     events: [{ key: 'change', label: '选择改变' }]
   });
 
