@@ -710,6 +710,16 @@
           // 控件节点的 div 不挂自己的类：它要完完全全等于手工 new 出来那个宿主，
           // 多一个 class 就等于渲染结果与直接 new 不一致（E0 判据）
           if (node.id) { el.setAttribute('data-yr-id', String(node.id)); }
+          // 节点自带 layout 就先把尺寸落到宿主上，再让控件挂上去量。
+          // 表格、分页条这类控件是"mount 时就按宿主宽度算列宽"的，晚一步设宽就是零宽。
+          if (node.layout && typeof node.layout.w === 'number') {
+            el.style.width = node.layout.w + 'px';
+            el.style.height = node.layout.h + 'px';
+            if (typeof node.layout.x === 'number') {
+              el.style.left = node.layout.x + 'px';
+              el.style.top = node.layout.y + 'px';
+            }
+          }
           parent.appendChild(el);
           var rec = { id: node.id, type: node.type, el: el, inst: null };
           made.push(rec);

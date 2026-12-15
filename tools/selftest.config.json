@@ -78,6 +78,13 @@
       "ok": "全部通过 / 共 (\\d+) 项",
       "why": "update(nextProps)：宿主与实例不变、选项增量合并、不发 change、焦点与光标归位、连更不涨节点"
     },    {
+      "name": "画布 canvas",
+      "page": "dev/canvas-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "E1：节点摆位、加进分组、换父防成环、吸附与网格、缩放、键盘微调、设计/预览两态"
+    },
+    {
       "name": "富文本 XSS",
       "page": "dev/editor-xss.html",
       "query": "",

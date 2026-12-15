@@ -23,7 +23,7 @@
 | `make-fixtures.ps1` | 由 `testdata\**\*.json` 派生 `.json.js` 孪生与 `index.json`；`-Check` 只验是否同步（给 CI） | **已实现** |
 | `check-global.ps1` | 全球化门禁（静态）：`src\` 里零外部请求、CSS 无绝对路径、无 cookie/session 状态、时间只走 UTC；`-List` 打规则与允许清单 | **已实现** |
 | `check-global.config.json` | 全球化配置：扫描目录、允许的外部域名、四条规则（id / 说明 / 作用范围 / 正则 / 例外含理由）。**加例外改这里不改脚本** | **已实现** |
-| `selftest.ps1` | 一键盘页面自检：无头打开 14 个自检页，抠出"全过"那句与项数，出一张表；`-Only` 过滤、`-List` 只看清单 | **已实现** |
+| `selftest.ps1` | 一键盘页面自检：无头打开 15 个自检页，抠出"全过"那句与项数，出一张表；`-Only` 过滤、`-List` 只看清单 | **已实现** |
 | `selftest.config.json` | 页面清单与判定：每页一条 `ok` 正则（匹配到才算过），外加浏览器候选与等待时间。**加一页只改这里** | **已实现** |
 | `packer\packer.html` | 分批组包页面（选控件 → 出 `packs\*.json`），单文件自包含 | **已实现** |
 
@@ -233,7 +233,7 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 
 ## 页面自检一键盘（`selftest.ps1`）
 
-仓库里有 14 个自检页、合计 **505 条断言**，以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
+仓库里有 15 个自检页、合计 **533 条断言**，以前得一页页手动打开、自己看页头那行字，触发参数还各不相同（`?selftest=1`、`?run=1&report=1`、有的不带参数自动跑）。现在一条命令：
 
 ```powershell
 powershell -File tools\selftest.ps1           # 全跑，出一张表，有败项返回 1
@@ -249,12 +249,15 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
   ✓ 容器 container     57 项  dev/container-test.html
   ✓ 桌面 desk          21 项  dev/desk-test.html
   ✓ 页面 schema        12 项  dev/page-test.html
-  ✓ 元数据 meta         17 项  dev/meta-test.html
+  ✓ 元数据 meta         18 项  dev/meta-test.html
+  ✓ 属性面板 panel       26 项  dev/panel-test.html
+  ✓ 增量更新 update      70 项  dev/update-test.html
+  ✓ 画布 canvas        28 项  dev/canvas-test.html
   ✓ 富文本 XSS         23 项  dev/editor-xss.html
   ✓ 全球化 i18n        20 项  dev/i18n-test.html
   ✓ API 文档           13 项  api/api.html
   ✓ 打包器             23 项  tools/packer/packer.html
-页面自检全绿：14 页、505 项断言。
+页面自检全绿：15 页、533 项断言。
 ```
 
 三个实现取舍：
