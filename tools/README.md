@@ -12,7 +12,7 @@
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
 | `check-all.ps1` | 一键自检：风格 → 许可 → 组包 → 体积，四环串起来跑，末尾汇总哪环没过 | **已实现** |
-| `gen-api.ps1` | 从 JSDoc 生成 `api\index.json` 与模块页 | 待写 |
+| `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-ext.ps1` | 校验已发布扩展点 id 未被移除 | 待写 |
 | `bench.ps1` | 跑固定性能场景，与 `bench-out\baseline.json` 比对（劣化 >10% 失败） | 待写 |
 | `make-fixtures.ps1` | 生成静态测试 JSON（0 行 / 1 行 / 50 行 / 10000 行 / 脏数据 / 多语言） | 待写 |
@@ -77,7 +77,38 @@ powershell -File tools\pack.ps1 -ExportControls
 
 覆盖表只影响那一个控件的告警，其余 20 个分片照样守 40 KB 的线，信号不会被整体抬高掩盖。
 
+## 生成 API 元数据（`gen-api.ps1`）
+
+```powershell
+# 生成 api\index.json + api\mod\*.json + api\api.json.js（api\ 是产物，别手改）
+powershell -File tools\gen-api.ps1
+
+# 文档门禁：公开成员缺说明、@param 缺说明就返回 1（可串进 CI）
+powershell -File tools\gen-api.ps1 -Check
+
+# 顺带出 api\yr-ui.d.ts（给用 TypeScript 的第三方）
+powershell -File tools\gen-api.ps1 -Dts
+```
+
+源码是唯一真相（`docs\API文档与查询.md`）：成员从代码结构里认（`X.prototype.m = function` / `X.m = function`），
+事件从 `emit(self, 'name', { payload })` 里认，说明与参数含义只取紧贴在成员上面的 JSDoc 块。只认七个子集标签：
+`@param` / `@returns` / `@fires` / `@example` / `@since` / `@deprecated` / `@internal`。下划线开头的成员和 `@internal` 的不进公开文档。
+
+三件踩过的坑：
+
+1. **文件头是 `/*!` 不是 `/**`**，正则只写 `/**` 会把 21 个控件的文件头全扫空，报「没扫到任何控件模块」。
+2. **PowerShell 的 `-match` 默认不分大小写**，`[A-Z]\w*` 会匹配到 `pad2` 这种小写工具函数，构造器名得写 `(?-i:...)`。
+3. **`@param` 的类型可以跨行**（对象字面量常写成三行），解析到半截要留着、把后续行拼回来重试，否则参数直接丢。
+
+另外 JSDoc 的续行不能一股脑当描述——`@example` 下面的示例代码就这么混进过 `desc`。
+
+关键词倒排（`kw`）在生成期切好，运行期只查表：中文按**二字滑窗**（只在连续汉字段内切，不跨标点），英文按词转小写，
+停用词读 `i18n\stopwords.zh-CN.json`，同义词读 `i18n\synonyms.zh-CN.json` 并**在生成期展开一次**。
+只出现过一次、又不在任何成员名里的二字词会被剪掉——那多半是「中行」「据的」这类滑窗碎片，留着只涨体积不涨召回。
+
 ## 截图（`shot.ps1`）
+
+
 
 ```powershell
 # 自检页截图，输出路径写相对仓库根目录即可（脚本自己转绝对路径）

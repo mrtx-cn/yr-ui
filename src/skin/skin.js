@@ -8,6 +8,7 @@
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
+// 皮肤：亮色 ios / 暗色 dm 两套主题的切换、跟随系统、按域批量换肤。
 (function (global) {
   'use strict';
 

@@ -8,6 +8,7 @@
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
+// 公共工具：DOM 片段与转义、编号与字节格式化、事件派发、内联 SVG 图标表。
 (function (global) {
   'use strict';
 

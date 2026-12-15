@@ -5,6 +5,11 @@
 ## [Unreleased]
 
 ### Added
+- `tools\gen-api.ps1`：**API 元数据生成器**（`docs\API文档与查询.md` 的落地）。读 `src\<group>\<id>.js` 的 JSDoc 与代码结构，产出 `api\index.json`（模块清单 + 成员名 + 生成期切好的关键词倒排）、`api\mod\<id>.json`（单模块完整说明，点开才取）、`api\api.json.js`（`file://` 注水版），`-Dts` 另出 `api\yr-ui.d.ts`，`-Check` 是文档门禁（公开成员缺说明、`@param` 缺说明即返回 1）。成员从 `X.prototype.m = function` / `X.m = function` 认，**事件从 `emit(self, 'name', { payload })` 认**（payload 的键就是事件携带字段），只认七个子集标签 `@param` / `@returns` / `@fires` / `@example` / `@since` / `@deprecated` / `@internal`，下划线成员与 `@internal` 不进公开文档。
+- `i18n\stopwords.zh-CN.json` / `i18n\synonyms.zh-CN.json`：中文切词的停用词表与同义词表，都是数据文件，改完重跑脚本即可；同义词在**生成期展开一次**，运行期不查表。中文按二字滑窗切（只在连续汉字段内切，不跨标点），英文按词转小写，只出现一次且不在成员名里的二字词剪掉（那是「中行」「据的」这类碎片）。
+- `api\` 首批产物：**21 个模块 / 336 条成员 / 587 个关键词**，hash `515cbe82`。`index.json` 56.0 KB（gz **10.3 KB**）、21 个模块分片原始 49.6 KB（逐个 gzip 合计 21.9 KB，最大 `grid` 3.21 KB）、`api.json.js` gz 23.2 KB、`yr-ui.d.ts` 515 行 gz 7.81 KB。文档站首次打开预算 30 KB 的数据侧只占 13.5 KB。
+- `src\core\core.js` / `util.js` / `src\skin\skin.js`：文件头各补一句模块说明。这三个是命名空间模块，原先只有 `yrui · core` 这种标题行，文档门禁判「模块缺说明」——按「源码是唯一真相」的原则补在源码里，不在生成器里塞特例。
+- `tools\README.md`：`gen-api.ps1` 从「待写」转「已实现」，补用法、七标签范围与三个踩过的坑（文件头是 `/*!` 不是 `/**`、PowerShell 的 `-match` 默认不分大小写、`@param` 类型可跨行）；`docs\API文档与查询.md` 第六节换成实测数字、第八节验收清单按生成器/文档站两侧分开勾。
 - `tools\shot.ps1` + `tools\shot.config.json`：**Edge 无头截图脚本**，入参 `-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`，浏览器候选路径与公共参数读配置（脚本里不写死）。`-Out` 可以写相对仓库根目录的路径，脚本自己转绝对路径、先建目录、删旧图、独立 `--user-data-dir`、等进程真退、再按「文件在不在、字节数是否为零」判成败，失败时把 Edge 原始输出一并打出来。退出码 `0` / `1`。
 - `tools\pack.config.json`：新增 `chunkWarnOverrides`（按控件的单片告警线覆盖），`grid` 定 56 KB；`tools\pack.ps1` 取覆盖值判告警，其余 20 个分片仍守 `chunkWarnKB` 的 40 KB 线。grid 一整套表格 52.18 KB 是天生大，拆不拆属架构决定，不能天天红一次把信号耗掉。
 - `tools\README.md`：补截图用法与两条实测坑（`--screenshot` 只认绝对路径、`&` 调 GUI 程序不等进程），补 `chunkWarnOverrides` 的说明。
