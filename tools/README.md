@@ -5,7 +5,8 @@
 | 脚本 | 作用 | 状态 |
 |---|---|---|
 | `check-license.ps1` | 许可与供应链自检：LICENSE 主体、`vendor\SOURCES.md` 登记与 sha256、`src\` 文件头、`dist\` 是否误入库 | **已实现** |
-| `check-style.ps1` | 代码风格自检：20 条禁止规则（eval / innerHTML / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 / BOM / CRLF 等） | **已实现** |
+| `check-style.ps1` | 代码风格自检：逐行正则 18 条（eval / 硬编码颜色尺寸 / `!important` / 全局选择器 / 左侧属性 / Tab / 行长 等）+ 语义校验 5 条（HTML 写入点 JS10–JS13、本地存储 JS09）| **已实现** |
+| `check-style.config.json` | 语义校验配置：`esc()` 函数名白名单、`storageKeys.allow` 键前缀、`maxExprLines`。**改配置不改脚本** | **已实现** |
 | `check-modern.ps1` | 现代性门禁：IE 痕迹 / 打包依赖 / 多余前缀，外加"用到的 CSS·JS 特性 → Firefox 最低版本"对照壳内核（现 152）；`-List` 打全表 | **已实现** |
 | `check-modern.config.json` | 现代性配置：壳内核版本、禁用规则与例外（文件 + 行内正则 + 理由）、特性版本表。**换内核只改这里** | **已实现** |
 | `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
@@ -240,9 +241,9 @@ powershell -File tools\bench.ps1 -Quiet
 2. **`abs` 绝对容差不是放水。** 无头下 FCP/LCP 对齐到帧，84→92 就是一次抖动；主题切换本身 0.1 ms 级，10% 才 0.01 ms，比计时器分辨率还小。两个容差**都超**才判失败，具体数值在配置里可调。
 3. **结果表的行必须稳定。** 探针在拿不到帧时也照样输出那几行（值记 `-1` 显示"未采到"），否则同一页两次 dump 出的行数不同，比对会退化成"新增/缺失"的噪声。
 
-## 风格自检的豁免机制（两层底座 + 行内逃生口）
+## 风格自检的豁免机制（两层底座 + 语义自证 + 行内逃生口）
 
-20 条规则默认对 `src\` 下所有 `.js` / `.css` 生效，只有两处按职责豁免，且写死在脚本里、不可配置：
+逐行正则 18 条默认对 `src\` 下所有 `.js` / `.css` 生效，只有两处按职责豁免，且写死在脚本里、不可配置：
 
 | 文件 | 豁免规则 | 理由 |
 |---|---|---|
@@ -251,12 +252,39 @@ powershell -File tools\bench.ps1 -Quiet
 
 控件 CSS（`src\<control>\*.css`）一条都不豁免。**不许把令牌往控件 CSS 里挪来"绕过"检查。**
 
-第三类是行内逃生口：某一行确实必须破例时，在该行写上 `yr-style-ok <规则号>` 注释（如 `// yr-style-ok JS09 仅存主题`）。脚本命中该行时视为已人工确认并放行。用在 `innerHTML` 只喂常量表、`localStorage` 只存主题这类"规则无法自证、只能人工看"的地方；没有注释说明理由的逃生口，评审时按违规处理。
+### 语义校验（JS09–JS13）：能自证就放行
 
-## 两个坑（已在本机踩过）
+原来 `localStorage`（JS09）和 `innerHTML =`（JS10）只是"命中就提示、要人看一眼"。现在改成看**表达式本身能不能证明安全**，白名单在 `tools\check-style.config.json`：
+
+| 落点 | 自动放行的条件 | 不放行时 |
+|---|---|---|
+| JS09 `localStorage/sessionStorage` | 键前缀在 `storageKeys.allow` 里（现为 `yrui.theme` / `yrui.scale` / `yrui.lang` / `yrui.grid.`） | 报违规，先登记用途或行内写 `yr-style-ok JS09 + 理由` |
+| JS10 `innerHTML =` | 模板插值全部过 `esc()`；拼接每段是字面量或 `esc()` 结果；纯字面量 | 同上（JS10） |
+| JS11 `insertAdjacentHTML(pos, html)` | 同 JS10 | 同上 |
+| JS12 `outerHTML =` | 同 JS10 | 同上 |
+| JS13 `iframe.srcdoc =` | 同 JS10 | 同上 |
+
+`esc()` 的具体函数名（`esc` / `escHtml` / `UI.util.esc` / `util.esc`）也在配置里，加新别名改 `esc.names` 即可。多行模板会一直读到括号引号收口，最多 `maxExprLines`（默认 24）行。
+
+跑完会多打一行：`语义校验：HTML 写入点与本地存储 N 处（自证 X / 人工登记 Y）`。**Y 涨了就说明又多了人工豁免，要复盘。**
+
+第三类是行内逃生口：某一行确实必须破例时，在该行写上 `yr-style-ok <规则号> <理由>`（如 `// yr-style-ok JS09 仅存主题`）。用在 `innerHTML` 只喂常量表、存储键由调用方传入这类"规则无法自证"的地方；没有理由的逃生口，评审时按违规处理。
+
+## 启动器不写死（`check-all.ps1` / `check-license.ps1`）
+
+有些机器 PATH 里没有 `powershell`、`git` 这两个命令（本机就踩到过：`The term 'powershell' is not recognized`），所以：
+
+- `check-all.ps1` 依次找 `$PSHOME\powershell.exe` → `$PSHOME\pwsh.exe` → `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` → `Get-Command`；要指定就设环境变量 `YRUI_PS`。
+- `check-license.ps1` 找 `git` 的顺序是 `YRUI_GIT` → `%ProgramFiles%\Git\{cmd,bin}\git.exe` → `%ProgramFiles(x86)%` → `Get-Command`；都没有就退回查 `.gitignore` 有没有排除 `dist\`，并打一条 `[--]` 说明，不硬失败。
+- `pack.ps1` 同理，`pack.config.json` 的 `nodeCandidates` 里就带一条裸 `node` 走 PATH。
+
+**原则**：工具位置属于"这台机器的环境"，属于配置；脚本里只留解析顺序。
+
+## 三个坑（已在本机踩过）
 
 1. **.ps1 必须存成带 BOM 的 UTF-8**。Windows PowerShell 5.1 默认按 ANSI(936) 读脚本，没有 BOM 时中文注释会变乱码，连引号都会被误判成语法错误，报一堆莫名其妙的 `Missing ')'`。改脚本时注意保持 BOM。
 2. **读中文文本文件要显式指定 UTF-8**。`Get-Content` 在 5.1 下按系统代码页读，`LICENSE`、`SOURCES.md` 这类 UTF-8 无 BOM 的文件会读成乱码，导致"版权主体找不到"这种假失败。脚本里统一用 `[System.IO.File]::ReadAllLines($p, [Text.Encoding]::UTF8)`。
+3. **5.1 的 `$Matches` 没有 `Index` / `Length`**。想拿"命中在第几列"必须用 `[regex]::Match($s, $pat)` 的 `.Index` / `.Length`；用 `-match` 再读 `$Matches.Index` 在 5.1 下取到 `$null`，等于从第 0 列切，切片位置会整体错位（语义校验第一版就这么错的：`el.innerHTML` 被从 `HTML` 处切开）。
 
 ## CI（`.github\workflows\gates.yml`）
 
@@ -280,4 +308,4 @@ npm install --no-save terser esbuild   →  check-all.ps1（六环）
 - [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（六环全绿才允许提交）
 - [x] 现代性门禁 `check-modern.ps1`：IE 痕迹 / 多余前缀 / 特性版本对照壳内核，规则与版本表在 `check-modern.config.json`
 - [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常六环不该为它变慢，发版前单独跑
-- [ ] `check-style.ps1` 的 JS09/JS10 目前只提示，后续可结合 `util.esc` 调用链做更准的判断
+- [x] `check-style.ps1` 的 JS09/JS10 从"只提示"升级成语义校验（插值过 `esc()` / 键前缀白名单自动放行，JS11–JS13 补齐 `insertAdjacentHTML`/`outerHTML`/`srcdoc` 三个同类落点），白名单落在 `check-style.config.json`

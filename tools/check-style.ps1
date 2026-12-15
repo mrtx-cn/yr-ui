@@ -8,6 +8,12 @@
 #        powershell -File tools\check-style.ps1 -List      # 只列规则，不检查
 #        powershell -File tools\check-style.ps1 -MaxLine 100
 # 注意：这是"拦明显错误"的粗筛，不是编译器。全过不等于代码一定对。
+#
+# 两类检查：
+#   1. 逐行规则（JS01–JS08、CSS01–CSS10）：正则命中即违规，粗筛。
+#   2. 语义校验（JS09–JS13）：HTML 写入点与本地存储。不再一律"人工确认"，能自证
+#      的自动放行（模板插值全过 esc()、键前缀在白名单），其余必须在行内写
+#      `yr-style-ok <规则号>` 并说明理由。白名单在 tools\check-style.config.json。
 # =====================================================================
 [CmdletBinding()]
 param(
@@ -20,6 +26,18 @@ $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if (-not (Test-Path -LiteralPath (Join-Path $root 'docs'))) { $root = (Get-Location).Path }
 $srcDir = Join-Path $root 'src'
 
+# ---------------- 语义校验白名单（配置驱动） ----------------
+$cfgPath = Join-Path $root 'tools\check-style.config.json'
+if (-not (Test-Path -LiteralPath $cfgPath)) {
+    Write-Host "找不到语义校验配置：$cfgPath" -ForegroundColor Red
+    exit 1
+}
+$cfg = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+$escNames = @($cfg.esc.names)
+$storageAllow = @($cfg.storageKeys.allow | ForEach-Object { [string]$_.prefix })
+$maxExprLines = 24
+if ($cfg.maxExprLines) { $maxExprLines = [int]$cfg.maxExprLines }
+
 # ---------------- 规则表 ----------------
 # Scope: js / css / both
 $Rules = @(
@@ -31,8 +49,6 @@ $Rules = @(
     @{ Id = 'JS06'; Scope = 'js';  Pattern = '\b(Array|Object|String|Number|Boolean|Function|Date|RegExp|Promise|Map|Set|WeakMap|WeakSet|Element|HTMLElement|Node|Event|EventTarget|Document|Window|Math|JSON)\.prototype\s*\.?\s*\w*\s*='; Msg = '禁止修改原生原型（自家构造器的 prototype 不算）' }
     @{ Id = 'JS07'; Scope = 'js';  Pattern = '\balert\s*\(|\bconfirm\s*\(';        Msg = '禁用 alert/confirm（APP 壳不支持，用 dialog 控件）' }
     @{ Id = 'JS08'; Scope = 'js';  Pattern = 'console\.log\s*\(';                  Msg = 'src\ 里不许留 console.log（可用 [YRUI] 前缀的 error/warn）' }
-    @{ Id = 'JS09'; Scope = 'js';  Pattern = 'localStorage';                       Msg = 'localStorage 只允许存主题/列宽/语言，此处需人工确认' }
-    @{ Id = 'JS10'; Scope = 'js';  Pattern = 'innerHTML\s*=';                      Msg = 'innerHTML 赋值需人工确认：插值必须过 util.esc()' }
     @{ Id = 'CSS01'; Scope = 'css'; Pattern = '#[0-9a-fA-F]{3,8}\b';                Msg = '控件 CSS 不许写死颜色，用 var(--yr-*)' }
     @{ Id = 'CSS02'; Scope = 'css'; Pattern = 'rgba?\s*\(';                        Msg = '控件 CSS 不许写死 rgb/rgba，用令牌' }
     @{ Id = 'CSS03'; Scope = 'css'; Pattern = 'hsla?\s*\(';                        Msg = '控件 CSS 不许写死 hsl/hsla，用令牌' }
@@ -45,10 +61,22 @@ $Rules = @(
     @{ Id = 'CSS10'; Scope = 'css'; Pattern = 'expression\s*\(';                     Msg = 'CSS 表达式属历史漏洞，禁用' }
 )
 
+# 语义校验规则：不靠行内正则判死，靠"能不能自证"（见文件头注释）
+$SemanticRules = @(
+    @{ Id = 'JS09'; Msg = 'localStorage/sessionStorage：键前缀须在 check-style.config.json 的 storageKeys.allow 内，否则要 yr-style-ok + 理由' }
+    @{ Id = 'JS10'; Msg = 'innerHTML 赋值：模板插值必须过 esc()；来自变量或常量表的要 yr-style-ok + 理由' }
+    @{ Id = 'JS11'; Msg = 'insertAdjacentHTML：同 JS10（插的是 HTML，不能当文本看）' }
+    @{ Id = 'JS12'; Msg = 'outerHTML 赋值：同 JS10' }
+    @{ Id = 'JS13'; Msg = 'iframe srcdoc 赋值：同 JS10' }
+)
+
 if ($List) {
-    Write-Host "YRUI 风格自检规则（共 $($Rules.Count) 条）：" -ForegroundColor Cyan
+    Write-Host "YRUI 风格自检规则（逐行正则 $($Rules.Count) 条 + 语义校验 $($SemanticRules.Count) 条）：" -ForegroundColor Cyan
     foreach ($r in $Rules) {
         "{0,-6} [{1,-3}] {2}" -f $r.Id, $r.Scope, $r.Msg | Write-Host
+    }
+    foreach ($r in $SemanticRules) {
+        "{0,-6} [语义] {1}" -f $r.Id, $r.Msg | Write-Host
     }
     exit 0
 }
@@ -74,6 +102,131 @@ if ($targets.Count -eq 0) {
 $violations = New-Object System.Collections.Generic.List[string]
 $fileCount = 0
 $lineCount = 0
+$semanticPass = 0   # 能自证、自动放行的（插值全过 esc / 键前缀在白名单）
+$semanticAck = 0    # 靠 yr-style-ok 人工登记放行的
+
+# ---------------- 语义校验用的小工具 ----------------
+
+function Test-Closed([string]$s) {
+    # 这段 JS 片段是否"收口"：括号、引号、模板都没开着。用来决定要不要继续往下吃行。
+    # 不做完整解析——够用即可，误判的代价是多看几行，不会错判成通过。
+    $depth = 0
+    $q = [char]0
+    $i = 0
+    while ($i -lt $s.Length) {
+        $ch = $s[$i]
+        if ($q -ne [char]0) {
+            if ($ch -eq '\') { $i += 2; continue }
+            if ($ch -eq $q) { $q = [char]0 }
+            $i++
+            continue
+        }
+        if ($ch -eq "'" -or $ch -eq '"' -or $ch -eq '`') { $q = $ch; $i++; continue }
+        if ($ch -eq '(' -or $ch -eq '[' -or $ch -eq '{') { $depth++ }
+        elseif ($ch -eq ')' -or $ch -eq ']' -or $ch -eq '}') { $depth-- }
+        $i++
+    }
+    return ($depth -le 0 -and $q -eq [char]0)
+}
+
+function Get-RhsText {
+    # 从 (StartLine, StartCol) 起取一个表达式：直到片段收口或吃满 MaxLines 行
+    param([string[]]$Lines, [int]$StartLine, [int]$StartCol, [int]$MaxLines)
+    $sb = New-Object Text.StringBuilder
+    $i = $StartLine
+    $used = 0
+    while ($i -lt $Lines.Count -and $used -lt $MaxLines) {
+        $chunk = $Lines[$i]
+        if ($i -eq $StartLine -and $StartCol -gt 0) {
+            $col = [Math]::Min($StartCol, $chunk.Length)
+            $chunk = $chunk.Substring($col)
+        }
+        [void]$sb.Append($chunk)
+        if (Test-Closed $sb.ToString()) { break }
+        [void]$sb.Append("`n")
+        $i++
+        $used++
+    }
+    return $sb.ToString()
+}
+
+function Get-SinkVerdict {
+    # HTML 写入点能不能自证：插值全过 esc() 或纯字面量 → 通过；否则要人工登记
+    param([string]$Expr, [string[]]$EscNames)
+    $e = $Expr.Trim()
+    if ($e.EndsWith(';')) { $e = $e.Substring(0, $e.Length - 1).Trim() }
+    $interps = [regex]::Matches($e, '\$\{((?:[^{}]|\{[^{}]*\})*)\}')
+    if ($interps.Count -gt 0) {
+        $raw = @()
+        foreach ($m in $interps) {
+            $inner = $m.Groups[1].Value
+            $ok = $false
+            foreach ($p in $EscNames) {
+                if ([regex]::IsMatch($inner, $p)) { $ok = $true; break }
+            }
+            if (-not $ok) { $raw += ($inner.Trim()) }
+        }
+        if ($raw.Count -gt 0) {
+            return @{ Ok = $false; Why = ('模板插值没过 esc()：' + ($raw -join ' / ')) }
+        }
+        return @{ Ok = $true; Why = '插值全部过 esc()' }
+    }
+    $isPlain = ($e -match "^'(?:[^'\\]|\\.)*'$") -or ($e -match '^"(?:[^"\\]|\\.)*"$')
+    if (-not $isPlain -and $e.StartsWith('`') -and $e.EndsWith('`')) { $isPlain = $true }
+    if ($isPlain) { return @{ Ok = $true; Why = '纯字面量' } }
+
+    # 字符串拼接：每一段要么是字面量、要么过 esc()，才算自证
+    $parts = Split-TopPlus $e
+    if ($parts.Count -gt 1) {
+        foreach ($seg in $parts) {
+            $s2 = $seg.Trim()
+            if (-not $s2) { continue }
+            $segPlain = ($s2 -match "^'(?:[^'\\]|\\.)*'$") -or ($s2 -match '^"(?:[^"\\]|\\.)*"$')
+            if ($segPlain) { continue }
+            $segOk = $false
+            foreach ($p in $EscNames) {
+                if ([regex]::IsMatch($s2, $p)) { $segOk = $true; break }
+            }
+            if (-not $segOk) {
+                return @{ Ok = $false; Why = ('拼接段未过 esc()：' + $s2) }
+            }
+        }
+        return @{ Ok = $true; Why = '拼接各段均为字面量或 esc() 结果' }
+    }
+    return @{ Ok = $false; Why = '值来自变量或函数返回值，脚本无法证明已转义' }
+}
+
+function Split-TopPlus([string]$s) {
+    # 按顶层 + 切段（跳过引号、模板、括号内部）
+    $out = New-Object System.Collections.Generic.List[string]
+    $depth = 0
+    $q = [char]0
+    $buf = New-Object Text.StringBuilder
+    $i = 0
+    while ($i -lt $s.Length) {
+        $ch = $s[$i]
+        if ($q -ne [char]0) {
+            [void]$buf.Append($ch)
+            if ($ch -eq '\' -and $i + 1 -lt $s.Length) { [void]$buf.Append($s[$i + 1]); $i += 2; continue }
+            if ($ch -eq $q) { $q = [char]0 }
+            $i++
+            continue
+        }
+        if ($ch -eq "'" -or $ch -eq '"' -or $ch -eq '`') { $q = $ch; [void]$buf.Append($ch); $i++; continue }
+        if ($ch -eq '(' -or $ch -eq '[' -or $ch -eq '{') { $depth++ }
+        elseif ($ch -eq ')' -or $ch -eq ']' -or $ch -eq '}') { $depth-- }
+        if ($ch -eq '+' -and $depth -eq 0) {
+            $out.Add($buf.ToString())
+            [void]$buf.Clear()
+            $i++
+            continue
+        }
+        [void]$buf.Append($ch)
+        $i++
+    }
+    $out.Add($buf.ToString())
+    return , $out
+}
 
 foreach ($f in $targets) {
     $fileCount++
@@ -136,6 +289,78 @@ foreach ($f in $targets) {
     }
 }
 
+# ---------------- 语义校验（JS09–JS13）：HTML 写入点与本地存储 ----------------
+$jsTargets = @($targets | Where-Object { $_.Extension -eq '.js' })
+foreach ($f in $jsTargets) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    $lines = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8) -split "`n"
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        $trim = $line.TrimStart()
+        if ($trim.StartsWith('//') -or $trim.StartsWith('*') -or $trim.StartsWith('/*')) { continue }
+        $no = $i + 1
+
+        # --- HTML 写入点：innerHTML / outerHTML / insertAdjacentHTML / srcdoc
+        $sinkId = ''
+        $startCol = 0
+        # 注意：Windows PowerShell 5.1 的 $Matches 没有 Index/Length，必须用 [regex]::Match
+        $mSink = [regex]::Match($line, '(?<![=!<>])(innerHTML|outerHTML)\s*=(?!=)\s*')
+        if ($mSink.Success) {
+            $sinkId = if ($mSink.Groups[1].Value -eq 'outerHTML') { 'JS12' } else { 'JS10' }
+            $startCol = $mSink.Index + $mSink.Length
+        } else {
+            $mIA = [regex]::Match($line, 'insertAdjacentHTML\s*\(\s*(?:''[^'']*''|"[^"]*")\s*,\s*')
+            if ($mIA.Success) {
+                $sinkId = 'JS11'
+                $startCol = $mIA.Index + $mIA.Length
+            } else {
+                $mSD = [regex]::Match($line, '\.srcdoc\s*=(?!=)\s*')
+                if ($mSD.Success) {
+                    $sinkId = 'JS13'
+                    $startCol = $mSD.Index + $mSD.Length
+                }
+            }
+        }
+        if ($sinkId) {
+            $rhs = Get-RhsText -Lines $lines -StartLine $i -StartCol $startCol -MaxLines $maxExprLines
+            $v = Get-SinkVerdict -Expr $rhs -EscNames $escNames
+            if ($v.Ok) {
+                $semanticPass++
+            } elseif ($line.Contains('yr-style-ok') -and $line.Contains($sinkId)) {
+                $semanticAck++
+            } else {
+                $violations.Add("$rel`:$no : [$sinkId] $($v.Why)")
+            }
+            continue
+        }
+
+        # --- 本地存储：Key 前缀在白名单内自动放行
+        if ($line -match '\b(localStorage|sessionStorage)\b') {
+            $keyExpr = ''
+            $km = [regex]::Match($line, '(?:localStorage|sessionStorage)\s*\.\s*(?:set|get|remove)Item\s*\(\s*(?<k>[^,)]*)')
+            if ($km.Success) { $keyExpr = $km.Groups['k'].Value.Trim() }
+            $proved = $false
+            if ($keyExpr) {
+                $lm = [regex]::Match($keyExpr, "'([^']*)'|""([^""]*)""")
+                if ($lm.Success) {
+                    $lit = if ($lm.Groups[1].Success) { $lm.Groups[1].Value } else { $lm.Groups[2].Value }
+                    foreach ($p in $storageAllow) {
+                        if ($lit.StartsWith($p)) { $proved = $true; break }
+                    }
+                }
+            }
+            if ($proved) {
+                $semanticPass++
+            } elseif ($line.Contains('yr-style-ok') -and $line.Contains('JS09')) {
+                $semanticAck++
+            } else {
+                $why = if ($keyExpr) { '键 ' + $keyExpr + ' 未在 storageKeys.allow 里登记' } else { '未用 setItem/getItem/removeItem 形式，无法判定用途' }
+                $violations.Add("$rel`:$no : [JS09] $why（登记进 tools\check-style.config.json，或行内写 yr-style-ok JS09 + 理由）")
+            }
+        }
+    }
+}
+
 Write-Host ('-' * 62) -ForegroundColor DarkGray
 if ($violations.Count -gt 0) {
     Write-Host "风格自检失败：$fileCount 个文件 / $lineCount 行，$($violations.Count) 项违规" -ForegroundColor Red
@@ -147,6 +372,7 @@ if ($violations.Count -gt 0) {
     exit 1
 }
 
+$semTotal = $semanticPass + $semanticAck
 Write-Host "风格自检通过：$fileCount 个文件 / $lineCount 行，0 项违规" -ForegroundColor Green
-Write-Host '提示：JS09/JS10 两类命中需人工确认，脚本只提示不判断语义。' -ForegroundColor DarkGray
+Write-Host "语义校验：HTML 写入点与本地存储 $semTotal 处（自证 $semanticPass / 人工登记 $semanticAck）" -ForegroundColor DarkGray
 exit 0

@@ -27,6 +27,27 @@ if (-not (Test-Path -LiteralPath (Join-Path $root 'docs'))) {
 
 $steps = New-Object System.Collections.Generic.List[object]
 
+# 启动器：不同机器 PATH 不一样（有的机器没有 powershell 这个命令），逐级回退。
+# 需要指定就用环境变量 YRUI_PS 指向 powershell.exe / pwsh.exe，脚本里不写死路径。
+function Resolve-PsExe {
+    if ($env:YRUI_PS -and (Test-Path -LiteralPath $env:YRUI_PS)) { return $env:YRUI_PS }
+    $cand = @()
+    if ($PSHOME) {
+        $cand += (Join-Path $PSHOME 'powershell.exe')
+        $cand += (Join-Path $PSHOME 'pwsh.exe')
+    }
+    if ($env:SystemRoot) { $cand += (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') }
+    foreach ($c in $cand) {
+        if ($c -and (Test-Path -LiteralPath $c)) { return $c }
+    }
+    foreach ($n in @('powershell', 'pwsh')) {
+        $g = Get-Command $n -ErrorAction SilentlyContinue
+        if ($g) { return $g.Source }
+    }
+    throw '找不到 PowerShell 启动器：请设 YRUI_PS 指向 powershell.exe 或 pwsh.exe'
+}
+$psExe = Resolve-PsExe
+
 $script:lastCode = 0
 function Step([string]$name, [scriptblock]$work) {
     Write-Host ''
@@ -52,19 +73,19 @@ $extScript = Join-Path $root 'tools\check-ext.ps1'
 $packScript = Join-Path $root 'tools\pack.ps1'
 $sizeScript = Join-Path $root 'tools\check-size.ps1'
 
-Step '风格门禁' { & powershell -NoProfile -File $styleScript }
-Step '许可门禁' { & powershell -NoProfile -File $licenseScript }
-Step '现代性门禁' { & powershell -NoProfile -File $modernScript }
-Step '扩展点门禁' { & powershell -NoProfile -File $extScript }
+Step '风格门禁' { & $psExe -NoProfile -File $styleScript }
+Step '许可门禁' { & $psExe -NoProfile -File $licenseScript }
+Step '现代性门禁' { & $psExe -NoProfile -File $modernScript }
+Step '扩展点门禁' { & $psExe -NoProfile -File $extScript }
 if (-not $SkipPack) {
     if ($Only) {
-        Step ("组包（$Only）") { & powershell -NoProfile -File $packScript -Only $Only }
+        Step ("组包（$Only）") { & $psExe -NoProfile -File $packScript -Only $Only }
     }
     else {
-        Step '组包' { & powershell -NoProfile -File $packScript }
+        Step '组包' { & $psExe -NoProfile -File $packScript }
     }
 }
-Step '体积门禁' { & powershell -NoProfile -File $sizeScript }
+Step '体积门禁' { & $psExe -NoProfile -File $sizeScript }
 
 Write-Host ''
 Write-Host ('-' * 62) -ForegroundColor DarkGray

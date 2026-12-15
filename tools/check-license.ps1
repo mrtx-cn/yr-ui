@@ -151,9 +151,49 @@ else {
 $distDir = Join-Path $root 'dist'
 $gitDir = Join-Path $root '.git'
 if ((Test-Path -LiteralPath $distDir) -and (Test-Path -LiteralPath $gitDir)) {
-    $tracked = & git -C $root ls-files -- 'dist/*' 2>$null
-    if ($tracked) {
-        $fail.Add("dist\ 下有 $($tracked.Count) 个文件被 Git 跟踪，产物不许入库（.gitignore 已排除）")
+    # 有的机器 PATH 里没有 git（也可用 YRUI_GIT 指定），找不到就退回查 .gitignore，不硬失败
+    $gitExe = $null
+    if ($env:YRUI_GIT -and (Test-Path -LiteralPath $env:YRUI_GIT)) { $gitExe = $env:YRUI_GIT }
+    if (-not $gitExe -and $env:ProgramFiles) {
+        foreach ($c in @('Git\cmd\git.exe', 'Git\bin\git.exe')) {
+            $p = Join-Path $env:ProgramFiles $c
+            if (Test-Path -LiteralPath $p) { $gitExe = $p; break }
+        }
+    }
+    if (-not $gitExe -and ${env:ProgramFiles(x86)}) {
+        $p = Join-Path ${env:ProgramFiles(x86)} 'Git\cmd\git.exe'
+        if (Test-Path -LiteralPath $p) { $gitExe = $p }
+    }
+    # 用户级安装与 GitHub Desktop 自带的 git（本机就是后者，PATH 里没有）
+    if (-not $gitExe -and $env:LOCALAPPDATA) {
+        foreach ($c in @('Programs\Git\cmd\git.exe')) {
+            $p = Join-Path $env:LOCALAPPDATA $c
+            if (Test-Path -LiteralPath $p) { $gitExe = $p; break }
+        }
+    }
+    if (-not $gitExe -and $env:LOCALAPPDATA) {
+        $gh = Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'GitHubDesktop') -Filter 'git.exe' -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\git\\cmd\\git\.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
+        if ($gh) { $gitExe = $gh.FullName }
+    }
+    if (-not $gitExe) {
+        $g = Get-Command git -ErrorAction SilentlyContinue
+        if ($g) { $gitExe = $g.Source }
+    }
+    if ($gitExe) {
+        $tracked = & $gitExe -C $root ls-files -- 'dist/*' 2>$null
+        if ($tracked) {
+            $fail.Add("dist\ 下有 $($tracked.Count) 个文件被 Git 跟踪，产物不许入库（.gitignore 已排除）")
+        }
+    }
+    else {
+        $ign = Join-Path $root '.gitignore'
+        $txt = ''
+        if (Test-Path -LiteralPath $ign) { $txt = [IO.File]::ReadAllText($ign, [Text.Encoding]::UTF8) }
+        if ($txt -notmatch '(?m)^\s*/?dist/?\s*$' -and $txt -notmatch '(?m)^\s*/?dist/\*\*') {
+            $fail.Add('.gitignore 里没有排除 dist\，产物会随仓库扩散')
+        }
+        $info.Add('本机找不到 git，改用 .gitignore 校验 dist\ 排除规则')
     }
 }
 

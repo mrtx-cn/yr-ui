@@ -1,0 +1,23 @@
+{
+  "$comment": "风格门禁的语义校验白名单。脚本里不含这些清单，改这里即可（运维可自行维护）。",
+  "esc": {
+    "$comment": "算作「已转义」的函数名（正则片段，大小写敏感）。模板插值命其一即视为安全。",
+    "names": [
+      "\\besc\\s*\\(",
+      "\\bescHtml\\s*\\(",
+      "\\bUI\\.util\\.esc\\s*\\(",
+      "\\butil\\.esc\\s*\\("
+    ]
+  },
+  "storageKeys": {
+    "$comment": "localStorage / sessionStorage 允许的键前缀。新增用途先在这里登记并写理由，否则要 yr-style-ok。",
+    "allow": [
+      { "prefix": "yrui.theme", "why": "主题偏好（皮肤与令牌.md 定的两项之一）" },
+      { "prefix": "yrui.scale", "why": "界面缩放" },
+      { "prefix": "yrui.lang", "why": "语言偏好" },
+      { "prefix": "yrui.grid.", "why": "表格列宽与排序，按 storageKey 分段，避免多张表互相覆盖" }
+    ]
+  },
+  "maxExprLines": 24,
+  "$commentMaxExprLines": "一条 HTML 写入点的表达式最多往下看多少行，防止跨语句吞掉下文"
+}
