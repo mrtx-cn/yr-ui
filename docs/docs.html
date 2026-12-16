@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>YRUI 文档手册</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  YRUI 文档手册：docs\*.md 的离线阅读版。
+  本页是手写的壳，正文来自 tools\gen-docs.ps1 生成的 docs.data.js（md 改了要重跑那个脚本，
+  check-all 里有 -Check 一环咬着）。两条通路都是本地文件：http 与 file:// 双击都用 script 标签载数据，
+  不用 fetch，所以不会有 CORS 与"零外部请求"的问题。
+
+  注意：这段注释里不许写尖括号包着的标签名。selftest.ps1 剥文本时先删 script/style 块、
+  后删注释，注释里只要出现一个 script 开标记，整页正文就会被当成脚本吞掉（2026-12-17 栽过一次）。
+
+  这一页只做三件事：把 23 篇按目录列出、把正文排版读得下去、篇内标题给个右侧目录。
+  正文是生成期自产的 HTML（不来自用户输入），这里直接 innerHTML 注入；文档站的定位是"看",
+  不是"编辑"，没有表单回填之类的入口。
+-->
+<style>
+:root{
+  --bg:#0f1115; --panel:#161a21; --panel2:#1b2029; --line:#252b36;
+  --fg:#e6e9ef; --fg2:#98a2b3; --weak:#1e2430; --acc:#4f8cff; --acc2:#2a4a7f;
+  --ok:#3fb950; --no:#f85149; --warn:#d29922;
+}
+body[data-theme="light"]{
+  --bg:#f5f6f8; --panel:#ffffff; --panel2:#f0f2f5; --line:#e3e6ea;
+  --fg:#1b1f24; --fg2:#5c6672; --weak:#eef1f5; --acc:#1f6feb; --acc2:#dbe7fb;
+  --ok:#1a7f37; --no:#cf222e; --warn:#9a6700;
+}
+@media (prefers-color-scheme: light){
+  body:not([data-theme]){
+    --bg:#f5f6f8; --panel:#ffffff; --panel2:#f0f2f5; --line:#e3e6ea;
+    --fg:#1b1f24; --fg2:#5c6672; --weak:#eef1f5; --acc:#1f6feb; --acc2:#dbe7fb;
+    --ok:#1a7f37; --no:#cf222e; --warn:#9a6700;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:flex;height:100%}
+
+/* 左：篇目 */
+aside{width:268px;flex:none;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+.brand{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.brand b{font-size:15px;letter-spacing:.3px}
+.brand span{display:block;color:var(--fg2);font-size:12px;margin-top:3px}
+.q{padding:8px 10px;border-bottom:1px solid var(--line)}
+.q input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+  color:var(--fg);padding:6px 9px;font:inherit;font-size:13px}
+.q input:focus{outline:none;border-color:var(--acc)}
+.list{flex:1;overflow:auto;padding:6px 0 16px}
+.item{padding:6px 14px;cursor:pointer;border-left:2px solid transparent;display:flex;gap:8px;align-items:baseline}
+.item:hover{background:var(--weak)}
+.item.on{background:var(--acc2);border-left-color:var(--acc)}
+.item .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item em{font-style:normal;color:var(--fg2);font-size:11px;font-family:Consolas,monospace}
+.foot{padding:8px 12px;border-top:1px solid var(--line);color:var(--fg2);font-size:11px;display:flex;gap:8px;align-items:center}
+.foot button{font:inherit;font-size:11px;padding:2px 8px;border-radius:5px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--fg2);cursor:pointer}
+.foot button:hover{color:var(--fg);border-color:var(--acc)}
+
+/* 中：正文 */
+main{flex:1;display:flex;min-width:0;flex-direction:column}
+.bar{display:flex;gap:10px;align-items:center;padding:8px 20px;border-bottom:1px solid var(--line);
+  background:var(--panel);color:var(--fg2);font-size:12px}
+.bar .sp{flex:1}
+.bar b{color:var(--fg);font-weight:600}
+.doc{flex:1;overflow:auto;padding:22px 28px 80px;scroll-behavior:smooth}
+.doc .inner{max-width:84ch;margin:0 auto}
+
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);scroll-margin-top:12px}
+h3{font-size:15.5px;margin:22px 0 6px;scroll-margin-top:12px}
+h4{font-size:14.5px;margin:18px 0 4px;color:var(--fg2)}
+p{margin:10px 0}
+p,li,td,th,blockquote{overflow-wrap:break-word}
+ul,ol{margin:10px 0;padding-left:24px}
+li{margin:3px 0}
+li.task{list-style:none;margin-left:-20px;position:relative;padding-left:22px}
+li.task .cb{position:absolute;left:0;top:0;color:var(--ok);font-size:13px}
+blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--acc);background:var(--panel);
+  border-radius:0 6px 6px 0;color:var(--fg2)}
+blockquote p{margin:4px 0}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+code{font-family:Consolas,"Cascadia Mono","Courier New",monospace;font-size:.88em;
+  background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:.5px 4px;
+  overflow-wrap:anywhere}
+pre.code{margin:12px 0;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:7px;overflow:auto;position:relative}
+pre.code code{background:none;border:0;padding:0;font-size:12.5px;line-height:1.6;white-space:pre}
+pre.code[data-lang]::after{content:attr(data-lang);position:absolute;top:0;right:0;
+  font:11px Consolas,monospace;color:var(--fg2);background:var(--panel);border-left:1px solid var(--line);
+  border-bottom:1px solid var(--line);border-radius:0 7px 0 6px;padding:1px 8px}
+table{border-collapse:collapse;margin:12px 0;font-size:13.5px;display:block;
+  width:max-content;max-width:100%;overflow:auto}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:rgba(127,127,127,.045)}
+td:first-child{white-space:nowrap}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:7px;margin:10px 0;cursor:zoom-in;display:block}
+
+/* 右：篇内目录 */
+nav.toc{width:216px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px 0 30px}
+nav.toc .h{color:var(--fg2);font-size:11px;padding:0 14px 6px;letter-spacing:.5px}
+nav.toc a{display:block;padding:3px 14px;color:var(--fg2);font-size:12.5px;border-left:2px solid transparent;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.toc a:hover{color:var(--fg);background:var(--weak);text-decoration:none}
+nav.toc a.l3{padding-left:26px;font-size:12px}
+nav.toc a.on{color:var(--acc);border-left-color:var(--acc)}
+
+/* 图片放大 */
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;
+  z-index:60;cursor:zoom-out;padding:24px}
+#zoom.on{display:flex}
+#zoom img{max-width:96vw;max-height:92vh;border:0;margin:0;cursor:zoom-out}
+
+/* 自检区 */
+#chk{position:fixed;top:8px;right:8px;z-index:70;max-width:520px;max-height:70vh;overflow:auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+  font-size:12px;color:var(--fg2);display:none;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+#chk.on{display:block}
+#chk .ok{color:var(--ok)}
+#chk .no{color:var(--no)}
+
+@media print{
+  aside,nav.toc,.bar,#chk,#zoom{display:none}
+  .doc{overflow:visible;padding:0}
+  body{background:#fff;color:#000}
+  pre.code,table,blockquote{border-color:#bbb}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand"><b>YRUI 文档</b><span id="meta">载入中…</span></div>
+    <div class="q"><input id="q" type="search" placeholder="搜标题或正文（/ 聚焦）" autocomplete="off"></div>
+    <div class="list" id="list"></div>
+    <div class="foot">
+      <button id="prev" title="上一篇（←）">← 上一篇</button>
+      <button id="next" title="下一篇（→）">下一篇 →</button>
+      <span class="sp" style="flex:1"></span>
+      <button id="theme" title="切换深浅">主题</button>
+    </div>
+  </aside>
+  <main>
+    <div class="bar"><span id="crumb">—</span><span class="sp"></span><span id="pos"></span></div>
+    <div class="doc" id="doc"><div class="inner" id="inner"><p style="color:var(--fg2)">左侧选一篇，或在上面搜。</p></div></div>
+  </main>
+  <nav class="toc"><div class="h">本页目录</div><div id="toc"></div></nav>
+</div>
+<div id="zoom"><img alt=""></div>
+<div id="chk"></div>
+<script src="docs.data.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = window.YR_DOCS;
+  function el(id) { return document.getElementById(id); }
+  function mk(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text != null) { e.textContent = text; }
+    return e;
+  }
+
+  if (!D || !D.docs || !D.docs.length) {
+    el('meta').textContent = '没读到 docs.data.js';
+    el('inner').textContent = '数据没载入：docs.data.js 不在本页旁边，或没生成（tools\\gen-docs.ps1）。';
+    return;
+  }
+
+  var docs = D.docs;
+  var plain = {};          // 每篇的纯文本，供搜索用
+  var cur = -1;
+
+  // ---------------------------------------------------------------- 目录与搜索
+
+  el('meta').textContent = D.count + ' 篇 · 生成于 ' + D.generated.replace('T', ' ').replace('Z', ' UTC');
+
+  function buildList(kw) {
+    var box = el('list');
+    box.innerHTML = '';
+    var k = (kw || '').trim().toLowerCase();
+    var hit = 0;
+    docs.forEach(function (d, i) {
+      if (k && (d.title + ' ' + d.slug).toLowerCase().indexOf(k) < 0) {
+        var body = plain[d.slug] || '';
+        if (body.toLowerCase().indexOf(k) < 0) { return; }
+      }
+      hit++;
+      var it = mk('div', 'item' + (i === cur ? ' on' : ''));
+      var t = mk('span', 't', d.title);
+      t.title = d.slug;   // slug 与标题常常同义（标题就是文件名），小字不显示，省宽度
+      it.appendChild(t);
+      it.onclick = function () { open(i); };
+      box.appendChild(it);
+    });
+    if (!hit) { box.appendChild(mk('div', 'item', '没有匹配的篇目')); }
+  }
+
+  // 纯文本索引：把每篇的 html 塞进临时元素取 textContent（23 篇一次算完，之后只查表）
+  function buildPlain() {
+    var tmp = document.createElement('div');
+    docs.forEach(function (d) {
+      tmp.innerHTML = d.html;
+      plain[d.slug] = (d.title + '\n' + tmp.textContent).replace(/\s+/g, ' ');
+    });
+    tmp.innerHTML = '';
+  }
+
+  // ---------------------------------------------------------------- 打开一篇
+
+  function open(i, anchor) {
+    if (i < 0 || i >= docs.length) { return; }
+    cur = i;
+    var d = docs[i];
+    var inner = el('inner');
+    inner.innerHTML = d.html;
+    tightenTables(inner);
+    el('crumb').innerHTML = '';
+    var b = mk('b', null, d.title);
+    b.title = d.file;
+    el('crumb').appendChild(b);
+    el('crumb').appendChild(mk('span', null, '　' + (d.chars || 0).toLocaleString('zh-CN') + ' 字'));
+    el('pos').textContent = (i + 1) + ' / ' + docs.length;
+
+    buildList(el('q').value);
+    buildToc();
+    if (anchor) {
+      var t = document.getElementById(anchor);
+      if (t) { t.scrollIntoView(); return; }
+    }
+    el('doc').scrollTop = 0;
+    try { localStorage.setItem('yrui.docs.last', d.slug); } catch (e) { /* 无痕模式就不记 */ }
+  }
+
+  // 纯数字/带单位的小格子不允许折行：「1,579,902 B」被拆成两行很难看。
+  // 长文本格子照旧折行；宽表格整体在表格框里横向滚，不会撑破页面。
+  function tightenTables(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('td'), function (td) {
+      var s = td.textContent.trim();
+      if (s && s.length <= 22 && /^[\d,.\s\/:+-]+[A-Za-z%]{0,4}$/.test(s)) { td.style.whiteSpace = 'nowrap'; }
+    });
+  }
+
+  function buildToc() {
+    var box = el('toc');
+    box.innerHTML = '';
+    var hs = el('inner').querySelectorAll('h2, h3');
+    if (!hs.length) { box.appendChild(mk('div', 'h', '（本篇没有小标题）')); return; }
+    Array.prototype.forEach.call(hs, function (h) {
+      var a = mk('a', h.tagName === 'H3' ? 'l3' : null, h.textContent);
+      a.title = h.textContent;
+      a.href = '#' + h.id;
+      a.onclick = function (ev) {
+        ev.preventDefault();
+        h.scrollIntoView();
+        history.replaceState(null, '', '#' + h.id);
+      };
+      box.appendChild(a);
+    });
+    highlightToc();
+  }
+
+  function highlightToc() {
+    var hs = el('inner').querySelectorAll('h2, h3');
+    var links = el('toc').querySelectorAll('a');
+    var top = el('doc').getBoundingClientRect().top + 40;
+    var on = 0;
+    Array.prototype.forEach.call(hs, function (h, i) {
+      if (h.getBoundingClientRect().top <= top) { on = i; }
+    });
+    Array.prototype.forEach.call(links, function (a, i) {
+      a.classList.toggle('on', i === on);
+    });
+  }
+
+  // ---------------------------------------------------------------- 事件
+
+  el('q').addEventListener('input', function () { buildList(this.value); });
+  el('prev').onclick = function () { open(cur - 1); };
+  el('next').onclick = function () { open(cur + 1); };
+  el('doc').addEventListener('scroll', highlightToc);
+  el('list').addEventListener('click', function () { el('q').value = ''; });
+
+  // 图片点击放大
+  el('inner').addEventListener('click', function (ev) {
+    var img = ev.target;
+    if (img && img.tagName === 'IMG') {
+      el('zoom').querySelector('img').src = img.src;
+      el('zoom').classList.add('on');
+    }
+  });
+  el('zoom').onclick = function () { this.classList.remove('on'); };
+
+  el('theme').onclick = function () {
+    var cur = document.body.getAttribute('data-theme');
+    var next = cur === 'light' ? 'dark' : 'light';
+    document.body.setAttribute('data-theme', next);
+    try { localStorage.setItem('yrui.docs.theme', next); } catch (e) { /* 同上 */ }
+  };
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.target && /^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) {
+      if (ev.key === 'Escape') { ev.target.blur(); }
+      return;
+    }
+    if (ev.key === '/') { ev.preventDefault(); el('q').focus(); }
+    else if (ev.key === 'ArrowLeft') { open(cur - 1); }
+    else if (ev.key === 'ArrowRight') { open(cur + 1); }
+    else if (ev.key === 'Escape') { el('zoom').classList.remove('on'); }
+  });
+
+  // ---------------------------------------------------------------- 启动
+
+  try {
+    var th = localStorage.getItem('yrui.docs.theme');
+    if (th) { document.body.setAttribute('data-theme', th); }
+  } catch (e) { /* 无痕模式 */ }
+  // ?theme=dark / ?theme=light 直接定死主题：截图、给甲方演示时不用点按钮
+  var tm = /[?&]theme=(dark|light)/.exec(location.search);
+  if (tm) { document.body.setAttribute('data-theme', tm[1]); }
+
+  buildPlain();
+  var first = 0;
+  try {
+    var last = localStorage.getItem('yrui.docs.last');
+    if (last) { docs.forEach(function (d, i) { if (d.slug === last) { first = i; } }); }
+  } catch (e) { /* 无痕模式 */ }
+  var hash = location.hash.replace('#', '');
+  buildList('');
+  open(first, hash || null);
+
+  // ---------------------------------------------------------------- 自检（?selftest=1）
+
+  if (location.search.indexOf('selftest=1') >= 0) { selftest(); }
+
+  function selftest() {
+    var out = [], fail = 0;
+    function ok(name, cond, extra) {
+      if (cond) { out.push({ ok: true, t: name }); }
+      else { out.push({ ok: false, t: name + (extra ? ('：' + extra) : '') }); fail++; }
+    }
+    function report() {
+      var box = el('chk');
+      box.innerHTML = '';
+      box.classList.add('on');
+      var sum = mk('div', fail ? 'no' : 'ok',
+        fail ? ('文档站自检：' + (out.length - fail) + ' / ' + out.length + ' 项通过，' + fail + ' 项失败')
+             : ('文档站自检：全部通过 / 共 ' + out.length + ' 项'));
+      box.appendChild(sum);
+      out.forEach(function (o) {
+        if (o.ok) { return; }
+        box.appendChild(mk('div', 'no', '× ' + o.t));
+      });
+    }
+
+    // 数字不写死：清单自己带 count，断言"实际 == 声明"
+    ok('数据载入 ' + docs.length + ' 篇' + (D.count ? '（清单声明 ' + D.count + '）' : ''),
+      docs.length > 0 && (!D.count || docs.length === D.count));
+    ok('左目录项数 = 篇数', el('list').querySelectorAll('.item').length === docs.length,
+      String(el('list').querySelectorAll('.item').length));
+    ok('每篇都有标题与正文', docs.every(function (d) { return d.title && d.html.length > 200; }));
+
+    // 排版：拿一篇"有表格有代码"的真文档验，别自造样本
+    var gi = -1;
+    docs.forEach(function (d, i) { if (d.slug === '项目目标') { gi = i; } });
+    ok('找得到「项目目标」这一篇', gi >= 0);
+    if (gi >= 0) { open(gi); }
+    ok('正文渲染出标题', !!el('inner').querySelector('h2, h3'));
+    ok('正文渲染出段落', el('inner').querySelectorAll('p').length > 3,
+      String(el('inner').querySelectorAll('p').length));
+
+    // 表格与代码块挑一篇确定有的：控件清单与规格
+    var ci = -1;
+    docs.forEach(function (d, i) { if (d.slug === '控件清单与规格') { ci = i; } });
+    if (ci >= 0) { open(ci); }
+    ok('表格型文档渲染出 table', !!el('inner').querySelector('table'));
+    ok('表格有表头单元格', el('inner').querySelectorAll('th').length > 2,
+      String(el('inner').querySelectorAll('th').length));
+
+    var si = -1;
+    docs.forEach(function (d, i) { if (d.slug === '代码风格与命名') { si = i; } });
+    if (si >= 0) { open(si); }
+    ok('代码块渲染成 pre.code', !!el('inner').querySelector('pre.code'));
+    ok('行内代码渲染成 code', el('inner').querySelectorAll('code').length > 3,
+      String(el('inner').querySelectorAll('code').length));
+
+    // 表格、长代码各自在自己框里滚，不该把正文区撑出横向滚动条。
+    // 逐篇过一遍：只测一篇的话，别的篇里的宽表格会把页撑破也发现不了
+    var over = [];
+    docs.forEach(function (d, i) {
+      open(i);
+      var de = el('doc');
+      if (de.scrollWidth > de.clientWidth + 2) {
+        // 顺手指名道姓：表格和代码块内部自己滚，不算；其余谁超界就报谁
+        var right = de.getBoundingClientRect().right + 2, bad = [];
+        Array.prototype.forEach.call(el('inner').querySelectorAll('*'), function (n) {
+          var r = n.getBoundingClientRect();
+          if (r.right <= right) { return; }
+          if (n.firstElementChild && n.firstElementChild.getBoundingClientRect().right > right) { return; }
+          var up = [], p = n.parentElement;
+          for (var k = 0; k < 3 && p && p !== el('inner'); k++) { up.push(p.tagName.toLowerCase()); p = p.parentElement; }
+          bad.push(n.tagName.toLowerCase() + '(' + (n.className || '-') + '＜' + up.join('＜') + ')'
+            + Math.round(r.right - right) + 'px');
+        });
+        over.push(d.slug + '（' + de.scrollWidth + '/' + de.clientWidth + '）' + bad.slice(0, 2).join(' '));
+      }
+    });
+    ok(docs.length + ' 篇逐篇都没有横向溢出', over.length === 0, over.slice(0, 4).join('；'));
+
+    ok('篇内目录有链接', el('toc').querySelectorAll('a').length > 0,
+      String(el('toc').querySelectorAll('a').length));
+    ok('点目录能定位到标题', (function () {
+      var a = el('toc').querySelector('a');
+      if (!a) { return false; }
+      var id = a.getAttribute('href').replace('#', '');
+      var h = document.getElementById(id);
+      if (!h) { return false; }
+      // 正文区是 scroll-behavior:smooth，滚起来是异步的——判据里临时关掉再量，
+      // 否则量到的是"还没滚完"的位置，看着像功能坏了
+      var box = el('doc');
+      var old = box.style.scrollBehavior;
+      box.style.scrollBehavior = 'auto';
+      h.scrollIntoView();
+      var near = Math.abs(box.getBoundingClientRect().top - h.getBoundingClientRect().top) < 160;
+      box.style.scrollBehavior = old;
+      return near;
+    })());
+
+    // 搜索：挑一个只可能出现在正文里的词
+    el('q').value = 'GeckoView';
+    buildList('GeckoView');
+    var n1 = el('list').querySelectorAll('.item').length;
+    ok('正文搜索「GeckoView」有结果且少于全量', n1 > 0 && n1 < docs.length, n1 + ' / ' + docs.length);
+    el('q').value = '';
+    buildList('');
+    ok('清空搜索恢复全量', el('list').querySelectorAll('.item').length === docs.length);
+
+    el('prev').click();
+    el('next').click();
+    ok('上一篇/下一篇能切换', cur >= 0 && cur < docs.length, String(cur));
+
+    el('theme').click();
+    ok('主题切换改了 data-theme', !!document.body.getAttribute('data-theme'),
+      document.body.getAttribute('data-theme') || '空');
+    el('theme').click();
+
+    // 图片：不拿"加载完成"当判据。headless 的虚拟时钟会在文件解码前就把预算走完，
+    // 那样断言时红时绿，门禁就没用了。这里只咬两件确定的：渲染出 img、src 指进 img\ 目录；
+    // 载没载完写成附注，给人看。
+    var ii = -1;
+    docs.forEach(function (d, i) { if (d.slug === '编辑器适配约定') { ii = i; } });
+    if (ii >= 0) { open(ii); }
+    var imgs = el('inner').querySelectorAll('img');
+    ok('带图文档渲染出 img', imgs.length > 0, String(imgs.length));
+    ok('图片引用都指向 img\\ 目录', (function () {
+      for (var k = 0; k < imgs.length; k++) {
+        // 生成的是相对地址 img\x.png（docs\ 目录下），别写成 /img/
+        if (!/(^|\/)img\//.test(imgs[k].getAttribute('src') || '')) { return false; }
+      }
+      return true;
+    })());
+
+    report();
+    setTimeout(function () {
+      var n = 0;
+      for (var k = 0; k < imgs.length; k++) { if (imgs[k].complete && imgs[k].naturalWidth > 0) { n++; } }
+      el('chk').appendChild(mk('div', n === imgs.length ? 'ok' : '', '图片已加载 ' + n + ' / ' + imgs.length));
+    }, 600);
+  }
+})();
+</script>
+</body>
+</html>
