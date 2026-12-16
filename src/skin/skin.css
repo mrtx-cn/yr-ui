@@ -26,6 +26,8 @@
   --yr-color-danger: #ce2525;
   --yr-color-danger-weak: #fdecec;
   --yr-color-mask: rgba(15, 19, 27, 0.42);
+  /* 纸永远是白的：暗色主题下打印预览的纸张也不跟着变，否则看着像印了黑纸 */
+  --yr-print-paper: #ffffff;
 
   /* 尺寸：全部由 --fscale 派生，不设第二套缩放变量 */
   --fscale: 1;

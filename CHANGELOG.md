@@ -48,6 +48,27 @@
   整份消失——写 TS 的人查不到 `UI.net.get()`、`UI.util.fmtUTC()`。现在 `gen-api -Dts` 对这类模块出 `const xxx: { … }`，
   只认源码里真写了 `var xxx = UI.xxx` 的（`core` / `skin` 这种没有该对象的不会凭空冒出来），
   `tools\dts-usage.ts` 也把三件的真实用法写了一遍当判据。
+- **打印与套打 `print`：把一份文档交给打印机**（新增 `src\shell\print.js` / `print.css`，`src\skin\skin.css` 加 `--yr-print-paper`，
+  `dev\print-test.html` 26 项，`packs\pack.full.json` / `pack.desk.json` 登记）。
+  缺口清单里"打印套打"那一条补掉。**它是一组方法、不是控件**：没有宿主也没有常驻 DOM，挂在 `UI.print` 上，与 `net` 同一档。
+  六个入口：`page(opts)` 只取纸面 CSS（`@page` + 打印基线，单拿去拼自己的文档也行）、`el(node)` 打印节点、
+  `html(str)` 打印片段、`sheet(opts)` 套打、`preview(what, src)` 屏幕预演、`configure/state/on/off/close/probe`。
+  **两条铁律**：① 不开新窗口——`window.open` 在 GeckoView 壳里会把当前页整页换掉（`docs\参考资料与来源.md` 有 `MainActivity.kt` 的出处），
+  一律隐藏 iframe 承载，帧建好不销毁、连打十张报表只建一次；② 帧里不写内联脚本——`srcdoc` 继承宿主 CSP，会被拦，纸面排版全走 `<style>`。
+  **写完不能立刻 `print()`**：`load` 之后还得让出一拍给布局与字体，否则打出来是空白页，`deliver()` 里用 `setTimeout(0)` 卡这一拍。
+  样式内联三个"不压"，每个都是实拍踩出来的：边框只压宽与型、**不压色**（宿主页没定义边框时计算值是 `currentColor`，
+  压上去表格线跟着文字色变蓝，强调列打出蓝框）；`padding-*` 与 `border-*-width` 为 `0px` 时**跳过**（纸面基线自带 `.5pt` / `3pt 4pt`，
+  照压就把基线抹掉，整张表挤成一团、边框全无）；投影圆角动画本来就不压。
+  **套打**按 mm 定点：`sheet({ paper:'fp241x140', offset:{x,y}, items:[{text,x,y,size,bold,align}] })`，
+  `offset` 整体平移校打印机进纸偏差，定位规则按序号生成进 `<style>`、**不写内联 `style` 属性**（CSP 不允许、风格门禁也拦），
+  纸面 `direction:ltr` 钉死、物理坐标不随 RTL 镜像。纸型预设 9 种（`a3`/`a4`/`a5`/`b5`/`letter`/`legal`/`fp241`/`fp241x140`/`receipt80`）
+  也可 `size:[宽,高]` 给毫米；基线已含表头跨页重复、行不断裂、`.yr-print__page` 强制分页、页脚每页重复。
+  预演按纸型算纸张像素（96dpi 约定），内容按真实纸宽排版再按容器可见区缩一档，**所见即所印**（与打印走同一个 `compose`）。
+  **明确不做**：PDF 生成、`@page` margin box 页码框（浏览器支持不一致，写了也是假功能）、直接打印 Excel/Word。
+  体积 8.39 + 0.64（预算 `9 1.6`）。判据 26 项全程不打真打印机：`autoPrint:false` 或把子文档 `print()` 换成计数桩，
+  验的是"交给打印机之前"的每一件——纸型与边距四写法、表头跨页重复、样式压进克隆件、整份文档原样交付、mm 套打定位与 `offset` 平移、
+  页脚转义、`beforeprint` 可拦、打印帧复用、预演比例与 Esc 收尾。全量包 80.23 → **83.56 KB**、桌面壳包 19.35 → **22.72 KB**；
+  一键自检 26 页 920 → **27 页 946 项**全绿、十环全过（风格 62 文件 29,395 行 0 违规）。
 - **控件清单能筛了：二十多个控件，输两个字就到位**（`editor\canvas.js` 的 `ED.palette` 新增 `filter(q)`、
   `editor\canvas.html` 的 `#pal-q` 筛选框、`editor\canvas-page.js` 的一处接线、`dev\canvas-test.html` 118 → **123 项**）。
   左栏 190px 宽、四组二十多个控件，控件还会越来越多，靠滚着找已经慢了。现在清单顶上有个筛选框：输入即筛，

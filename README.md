@@ -174,14 +174,14 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 | | Size (gzip) |
 |---|---|
-| Full bundle, all 25 controls (measured) | 80.23 KB |
+| Full bundle, all 26 controls (measured) | 83.56 KB |
 | Light entry (`yrui.min.js` + `.css`), boot/login pages | 8.13 KB (gate 30 KB) |
 | Full entry (`yrui.all.min.js` + `.css`), desktop | gate 300 KB, 79% headroom |
 | API site, first open (page + index + largest module) | 26.17 KB (gate 30 KB) |
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 
-Self-tests, run headless against the real code: **920 assertions across 26 pages** (the editor page is skipped if you delete `editor\`) (`powershell -File tools\selftest.ps1` runs every page and prints one table: fixture 76, table 141, canvas 123, incremental update 70, container 59, form 55, editor shell 50, layers 38, property panel 31, page schema 24, desktop 23, rich-text XSS 23, packer 23, preview export 22, i18n 20, editor meta 18, pages 18, net 16, API 16, xlsx 13, base grid 12, decorative animation 11, on-demand loading 10, Gecko gate 10, core 9, editor page 9), plus 15 manual-review items from `tests\runner.html`. Gates: `check-all.ps1` runs ten on every commit — style (60 files / 28,658 lines, 0 violations, src\ + editor\), license, browser baseline (no IE traces; every CSS/JS feature checked against the shell's Firefox 152 kernel), extension points, readability (WCAG contrast), globalization (no external requests / relative paths / no cookie state / UTC-only time), pack, editor end-to-end, size, and type declarations; `-WithTouch` adds the touch gate (needs Firefox), `-WithBench` the performance gate, `-All` is kept only so older commands still parse.
+Self-tests, run headless against the real code: **946 assertions across 27 pages** (the editor page is skipped if you delete `editor\`) (`powershell -File tools\selftest.ps1` runs every page and prints one table: fixture 76, table 141, canvas 123, incremental update 70, container 59, form 55, editor shell 50, layers 38, property panel 31, print 26, page schema 24, desktop 23, rich-text XSS 23, packer 23, preview export 22, i18n 20, editor meta 18, pages 18, net 16, API 16, xlsx 13, base grid 12, decorative animation 11, on-demand loading 10, Gecko gate 10, core 9, editor page 9), plus 15 manual-review items from `tests\runner.html`. Gates: `check-all.ps1` runs ten on every commit — style (62 files / 29,395 lines, 0 violations, src\ + editor\), license, browser baseline (no IE traces; every CSS/JS feature checked against the shell's Firefox 152 kernel), extension points, readability (WCAG contrast), globalization (no external requests / relative paths / no cookie state / UTC-only time), pack, editor end-to-end, size, and type declarations; `-WithTouch` adds the touch gate (needs Firefox), `-WithBench` the performance gate, `-All` is kept only so older commands still parse.
 
 ## Quick look
 

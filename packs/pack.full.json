@@ -5,7 +5,7 @@
   "mandatory": ["core", "util", "skin"],
   "controls": [
     "core", "util", "net", "xlsx", "skin",
-    "shell", "taskbar", "pager", "icons",
+    "shell", "taskbar", "pager", "icons", "print",
     "form", "input", "combo", "date", "check", "upload", "editor",
     "dialog", "tabs", "layout", "tree", "menu", "tip",
     "grid", "gridreport", "pagebar"

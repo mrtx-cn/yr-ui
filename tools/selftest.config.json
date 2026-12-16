@@ -72,6 +72,13 @@
       "why": "窗口管理器、任务栏、图标"
     },
     {
+      "name": "打印 print",
+      "page": "dev/print-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "全程不打真打印机：纸型与边距四写法、表头跨页重复、样式压进克隆件、整份文档原样交付、mm 套打定位与 offset 平移、页脚转义、beforeprint 可拦、autoPrint 开关、打印帧复用、预演比例与 Esc 收尾"
+    },
+    {
       "name": "页面 schema",
       "page": "dev/page-test.html",
       "query": "selftest=1",

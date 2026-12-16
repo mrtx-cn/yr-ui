@@ -79,5 +79,21 @@ const first = form.firstInvalid();
 form.setDisabled(true);
 form.destroy();
 
+// 打印与套打：纸面样式可单取，三个打印入口都回 Promise
+const pr = YR.UI.print;
+pr.configure({ paper: 'a5', margin: '10mm', footer: '内部资料' });
+const pageCss: string = pr.page({ paper: 'a4', landscape: true });
+const pv: HTMLElement = pr.preview('html', '<p>预览</p>', { paper: 'a4' });
+const pEl = pr.el('#report', { paper: 'a4', inline: 'key' });
+const pHtml = pr.html('<p>正文</p>', { autoPrint: false });
+const pSheet = pr.sheet({
+  paper: 'fp241x140',
+  offset: { x: 0.8, y: -0.5 },
+  items: [{ text: '宜昌亚荣', x: 8, y: 6, size: 10.5, bold: true }]
+});
+const probe = pr.probe();
+pr.close();
+
 void [req, pReq, pReq2, pReq3, nm, alive, bytes, xb, vals, vr, first, form];
+void [pageCss, pv, pEl, pHtml, pSheet, probe];
 void [cols, csv, csv2, json, json2, meta, m, dlg];

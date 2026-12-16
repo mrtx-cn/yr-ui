@@ -673,5 +673,30 @@ declare namespace YR {
       /** 便捷造表：列 + 行直接拼成一张表定义。 */
       sheet(name: string, columns: object[], rows: any[]): object;
     };
+    /** 打印不是控件：没有宿主、没有常驻 DOM，只是"把一份文档交给打印机"。两条铁律： 1. 不开新窗口——GeckoView 壳里 window.open 会把当前页换掉（docs\参考资料与来源.md）， 一律用隐藏 iframe 承载，打完留着复用。 2. 打印帧里不写内联脚本——srcdoc 继承宿主 CSP，内联脚本会被拦；纸面排版只能靠 <style>。 套打（预印刷票据）按 mm 绝对定位，物理坐标钉死 direction:ltr，不随 RTL 镜像。 */
+    const print: {
+      /** 纸面样式：`@page` 加一套打印基线。单拿这一份去拼自己的文档也行。 */
+      page(opts?: object): string;
+      /** 改全局默认。只写要改的键。 */
+      configure(next: object): object;
+      /** 取当前默认快照（给的是拷贝，改它不影响实际配置）。 */
+      state(): object;
+      /** 订阅打印事件。`beforeprint` 返回 false 中止本次；`afterprint` 不保证每台机器都来 （部分内核不打这个事件），需要确定时机就在 `print` 之后自己收尾。 */
+      on(name: string, fn: (...args: any[]) => any): object;
+      /** 退订。不传 fn 就清空该事件的全部订阅。 */
+      off(name: string, fn?: (...args: any[]) => any): object;
+      /** 打印节点。默认把计算样式压进克隆件，所以 `grid` 这类靠 CSS 类吃饭的组件也能直接打。 */
+      el(node: any, opts?: object): any;
+      /** 打印一段 HTML 片段。片段里不要写内联脚本（srcdoc 继承宿主 CSP，会被拦）。 传整份 `<!DOCTYPE html>` 文档时原样交付，不再套壳。 */
+      html(html: string, opts?: object): any;
+      /** 套打：在预印刷纸上按 mm 定点填字段（票据、快递单、证明）。 打印机进纸有偏差时用 `offset` 整体平移，别去逐个改坐标。 */
+      sheet(opts: object): any;
+      /** 屏幕预演：屏幕宽是纸宽的近两倍，直接按 1:1 摆出来只能看见一角， 所以按容器可见区自动缩一档；内容本身仍按真实纸宽排版，比例与打印一致。 */
+      preview(what: string, src: any, opts?: object): HTMLElement;
+      /** 拆掉复用的打印帧与预演浮层。页面卸载时不用管，浏览器会一起收。 */
+      close(): object;
+      /** 能力探测。壳里真机是否弹得出打印面板，只能实测——这一项给业务一个先问再做的机会。 */
+      probe(): object;
+    };
   }
 }

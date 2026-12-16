@@ -3,6 +3,6 @@
   "title": "桌面壳包（窗口 + 任务栏 + 分屏器 + 图标分区，用来量 M2 期体积）",
   "out": "yrui.desk",
   "mandatory": ["core", "util", "skin"],
-  "controls": ["core", "util", "skin", "shell", "taskbar", "pager", "icons"],
+  "controls": ["core", "util", "skin", "shell", "taskbar", "pager", "icons", "print"],
   "budgetKB": 60
 }

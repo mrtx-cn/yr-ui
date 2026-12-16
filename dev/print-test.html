@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 打印与套打</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/print.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  h1 {
+    margin: 0 0 var(--yr-space-2);
+    font-size: var(--yr-font-size-title);
+  }
+  p {
+    margin: 0 0 var(--yr-space-3);
+    color: var(--yr-color-fg-weak);
+  }
+  #src {
+    padding: var(--yr-space-3);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+  }
+  #src .num {
+    color: var(--yr-color-accent);
+    font-family: var(--yr-font-family-mono);
+  }
+  #chk {
+    margin-top: var(--yr-space-4);
+    font-family: var(--yr-font-family-mono);
+  }
+</style>
+</head>
+<body>
+<h1>打印与套打 · 纸型 / 边距 / 样式内联 / mm 套打 / 预演</h1>
+<p>全程不打真打印机：<code>autoPrint:false</code> 或把子文档的 <code>print()</code> 换成计数桩，
+验的是"交给打印机之前"的每一件——文档内容、纸面 CSS、克隆件的计算样式、套打坐标、预演比例。</p>
+<div id="src">
+  <h2>兴山县 2026 年 12 月 接待台账</h2>
+  <table>
+    <thead><tr><th>日期</th><th>来客单位</th><th class="num">人数</th></tr></thead>
+    <tbody>
+      <tr><td>2026-12-03</td><td>市接待办</td><td class="num">6</td></tr>
+      <tr><td>2026-12-11</td><td>宜昌亚荣软件</td><td class="num">3</td></tr>
+    </tbody>
+  </table>
+</div>
+<div id="chk">跑判据中…</div>
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/shell/print.js"></script>
+<script>
+window.onerror = function (m, s, l, c) {
+  document.getElementById('chk').textContent = '脚本错误：' + m + ' @' + l + ':' + c;
+};
+
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var pr = UI.print;
+  var rows = [];
+  var tasks = [];
+
+  function one(name, fn, want) {
+    var got = '';
+    var ok = false;
+    try {
+      got = String(fn());
+      ok = got === String(want);
+    } catch (e) {
+      got = '抛出：' + (e && e.message);
+    }
+    rows.push([name, ok, ok ? '' : '期望 ' + want + '，实际 ' + got]);
+  }
+
+  function task(name, fn) {
+    tasks.push({ name: name, fn: fn });
+  }
+
+  function assert(cond, msg) {
+    if (!cond) {
+      throw new Error(msg);
+    }
+  }
+
+  // 把子文档的 print() 换成计数桩：真机不会因此瞎弹打印面板，判据也能数清调用次数
+  function spy(win) {
+    var box = { n: 0 };
+    win.print = function () {
+      box.n++;
+    };
+    return box;
+  }
+
+  // ---------- 同步：纸面 CSS ----------
+  one('纸面 @page 按 A4 竖出 210×297', function () {
+    var css = pr.page({ paper: 'a4' });
+    return css.split('\n')[0];
+  }, '@page{size:210mm 297mm;margin:12mm}');
+
+  one('横版交换长短边', function () {
+    return pr.page({ paper: 'a4', landscape: true }).split('\n')[0];
+  }, '@page{size:297mm 210mm;margin:12mm}');
+
+  one('边距四写法：数字 / 串 / 四边对象', function () {
+    var a = pr.page({ margin: 15 }).split('\n')[0].indexOf('margin:15mm') > 0;
+    var b = pr.page({ margin: '8mm 10mm' }).split('\n')[0].indexOf('margin:8mm 10mm') > 0;
+    var c = pr.page({ margin: { t: 10, r: 8, b: 10, l: 8 } }).split('\n')[0]
+      .indexOf('margin:10mm 8mm 10mm 8mm') > 0;
+    return a + '/' + b + '/' + c;
+  }, 'true/true/true');
+
+  one('票据纸型按针式打印机给（241×93 / 241×140）', function () {
+    return [
+      pr.page({ paper: 'fp241' }).split('\n')[0],
+      pr.page({ paper: 'fp241x140' }).split('\n')[0]
+    ].join('|');
+  }, '@page{size:241mm 93mm;margin:12mm}|@page{size:241mm 140mm;margin:12mm}');
+
+  one('纸面基线：表头跨页重复、行不断裂、页脚固定', function () {
+    var css = pr.page();
+    return [
+      css.indexOf('thead{display:table-header-group}') >= 0,
+      css.indexOf('tr,img,svg{break-inside:avoid}') >= 0,
+      css.indexOf('.yr-print__foot{position:fixed') >= 0
+    ].join('/');
+  }, 'true/true/true');
+
+  one('纸面固定 direction:ltr（套打坐标是物理的）', function () {
+    return pr.page().indexOf(':root{direction:ltr') > 0;
+  }, 'true');
+
+  one('state() 给的是拷贝，改它不动配置', function () {
+    var s = pr.state();
+    s.paper = 'a3';
+    return pr.state().paper;
+  }, 'a4');
+
+  one('configure 只改写的键，其余留原值', function () {
+    pr.configure({ paper: 'a5', footer: '内部资料' });
+    var s = pr.state();
+    pr.configure({ paper: 'a4', footer: '' });
+    return s.paper + '/' + s.footer + '/' + s.margin;
+  }, 'a5/内部资料/12mm');
+
+  one('probe() 三项能力齐', function () {
+    var p = pr.probe();
+    return [p.srcdoc, p.print, Math.round(p.mmPerPx * 100) / 100].join('/');
+  }, 'true/true/3.78');
+
+  // ---------- 异步：交付与内容 ----------
+  task('html() 把片段交给子文档，片段里的文字原样到位', function () {
+    return pr.html('<p id="pm">接待台账</p>', { autoPrint: false }).then(function (win) {
+      assert(win, '没拿到子文档');
+      var pm = win.document.getElementById('pm');
+      assert(pm && pm.textContent === '接待台账', '片段没进子文档');
+      assert(win.document.querySelector('style').textContent.indexOf('@page') >= 0, '纸面 CSS 没进子文档');
+    });
+  });
+
+  task('html() 收到整份文档时原样交付，不再套壳', function () {
+    var whole = '<!DOCTYPE html><html><head><title>自带</title></head><body><p id="w">x</p></body></html>';
+    return pr.html(whole, { autoPrint: false }).then(function (win) {
+      var n = win.document.querySelectorAll('style').length;
+      assert(win.document.title === '自带', '标题被套壳盖掉了');
+      assert(n === 0, '整份文档又被塞了一份纸面 CSS');
+    });
+  });
+
+  task('el() 把计算样式压进克隆件，grid 这类靠类名的组件也能打', function () {
+    return pr.el('#src', { autoPrint: false }).then(function (win) {
+      var h2 = win.document.querySelector('#src h2');
+      var num = win.document.querySelector('#src .num');
+      var td = win.document.querySelector('#src tbody td');
+      assert(h2, '节点没进去');
+      assert(h2.style.fontSize, '标题字号没压上：' + h2.style.cssText);
+      assert(num && num.style.color, '强调色没压上：' + (num && num.style.cssText));
+      assert(win.document.querySelector('#src thead'), '表头丢了');
+      // 宿主页单元格边框与内边距都是 0，压上来会把纸面基线的 .5pt / 3pt 4pt 全抹掉
+      assert(td && td.style.borderTopWidth !== '0px', '0 边框压上来了，纸面表格会挤成一团');
+      assert(td && td.style.paddingTop !== '0px', '0 内边距压上来了');
+      assert(!td.style.borderTopColor, '边框色被压上来了，强调列会打出彩框');
+      assert(parseFloat(win.getComputedStyle(td).borderTopWidth) > 0, '纸面表格没边框线');
+    });
+  });
+
+  task('el() 压样式可关；inline:"off" 一个都不压', function () {
+    return pr.el('#src', { autoPrint: false, inline: 'off' }).then(function (win) {
+      var h2 = win.document.querySelector('#src h2');
+      assert(h2 && !h2.style.fontSize, 'off 了还压样式：' + h2.style.cssText);
+    });
+  });
+
+  task('el() 找不到节点当场抛，不静默打白纸', function () {
+    var threw = '';
+    try {
+      pr.el('#no-such-node', { autoPrint: false });
+    } catch (e) {
+      threw = e.message;
+    }
+    assert(threw.indexOf('找不到要打印的节点') >= 0, '没抛：' + threw);
+    return null;
+  });
+
+  task('sheet() 按 mm 定位，坐标写进样式表而不是内联 style', function () {
+    var box = {
+      paper: 'fp241x140',
+      autoPrint: false,
+      items: [
+        { text: '宜昌亚荣软件开发有限公司', x: 8, y: 6, size: 10.5, bold: true },
+        { text: '¥1,280.00', x: 150, y: 6, size: 12, align: 'end' },
+        { html: '<b>NO.0001</b>', x: 8, y: 20 }
+      ]
+    };
+    return pr.sheet(box).then(function (win) {
+      var css = win.document.querySelector('style').textContent;
+      var items = win.document.querySelectorAll('.yr-print__abs');
+      assert(items.length === 3, '块数不对：' + items.length);
+      assert(css.indexOf('inset-inline-start:8mm;inset-block-start:6mm') >= 0, '首块坐标丢了');
+      assert(css.indexOf('font-size:10.5pt') >= 0, '字号没按 pt 写');
+      assert(css.indexOf('text-align:end') >= 0, '对齐没写');
+      assert(!/style="/.test(win.document.body.innerHTML), '套打用了内联 style');
+      assert(items[2].querySelector('b'), 'html 字段被转义了');
+    });
+  });
+
+  task('sheet() 的文字走转义，<b> 不会变成粗体', function () {
+    return pr.sheet({ autoPrint: false, items: [{ text: '<b>x</b>', x: 1, y: 1 }] })
+      .then(function (win) {
+        var it = win.document.querySelector('.yr-print__abs');
+        assert(it.textContent === '<b>x</b>', '文字被当 HTML 了：' + it.innerHTML);
+        assert(!it.querySelector('b'), '转义失效');
+      });
+  });
+
+  task('sheet() 的 offset 整体平移，不动单个坐标', function () {
+    return pr.sheet({ autoPrint: false, offset: { x: 0.8, y: -0.5 }, items: [] })
+      .then(function (win) {
+        var css = win.document.querySelector('style').textContent;
+        assert(css.indexOf('inset-inline-start:0.8mm;inset-block-start:-0.5mm') >= 0,
+          '平移没写：' + css);
+      });
+  });
+
+  task('页脚走 esc，日期串不会破版', function () {
+    return pr.html('<p>正文</p>', { autoPrint: false, footer: '打印于 <2026-12-16> UTC' })
+      .then(function (win) {
+        var foot = win.document.querySelector('.yr-print__foot');
+        assert(foot && foot.textContent === '打印于 <2026-12-16> UTC', '页脚文字不对');
+      });
+  });
+
+  // ---------- 异步：打印动作与事件 ----------
+  task('autoPrint 真调子文档 print()，且 print 事件在调用之后到', function () {
+    var box = null;
+    var mark = function (d) {
+      box = spy(d.win);
+      return undefined;
+    };
+    pr.on('beforeprint', mark);
+    return pr.html('<p>1</p>').then(function (win) {
+      pr.off('beforeprint', mark);
+      assert(box && box.n === 1, '子文档 print() 没被调：' + (box && box.n));
+      assert(win && win.document, '没有子文档');
+    });
+  });
+
+  task('beforeprint 返回 false 就中止，子文档 print() 一次都不调', function () {
+    var box = null;
+    var stop = function (d) {
+      box = spy(d.win);
+      return false;
+    };
+    pr.on('beforeprint', stop);
+    return pr.html('<p>2</p>').then(function (win) {
+      pr.off('beforeprint', stop);
+      assert(win === null, '被拦了还返回子文档');
+      assert(box && box.n === 0, 'print 还是被调了：' + (box && box.n));
+    });
+  });
+
+  task('autoPrint:false 只排版不打印', function () {
+    return pr.html('<p>3</p>', { autoPrint: false }).then(function (win) {
+      var box = spy(win);
+      assert(box.n === 0, '还是打印了');
+      assert(win.document.body.textContent.indexOf('3') >= 0, '内容没进');
+    });
+  });
+
+  task('打印帧复用，连打两次还是同一个 iframe', function () {
+    return pr.html('<p>4</p>', { autoPrint: false }).then(function () {
+      var a = document.querySelectorAll('.yr-print__frame');
+      return pr.html('<p>5</p>', { autoPrint: false }).then(function () {
+        var b = document.querySelectorAll('.yr-print__frame');
+        assert(a.length === 1 && b.length === 1, '帧被重复创建：' + a.length + '/' + b.length);
+      });
+    });
+  });
+
+  // ---------- 异步：屏幕预演 ----------
+  task('preview() 按纸型算出纸张像素，并缩放塞进可见区', function () {
+    var pv = pr.preview('html', '<p>预演</p>', { paper: 'a4' });
+    var paper = pv.querySelector('.yr-print__pv-paper');
+    var frame = pv.querySelector('.yr-print__pv-frame');
+    var w = parseFloat(paper.style.inlineSize);
+    var h = parseFloat(paper.style.blockSize);
+    var ratio = w / h;
+    var want = 210 / 297;
+    assert(Math.abs(ratio - want) < 0.01, '纸张比例不像 A4：' + ratio.toFixed(3));
+    assert(parseFloat(frame.style.inlineSize) >= w - 0.5, '内容没按真实纸宽排版再缩');
+    assert(pv.querySelector('.yr-print__pv-title').textContent.indexOf('210×297mm') > 0,
+      '标题没写纸型');
+  });
+
+  task('preview() 里点打印就走真打印路径', function () {
+    var pv = document.querySelector('.yr-print__pv');
+    var box = null;
+    var mark = function (d) {
+      box = spy(d.win);
+      return undefined;
+    };
+    pr.on('beforeprint', mark);
+    pv.querySelector('.yr-print__btn--main').click();
+    return new Promise(function (ok) {
+      setTimeout(function () {
+        pr.off('beforeprint', mark);
+        assert(box && box.n === 1, '预演里的打印没生效：' + (box && box.n));
+        ok();
+      }, 300);
+    });
+  });
+
+  task('preview() 里按 Esc 关掉，浮层与监听都收拾干净', function () {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    assert(!document.querySelector('.yr-print__pv'), '浮层还在');
+  });
+
+  task('close() 把打印帧与预演一起拆掉，再打能重建', function () {
+    pr.close();
+    assert(!document.querySelector('.yr-print__frame'), '打印帧没拆');
+    return pr.html('<p>6</p>', { autoPrint: false }).then(function () {
+      assert(document.querySelectorAll('.yr-print__frame').length === 1, '重建失败');
+    });
+  });
+
+  // ---------- 收尾 ----------
+  function render() {
+    var box = document.getElementById('chk');
+    var bad = rows.filter(function (r) {
+      return !r[1];
+    });
+    box.textContent = '';
+    var head = document.createElement('div');
+    head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过')
+      + ' / 共 ' + rows.length + ' 项';
+    box.appendChild(head);
+    rows.forEach(function (r) {
+      var line = document.createElement('div');
+      line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+      box.appendChild(line);
+    });
+  }
+
+  function run(i) {
+    if (i >= tasks.length) {
+      render();
+      return;
+    }
+    var t = tasks[i];
+    var p;
+    try {
+      p = t.fn();
+    } catch (e) {
+      rows.push([t.name, false, '同步抛错：' + (e && e.message)]);
+      run(i + 1);
+      return;
+    }
+    Promise.resolve(p).then(function () {
+      rows.push([t.name, true, '']);
+    }, function (e) {
+      rows.push([t.name, false, (e && e.message) || String(e)]);
+    }).then(function () {
+      run(i + 1);
+    });
+  }
+
+  // 人工看效果用：带 ?preview=1 只弹 A4 预演、不跑判据（两者都改 DOM，混着跑会互相干扰）
+  if (/[?&]preview=1/.test(location.search)) {
+    pr.preview('el', '#src', { paper: 'a4', footer: '打印于 ' + UI.util.fmtUTC() });
+    document.getElementById('chk').textContent = '预览模式：按 Esc 或点"关闭"退出';
+  } else {
+    run(0);
+  }
+}());
+</script>
+</body>
+</html>

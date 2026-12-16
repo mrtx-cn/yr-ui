@@ -1,0 +1,94 @@
+/*
+ * yrui · print.css
+ * 宿主侧两件：隐藏的打印帧、屏幕预演浮层。
+ * 纸面排版不在这里——它在 print.js 的 BASE 里随每份打印文档一起进 srcdoc，
+ * 打印帧里没有 <link>，少一次请求也少一次 404 的机会。
+ */
+
+/* 打印帧：留在文档里复用，放到视口外且不可点。
+   不用 display:none——部分内核在 display:none 的 iframe 里排版结果为 0，打印出来是空白页。 */
+.yr-print__frame {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 0;
+  block-size: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 屏幕预演 ---------- */
+.yr-print__pv {
+  position: fixed;
+  inset: 0;
+  z-index: var(--yr-z-dialog);
+  display: flex;
+  flex-direction: column;
+  background: var(--yr-color-mask);
+}
+
+.yr-print__pv-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--yr-space-2);
+  padding: var(--yr-space-2) var(--yr-space-3);
+  background: var(--yr-color-surface);
+  box-shadow: var(--yr-shadow-2);
+}
+
+.yr-print__pv-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yr-print__pv-body {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: auto;
+  padding: var(--yr-space-5);
+}
+
+.yr-print__pv-paper {
+  flex: none;
+  overflow: hidden;
+  background: var(--yr-print-paper);
+  box-shadow: var(--yr-shadow-3);
+}
+
+.yr-print__pv-frame {
+  display: block;
+  border: 0;
+  transform-origin: top left;
+}
+
+.yr-print__btn {
+  flex: none;
+  min-block-size: var(--yr-size-ctl-h-sm);
+  padding-block: 0;
+  padding-inline: var(--yr-space-3);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg);
+  font-family: inherit;
+  font-size: var(--yr-font-size-sm);
+  cursor: pointer;
+}
+
+.yr-print__btn:hover {
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-print__btn--main {
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-accent);
+  color: var(--yr-color-accent-fg);
+}
