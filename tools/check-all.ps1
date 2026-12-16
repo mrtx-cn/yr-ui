@@ -4,18 +4,24 @@
 #   2. 许可门禁  tools\check-license.ps1
 #   3. 现代性门禁 tools\check-modern.ps1（IE 痕迹 / 前缀死代码 / 特性 vs 壳内核 152）
 #   4. 扩展点门禁 tools\check-ext.ps1（白名单 ↔ 注册 ↔ 取用，禁 console/fetch 绕道）
-#   5. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
-#   6. 体积门禁  tools\check-size.ps1
-# 可选环（默认不跑，免得 CI 的"六环"口径跟着变）：
-#   -All        + 可读性门禁（check-a11y）+ 全球化门禁（check-global）
+#   5. 可读性门禁 tools\check-a11y.ps1（WCAG 对比度，纯静态）
+#   6. 全球化门禁 tools\check-global.ps1（零外部请求 / 相对路径 / 无状态 / UTC，纯静态）
+#   7. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
+#   8. 体积门禁  tools\check-size.ps1
+# 5、6 两环 2026-12-16 起进默认：都是纯静态、不开浏览器，此前挂在 -All 下，
+# 默认不跑等于平时没人跑（"挪到可选就等于没有"）。这两环实测各 1.7–1.9 s，
+# 相对整轮可以忽略。八环总耗时实测约 80 s，其中组包 55 s（terser/esbuild 各起 node
+# 进程压 21 个分片 + 4 个入口包），其余七环里每环约 1.2 s 是 PowerShell 5.1 的启动开销。
+# 想快就先单独跑自己刚改的那一环，提交前再整轮跑一遍。
+# 可选环（默认不跑，要起浏览器，CI 上没有意义）：
 #   -WithTouch  + 触屏门禁（touch-check，要起无头 Firefox 造一台"假手机"）
 #   -WithBench  + 性能门禁（bench，要起无头浏览器、比基线，机器慢就抖）
+#   -All        兼容旧命令：可读性与全球化已默认纳入，现在不再额外加环
 # 退出码：0 全过 / 1 任一环失败
 # 用法： powershell -File tools\check-all.ps1
 #        powershell -File tools\check-all.ps1 -Only desk     （只组这个包）
 #        powershell -File tools\check-all.ps1 -SkipPack      （只查已生成的 manifest）
-#        powershell -File tools\check-all.ps1 -All           （连静态的可读性/全球化一起）
-#        powershell -File tools\check-all.ps1 -All -WithTouch -WithBench
+#        powershell -File tools\check-all.ps1 -WithTouch -WithBench
 # 规范来源： docs\测试与数据.md、docs\组包规范.md 第八节、docs\扩展接口约定.md 第一节、
 #           docs\许可合规与浏览器基线.md 第二节、docs\全球化约定.md 第四节
 # =====================================================================
@@ -28,6 +34,8 @@ param(
     [switch]$WithBench
 )
 
+# -All 已无实际作用：可读性与全球化 2026-12-16 起进默认八环。保留这个参数只为
+# 旧命令（人肉习惯、CI 里写着的 -All）不报"参数不存在"。
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if (-not (Test-Path -LiteralPath (Join-Path $root 'docs'))) {
@@ -90,6 +98,8 @@ Step '风格门禁' { & $psExe -NoProfile -File $styleScript }
 Step '许可门禁' { & $psExe -NoProfile -File $licenseScript }
 Step '现代性门禁' { & $psExe -NoProfile -File $modernScript }
 Step '扩展点门禁' { & $psExe -NoProfile -File $extScript }
+Step '可读性门禁' { & $psExe -NoProfile -File $a11yScript }
+Step '全球化门禁' { & $psExe -NoProfile -File $globalScript }
 if (-not $SkipPack) {
     if ($Only) {
         Step ("组包（$Only）") { & $psExe -NoProfile -File $packScript -Only $Only }
@@ -97,10 +107,6 @@ if (-not $SkipPack) {
     else {
         Step '组包' { & $psExe -NoProfile -File $packScript }
     }
-}
-if ($All) {
-    Step '可读性门禁' { & $psExe -NoProfile -File $a11yScript }
-    Step '全球化门禁' { & $psExe -NoProfile -File $globalScript }
 }
 if ($WithTouch) {
     Step '触屏门禁' { & $psExe -NoProfile -ExecutionPolicy Bypass -File $touchScript }

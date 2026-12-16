@@ -21,7 +21,7 @@
 | `touch-check.js` / `marionette.js` | 上一条的驱动 + 共用 marionette 客户端（`launch` / `sleep` / `pickFirefox`，六档与触屏共用一份，别再各写一套） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 组包 → 体积，六环串起来跑，末尾汇总哪环没过。`-All` 追加可读性 + 全球化（八环），`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能 | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 体积，八环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入） | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
 | `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
@@ -38,17 +38,17 @@
 ## 用法
 
 ```powershell
-# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 组包 + 体积，六环全过才算绿
+# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 可读性 + 全球化 + 组包 + 体积，八环全过才算绿
 powershell -File tools\check-all.ps1
 
 # 只查最小包（调样式时最常用）
 powershell -File tools\check-all.ps1 -Only desk
 
-# 八环：连静态的可读性（WCAG 对比度）与全球化（零外部请求等）一起跑，改配色/改文案后用它
-powershell -File tools\check-all.ps1 -All
-
 # 九环：再加性能门禁（要起无头浏览器比基线，机器在忙时会抖，日常不必开）
-powershell -File tools\check-all.ps1 -All -WithBench
+powershell -File tools\check-all.ps1 -WithBench
+
+# 再加触屏门禁（真 Gecko 造一台假手机，验按压态；要起 Firefox）
+powershell -File tools\check-all.ps1 -WithTouch -WithBench
 
 # 全量自检（老写法，只跑风格与许可两条）
 powershell -File tools\check-license.ps1
@@ -237,7 +237,7 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 
 当前实测：**四条全 0 违规**（首跑即绿，说明既有代码本来就守住了）；用探针验过能咬——故意写 `cdn.example.com`、`url(/img/x.png)`、`document.cookie`、`getHours()`、`toLocaleDateString()` 五个点位，报到 5 处并 `exit 1`，而同一行里的 `www.w3.org` 命名空间正确放行。
 
-**不串 `check-all`**：与 `check-a11y`、`bench` 同一类，要不要变成七环得先改散在 6 个文档与 CI 工作流里的"六环"口径，等业主拍板。
+**已进默认八环**（2026-12-16 起）。此前它挂在 `-All` 下，理由写着"要改散在 6 个文档与 CI 里的六环口径"——一句话拖着等于平时没人跑。事实是这两条纯静态、不开浏览器，各 1.7–1.9 s，相对整轮 80 s 可以忽略。**顺带把它从 6.2 s 压到 2.0 s**：原实现每条规则各自把文件从头读一遍（4 条规则 = 同一文件读 4 次、逐行迭代近十万次），每行还调两次 PowerShell 函数；现在正则只编译一次、判据内联、文件级先粗筛（整份不含该规则模式就跳过逐行），输出的每一行（连顺序）与改前逐字相同。
 
 ## 页面自检一键盘（`selftest.ps1`）
 
@@ -477,7 +477,7 @@ powershell -File tools\bench.ps1 -Quiet
 - 要比哪些配色也是配置：`label` + `fg` + `bg`，现在 11 对（正文/次文/链接/主按钮文字/三组状态色压自身弱底）。加一对不用改脚本。
 - 暗色块里直接写 `#000` / `#fff` 也报错（刺眼，`皮肤与令牌.md` 第六节）。
 - 只算令牌声明值：半透明叠色、渐变、遮罩压在别的东西上都不在范围内，那类只能靠人眼。
-- **目前不串 `check-all`**：并进去就变七环，`六环` 的口径散在 6 个文档和 CI 工作流里（工作流还得走网页端改）。要并是业主一句话的事。
+- **已进默认八环**（2026-12-16 起，此前挂在 `-All` 下）：纯静态、开一次约 1.9 s，改配色、改文案、动令牌都必须过它——它首跑就抓出过"暗色主按钮文字只有 2.82:1"这种真硬伤，挂在可选开关下等于让这条硬伤可以躺到发版。
 
 配套的肉眼版是 `dev\skin-preview.html`：色块 + 文字层级 + 状态色 + 间距/圆角/阴影 + 页内对比度表，切主题与缩放当场变。
 
@@ -528,11 +528,13 @@ powershell -File tools\close-source.ps1 -Restore -Yes   从最近一次备份还
 `main` 的 push / PR / 手动触发，跑在 `windows-latest`：
 
 ```
-npm install --no-save terser esbuild   →  check-all.ps1（六环）
+npm install --no-save terser esbuild   →  check-all.ps1（八环）
                                        →  make-fixtures.ps1 -Check
                                        →  gen-api.ps1 -Check
                                        →  dist\ 作为 artifact 存 7 天
 ```
+
+八环进 CI 是白捡的：工作流里调的就是 `check-all.ps1`，默认口径一变，CI 跟着变，不用改工作流（也就绕开了"工作流只能用网页端改"这个坑）。代价是 runner 上多跑两条静态门禁，各 2 s 上下。
 
 压缩器装在仓库根 `node_modules`，正好是 `pack.config.json` 里的相对候选，所以 CI 不必改配置。**`node` 那一项写成裸命令名**（`Get-Command` 按 PATH 找）：runner 上 Node 的位置与开发机不同，写死绝对路径等于把组包绑死在一台机器上。
 
@@ -540,9 +542,10 @@ npm install --no-save terser esbuild   →  check-all.ps1（六环）
 
 ## 待办
 
-- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（六环全绿才允许提交）
+- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（八环全绿才允许提交）
 - [x] 现代性门禁 `check-modern.ps1`：IE 痕迹 / 多余前缀 / 特性版本对照壳内核，规则与版本表在 `check-modern.config.json`
-- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常六环不该为它变慢，发版前单独跑
+- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常八环不该为它变慢，发版前单独跑
 - [x] `check-style.ps1` 的 JS09/JS10 从"只提示"升级成语义校验（插值过 `esc()` / 键前缀白名单自动放行，JS11–JS13 补齐 `insertAdjacentHTML`/`outerHTML`/`srcdoc` 三个同类落点），白名单落在 `check-style.config.json`
 - [x] 可读性门禁 `check-a11y.ps1` + `dev\skin-preview.html`（令牌肉眼版），清出一处真硬伤：暗色主按钮文字只有 2.82:1
-- [ ] 可读性门禁要不要并进 `check-all`（并进去就是七环：要改 6 处文档口径 + CI 工作流，工作流只能走网页端改）
+- [x] 可读性与全球化并进默认（六环 → 八环），并顺手把全球化门禁从 6.2 s 压到 2.0 s
+- [ ] **组包是唯一的时间大头（55 s / 整轮 80 s）**：21 个分片各起一次 terser/esbuild 进程。若真要提速，得改 `pack.ps1` 为"一次 node 调用批量压"，属组包核心逻辑，单独排期

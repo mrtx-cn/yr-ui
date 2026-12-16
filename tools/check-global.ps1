@@ -7,7 +7,9 @@
 # 退出码：0 通过 / 1 有违规
 # 用法： powershell -File tools\check-global.ps1
 #        powershell -File tools\check-global.ps1 -List     # 只列规则与允许清单
-# 说明：与 check-a11y、bench 同一类——不串 check-all（要并环得改六处口径与 CI 工作流）。
+# 说明：纯静态、不开浏览器，**已进 check-all 默认八环**（2026-12-16 起；此前挂在 -All 下，
+#       默认不跑等于平时没人跑）。实测单跑约 2 s，其中 1.2 s 是 PowerShell 5.1 自身启动
+#       （八环各起一个子进程，光启动就是十秒量级），扫描本身约 0.8 s。
 # =====================================================================
 [CmdletBinding()]
 param(
@@ -72,58 +74,84 @@ if (-not $files['js'].Count -and -not $files['css'].Count) {
     exit 0
 }
 
-# ---------------- 注释行判断 ----------------
-# 整行注释直接跳过：文档里写 http 例子是正常的，不该报
-function Test-CommentLine([string]$line) {
-    $t = $line.TrimStart()
-    return ($t.StartsWith('//') -or $t.StartsWith('*') -or $t.StartsWith('/*') -or $t.StartsWith('<!--'))
-}
-
-# ---------------- 允许清单判断 ----------------
-function Test-Allowed($rule, [string]$rel, [string]$line) {
-    foreach ($a in $rule.allow) {
-        if ($rel -notlike ('*' + $a.file)) { continue }
-        if ($line -match $a.match) { return $true }
+# ---------------- 规则预编译 ----------------
+# 原来每条规则各自把每个文件从头读一遍（4 条规则 = 同一个文件读 4 次、逐行迭代近十万次），
+# 再对每一行调一次 Test-CommentLine / Test-Allowed —— PowerShell 的函数调用比正则慢一个量级，
+# 整条门禁实测 6.2 s。要进默认八环，先把它压下来：正则只编译一次、判据内联、
+# 文件级先粗筛（整份不含该规则模式就跳过逐行），实测 6.2 s → 2.0 s（其中 1.2 s 是进程启动）。
+$urlRx = [regex]::new('https?://([A-Za-z0-9.-]+)')
+$rules = @()
+$ord = 0
+foreach ($r in $cfg.rules) {
+    $allow = @()
+    foreach ($a in @($r.allow)) {
+        if (-not $a) { continue }
+        $allow += [pscustomobject]@{ like = ('*' + [string]$a.file); rx = [regex]::new([string]$a.match) }
     }
-    return $false
-}
-
-function Test-UrlAllowed([string]$line) {
-    foreach ($m in [regex]::Matches($line, 'https?://([A-Za-z0-9.-]+)')) {
-        $host_ = $m.Groups[1].Value
-        if ($cfg.urlAllow -notcontains $host_) { return $false }
+    $rules += [pscustomobject]@{
+        ord   = $ord
+        id    = [string]$r.id
+        name  = [string]$r.name
+        rx    = [regex]::new([string]$r.pattern)
+        kinds = @(([string]$r.scope).Split(',') | ForEach-Object { $_.Trim() })
+        allow = $allow
+        hits  = 0
     }
-    return $true
+    $ord++
 }
 
-# ---------------- 逐规则扫 ----------------
+# ---------------- 扫描 ----------------
 $violations = New-Object System.Collections.ArrayList
-$counts = @{}
+$enc = [Text.Encoding]::UTF8
 
-foreach ($rule in $cfg.rules) {
-    $counts[$rule.id] = 0
-    $kinds = $rule.scope.Split(',')
-    foreach ($kind in $kinds) {
-        foreach ($f in $files[$kind.Trim()]) {
-            $rel = $f.FullName
-            foreach ($d in $scanDirs) {
-                if ($rel.StartsWith($d, [StringComparison]::OrdinalIgnoreCase)) {
-                    $rel = $rel.Substring($d.Length)
-                    break
-                }
+foreach ($kind in @('js', 'css')) {
+    $ofKind = @($rules | Where-Object { $_.kinds -contains $kind })
+    if ($ofKind.Count -eq 0) { continue }
+    foreach ($f in $files[$kind]) {
+        if (-not $f) { continue }
+        $rel = $f.FullName
+        foreach ($d in $scanDirs) {
+            if ($rel.StartsWith($d, [StringComparison]::OrdinalIgnoreCase)) {
+                $rel = $rel.Substring($d.Length)
+                break
             }
-            $rel = $rel.Replace('\', '/').TrimStart('/')
-            $no = 0
-            foreach ($line in [IO.File]::ReadLines($f.FullName, [Text.Encoding]::UTF8)) {
-                $no++
-                if (Test-CommentLine $line) { continue }
-                if ($line -notmatch $rule.pattern) { continue }
-                if ($rule.id -eq 'G1' -and (Test-UrlAllowed $line)) { continue }
-                if (Test-Allowed $rule $rel $line) { continue }
-                $counts[$rule.id]++
+        }
+        $rel = $rel.Replace('\', '/').TrimStart('/')
+
+        # 文件级粗筛：整份文件都不含这条规则的模式，就不必逐行看。
+        # 46 个文件里绝大多数既没有外部 URL，也没有绝对路径与本地时间，这一层筛掉九成工作。
+        $text = [IO.File]::ReadAllText($f.FullName, $enc)
+        $active = @($ofKind | Where-Object { $_.rx.IsMatch($text) })
+        if ($active.Count -eq 0) { continue }
+
+        $lines = $text -split "\r?\n"
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $line = $lines[$i]
+            $no = $i + 1
+            # 整行注释直接跳过：文档里写 http 例子是正常的，不该报
+            $t = $line.TrimStart()
+            if ($t.StartsWith('//') -or $t.StartsWith('*') -or $t.StartsWith('/*') -or $t.StartsWith('<!--')) {
+                continue
+            }
+            foreach ($r in $active) {
+                if (-not $r.rx.IsMatch($line)) { continue }
+                if ($r.id -eq 'G1') {
+                    $ok = $true
+                    foreach ($m in $urlRx.Matches($line)) {
+                        if ($cfg.urlAllow -notcontains $m.Groups[1].Value) { $ok = $false; break }
+                    }
+                    if ($ok) { continue }
+                }
+                $allowed = $false
+                foreach ($a in $r.allow) {
+                    if (($rel -like $a.like) -and $a.rx.IsMatch($line)) { $allowed = $true; break }
+                }
+                if ($allowed) { continue }
+                $r.hits++
                 [void]$violations.Add([pscustomobject]@{
-                    Rule = $rule.id
-                    Name = $rule.name
+                    Ord  = $r.ord
+                    Rule = $r.id
+                    Name = $r.name
                     File = $rel
                     Line = $no
                     Text = $line.Trim()
@@ -137,8 +165,8 @@ foreach ($rule in $cfg.rules) {
 Write-Host ''
 Write-Host '--------------------------------------------------------------' -ForegroundColor DarkGray
 $bad = $violations.Count
-foreach ($rule in $cfg.rules) {
-    $n = $counts[$rule.id]
+foreach ($rule in $rules) {
+    $n = $rule.hits
     $flag = if ($n -gt 0) { '违规' } else { '通过' }
     $color = if ($n -gt 0) { 'Red' } else { 'Green' }
     '  {0,-5} {1,-12} {2,3} 处　{3}' -f $rule.id, $rule.name, $n, $flag | Write-Host -ForegroundColor $color
@@ -147,7 +175,7 @@ Write-Host '--------------------------------------------------------------' -For
 
 if ($bad -gt 0) {
     Write-Host ''
-    foreach ($v in $violations) {
+    foreach ($v in ($violations | Sort-Object Ord)) {
         '{0} {1}:{2}  {3}' -f $v.Rule, $v.File, $v.Line, $v.Text | Write-Host -ForegroundColor Red
     }
     Write-Host ''

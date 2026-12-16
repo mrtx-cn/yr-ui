@@ -27,7 +27,7 @@
 ## 三、流程
 
 ```powershell
-# 1. 自检（六环全过才提交：风格 / 许可 / 现代性 / 扩展点 / 组包 / 体积）
+# 1. 自检（八环全过才提交：风格 / 许可 / 现代性 / 扩展点 / 可读性 / 全球化 / 组包 / 体积）
 powershell -File tools\check-all.ps1
 
 # 改了 testdata\ 或文档注释时，这两条也要绿
@@ -44,7 +44,7 @@ powershell -File tools\gen-api.ps1 -Check
 
 但也不要攒一周——分片体积、依赖关系、换行与编码这类问题**越晚发现越贵**（CI 首轮就是栽在换行上，两轮才定位）。所以：
 
-- 动手前、提交前：本地跑 `tools\check-all.ps1`，六环绿了再提交。
+- 动手前、提交前：本地跑 `tools\check-all.ps1`，八环绿了再提交。
 - 每天收尾：`git push origin main` 一次，等 CI 结果；红了当天就修，别过夜。
 - `.github\workflows\` 下的文件不能用 PAT 推（要 `workflow` scope），改它得走网页端再 `git pull`，见 `tools\README.md` 的 CI 一节。
 
