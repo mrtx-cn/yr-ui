@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 请求层 net</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  h1 {
+    margin: 0 0 var(--yr-space-2);
+    font-size: var(--yr-font-size-title);
+  }
+  p {
+    margin: 0 0 var(--yr-space-3);
+    color: var(--yr-color-fg-weak);
+  }
+  #chk {
+    margin-top: var(--yr-space-4);
+    font-family: var(--yr-font-family-mono);
+  }
+</style>
+</head>
+<body>
+<h1>请求层 · 超时 / 重试 / 去重 / 401 / 取消</h1>
+<p>这一页把 <code>data.load@1</code> 换成桩，全程不打真网络：拦截、超时、重试、去重、401 重放、
+取消、令牌注入、错误形状都在桩上验。异步断言不在 <code>UI.selfTest</code> 里跑（那套是同步的）。</p>
+<div id="chk">跑判据中…</div>
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/core/net.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script>
+window.onerror = function (m, s, l, c) {
+  document.getElementById('chk').textContent = '脚本错误：' + m + ' @' + l + ':' + c;
+};
+
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var net = UI.net;
+  var rows = [];
+  var tasks = [];
+  var real = null;
+
+  function one(name, fn, want) {
+    var got = '';
+    var ok = false;
+    try {
+      got = String(fn());
+      ok = got === String(want);
+    } catch (e) {
+      got = '抛出：' + (e && e.message);
+    }
+    rows.push([name, ok, ok ? '' : '期望 ' + want + '，实际 ' + got]);
+  }
+
+  function task(name, fn) {
+    tasks.push({ name: name, fn: fn });
+  }
+
+  function assert(cond, msg) {
+    if (!cond) {
+      throw new Error(msg);
+    }
+  }
+
+  function stub(fn) {
+    UI.extend('data.load@1', fn);
+  }
+
+  function restore() {
+    UI.extend('data.load@1', real);
+    net.configure({ token: '', base: '', retries: 0, timeout: 15000 });
+  }
+
+  // 同步项：地址与配置
+  one('base 拼接与绝对地址直通', function () {
+    net.configure({ base: '/api' });
+    var a = net.url('goods', { a: 1 });
+    var b = net.url('https://x.cn/y', {});
+    net.configure({ base: '' });
+    return a + ' | ' + b;
+  }, '/api/goods?a=1 | https://x.cn/y');
+
+  one('未知配置键不进门、headers 是合并不是覆盖', function () {
+    net.configure({ headers: { 'X-A': '1' } });
+    net.configure({ headers: { 'X-B': '2' }, nope: 1 });
+    var st = net.state();
+    var has = Object.prototype.hasOwnProperty.call(st, 'nope');
+    return st.headers['X-A'] + st.headers['X-B'] + '/' + has;
+  }, '12/false');
+
+  one('飞行队列空时 cancelAll 返回 0', function () {
+    return net.cancelAll() + '/' + net.pending().length;
+  }, '0/0');
+
+  // 异步项：一条一条跑，失败不影响后面
+  task('GET 把 {status,headers,data} 解包成裸数据', function () {
+    var seen = null;
+    stub(function (url, init) {
+      seen = init;
+      return Promise.resolve({ status: 200, headers: { 'x-total': '26' }, data: [1, 2] });
+    });
+    return net.get('a').then(function (data) {
+      assert(Array.isArray(data) && data.length === 2, '没解包成数组：' + JSON.stringify(data));
+      assert(seen.withMeta === true && seen.errorBody === true, '没要元信息');
+    }).then(restore, function (e) {
+      restore();
+      throw e;
+    });
+  });
+
+  task('raw 为真时给回状态码与响应头', function () {
+    stub(function () {
+      return Promise.resolve({ status: 206, headers: { 'x-total': '26' }, data: [1] });
+    });
+    return net.get('a', null, { raw: true }).then(function (res) {
+      assert(res.status === 206 && res.headers['x-total'] === '26', '元信息丢了');
+    }).then(restore, function (e) {
+      restore();
+      throw e;
+    });
+  });
+
+  task('超时按 timeout 抛出，code 是 timeout', function () {
+    stub(function (url, init) {
+      // 桩不自己超时，只听 signal：验的是 net 的兜底计时器
+      return new Promise(function (resolve, reject) {
+        if (init.signal) {
+          init.signal.addEventListener('abort', function () {
+            var e = new Error('aborted');
+            e.name = 'AbortError';
+            reject(e);
+          });
+        }
+      });
+    });
+    return net.get('slow', null, { timeout: 60 }).then(function () {
+      restore();
+      throw new Error('该超时却成功了');
+    }, function (err) {
+      restore();
+      assert(err.code === 'timeout', 'code 是 ' + err.code);
+      assert(err.status === 0 && err.url === 'slow', '错误形状不全');
+    });
+  });
+
+  task('5xx 按 retries 退避重试，成功即停', function () {
+    var hits = 0;
+    stub(function () {
+      hits++;
+      if (hits < 3) {
+        var e = new Error('500');
+        e.name = 'YRNetError';
+        e.status = 500;
+        e.code = 'http';
+        return Promise.reject(e);
+      }
+      return Promise.resolve({ status: 200, headers: {}, data: 'ok' });
+    });
+    return net.get('r', null, { retries: 3, retryDelay: 10 }).then(function (d) {
+      var n = hits;
+      restore();
+      assert(d === 'ok' && n === 3, '打了 ' + n + ' 次');
+    }, function (err) {
+      restore();
+      throw err;
+    });
+  });
+
+  task('4xx 不重试，只打一次', function () {
+    var hits = 0;
+    stub(function () {
+      hits++;
+      var e = new Error('404');
+      e.name = 'YRNetError';
+      e.status = 404;
+      e.code = 'http';
+      return Promise.reject(e);
+    });
+    return net.get('n', null, { retries: 3, retryDelay: 10, quiet: true }).then(function () {
+      restore();
+      throw new Error('404 被当成功');
+    }, function (err) {
+      var n = hits;
+      restore();
+      assert(err.status === 404 && n === 1, '打了 ' + n + ' 次');
+    });
+  });
+
+  task('并发同 key 合并成一次请求', function () {
+    var hits = 0;
+    stub(function () {
+      hits++;
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          resolve({ status: 200, headers: {}, data: hits });
+        }, 20);
+      });
+    });
+    return Promise.all([net.get('dup'), net.get('dup')]).then(function (all) {
+      var n = hits;
+      restore();
+      assert(n === 1 && all[0] === all[1], '发了 ' + n + ' 次');
+    }, function (e) {
+      restore();
+      throw e;
+    });
+  });
+
+  task('POST 默认不合并，dedupe 为 all 才合并', function () {
+    var hits = 0;
+    stub(function () {
+      hits++;
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          resolve({ status: 200, headers: {}, data: hits });
+        }, 20);
+      });
+    });
+    return Promise.all([net.post('p', { a: 1 }), net.post('p', { a: 1 })]).then(function () {
+      var first = hits;
+      return Promise.all([
+        net.post('p', { a: 1 }, { dedupe: 'all' }),
+        net.post('p', { a: 1 }, { dedupe: 'all' })
+      ]).then(function () {
+        var total = hits;
+        restore();
+        assert(first === 2, 'POST 不该合并，实际 ' + first);
+        assert(total === 3, 'dedupe all 该合并成一次，实际又发了 ' + (total - first));
+      });
+    }, function (e) {
+      restore();
+      throw e;
+    });
+  });
+
+  task('401 交给 unauthorized，钩子认了才重放一次', function () {
+    var hits = 0;
+    stub(function () {
+      hits++;
+      var e = new Error('401');
+      e.name = 'YRNetError';
+      e.status = 401;
+      e.code = 'http';
+      if (hits === 1) {
+        return Promise.reject(e);
+      }
+      return Promise.resolve({ status: 200, headers: {}, data: 'fresh' });
+    });
+    net.on('unauthorized', function () {
+      return false;
+    });
+    return net.get('auth').then(function (d) {
+      var n = hits;
+      net.off('unauthorized');
+      restore();
+      assert(d === 'fresh' && n === 2, '重放次数不对：' + n);
+    }, function (err) {
+      net.off('unauthorized');
+      restore();
+      throw err;
+    });
+  });
+
+  task('401 没人接招就照常抛，不无限重放', function () {
+    var hits = 0;
+    stub(function () {
+      hits++;
+      var e = new Error('401');
+      e.name = 'YRNetError';
+      e.status = 401;
+      e.code = 'http';
+      return Promise.reject(e);
+    });
+    net.on('unauthorized', function () {
+      return false;
+    });
+    return net.get('auth2', null, { quiet: true }).then(function () {
+      net.off('unauthorized');
+      restore();
+      throw new Error('两次 401 还当成功');
+    }, function (err) {
+      var n = hits;
+      net.off('unauthorized');
+      restore();
+      assert(err.status === 401 && n === 2, '重放次数不对：' + n);
+    });
+  });
+
+  task('令牌按 tokenIn 落到 header 或 query', function () {
+    var got = [];
+    stub(function (url, init) {
+      got.push(url + ' <- ' + ((init.headers && init.headers.Authorization) || ''));
+      return Promise.resolve({ status: 200, headers: {}, data: 1 });
+    });
+    net.configure({ token: 'T1' });
+    return net.get('h').then(function () {
+      net.configure({ tokenIn: 'query', tokenKey: 'tk' });
+      return net.get('q').then(function () {
+        net.configure({ tokenIn: 'header', tokenKey: 'Authorization' });
+        restore();
+        assert(got[0] === 'h <- Bearer T1', '头部没带上：' + got[0]);
+        assert(got[1] === 'q?tk=T1 <- ', '查询串没带上：' + got[1]);
+      });
+    }, function (e) {
+      restore();
+      throw e;
+    });
+  });
+
+  task('before 返回 false 时抛 canceled，且不进飞行队列', function () {
+    net.on('before', function () {
+      return false;
+    });
+    return net.get('blocked').then(function () {
+      net.off('before');
+      throw new Error('被拦的请求还成功了');
+    }, function (err) {
+      var alive = net.pending().length;
+      net.off('before');
+      assert(err.code === 'canceled' && alive === 0, 'code=' + err.code + ' 队列=' + alive);
+    });
+  });
+
+  task('cancelAll 让飞行中的请求以 abort 结束', function () {
+    stub(function (url, init) {
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () {
+          resolve({ status: 200, headers: {}, data: 1 });
+        }, 200);
+        init.signal.addEventListener('abort', function () {
+          clearTimeout(timer);
+          var e = new Error('aborted');
+          e.name = 'AbortError';
+          reject(e);
+        });
+      });
+    });
+    var p = net.get('canc', null, { dedupe: false, quiet: true });
+    var n = net.cancelAll();
+    return p.then(function () {
+      restore();
+      throw new Error('取消了还成功');
+    }, function (err) {
+      restore();
+      assert(n === 1 && err.code === 'abort', '取消 ' + n + ' 条，错误码 ' + err.code);
+    });
+  });
+
+  task('错误形状齐：status / code / url / method / retried', function () {
+    var hits = 0;
+    stub(function () {
+      hits++;
+      var e = new Error('502');
+      e.name = 'YRNetError';
+      e.status = 502;
+      e.code = 'http';
+      return Promise.reject(e);
+    });
+    return net.get('shape', { p: 1 }, { retries: 1, retryDelay: 10, quiet: true })
+      .then(function () {
+        restore();
+        throw new Error('502 不该成功');
+      }, function (err) {
+        restore();
+        assert(err.status === 502, 'status=' + err.status);
+        assert(err.method === 'GET', 'method=' + err.method);
+        assert(err.retried === 1, 'retried=' + err.retried);
+        assert(err.url === 'shape?p=1', 'url=' + err.url);
+        assert(hits === 2, '次数=' + hits);
+      });
+  });
+
+  // 收尾渲染：同步项已在上面入列，异步项一项一项补
+  function render() {
+    var box = document.getElementById('chk');
+    var bad = rows.filter(function (r) {
+      return !r[1];
+    });
+    box.textContent = '';
+    var head = document.createElement('div');
+    head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过')
+      + ' / 共 ' + rows.length + ' 项';
+    box.appendChild(head);
+    rows.forEach(function (r) {
+      var line = document.createElement('div');
+      line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+      box.appendChild(line);
+    });
+  }
+
+  function run(i) {
+    if (i >= tasks.length) {
+      render();
+      return;
+    }
+    var t = tasks[i];
+    var p;
+    try {
+      p = t.fn();
+    } catch (e) {
+      rows.push([t.name, false, '同步抛错：' + (e && e.message)]);
+      run(i + 1);
+      return;
+    }
+    Promise.resolve(p).then(function () {
+      rows.push([t.name, true, '']);
+    }, function (e) {
+      rows.push([t.name, false, (e && e.message) || String(e)]);
+    }).then(function () {
+      run(i + 1);
+    });
+  }
+
+  real = UI.ext('data.load@1');
+  net.configure({ headers: { 'X-YR-Test': '1' } });
+  run(0);
+}());
+</script>
+</body>
+</html>

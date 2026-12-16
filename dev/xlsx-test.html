@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · Excel 导出 xlsx</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  h1 {
+    margin: 0 0 var(--yr-space-2);
+    font-size: var(--yr-font-size-title);
+  }
+  p {
+    margin: 0 0 var(--yr-space-3);
+    color: var(--yr-color-fg-weak);
+  }
+  #chk {
+    margin-top: var(--yr-space-4);
+    font-family: var(--yr-font-family-mono);
+  }
+</style>
+</head>
+<body>
+<h1>Excel 导出 · 零依赖 OOXML</h1>
+<p>不引 SheetJS：自己拼五件套 + store 模式 zip。这一页把产物按 zip 解开，逐件核对内容——
+  结构对不对、表头加没加粗、冻结在不在、日期序列号算没算错、长数字有没有被转成科学计数法。</p>
+<div id="chk">跑判据中…</div>
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/core/xlsx.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script>
+window.onerror = function (m, s, l, c) {
+  document.getElementById('chk').textContent = '脚本错误：' + m + ' @' + l + ':' + c;
+};
+
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var xlsx = UI.xlsx;
+  var rows = [];
+
+  function one(name, fn, want) {
+    var got = '';
+    var ok = false;
+    try {
+      got = String(fn());
+      ok = got === String(want);
+    } catch (e) {
+      got = '抛出：' + (e && e.message);
+    }
+    rows.push([name, ok, ok ? '' : '期望 ' + want + '，实际 ' + got]);
+  }
+
+  // store 模式没压缩，按 local header 顺次切就能把每个条目原样读回来
+  function unzip(bytes) {
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var out = {};
+    var i = 0;
+    while (i + 30 <= bytes.length && dv.getUint32(i, true) === 0x04034b50) {
+      var nlen = dv.getUint16(i + 26, true);
+      var elen = dv.getUint16(i + 28, true);
+      var size = dv.getUint32(i + 18, true);
+      var name = new TextDecoder().decode(bytes.subarray(i + 30, i + 30 + nlen));
+      var at = i + 30 + nlen + elen;
+      out[name] = new TextDecoder().decode(bytes.subarray(at, at + size));
+      i = at + size;
+    }
+    return out;
+  }
+
+  var book = {
+    sheets: [
+      xlsx.sheet('库存', [
+        { title: '名称', field: 'name' },
+        { title: '数量', field: 'qty', width: 12 },
+        { title: '更新', field: 'at' },
+        { title: '编码', field: 'code', type: 'text' }
+      ], [
+        { name: '垫片 A', qty: 5, at: new Date(Date.UTC(2026, 11, 11)), code: 1234567890123 },
+        { name: '钢圈 & <轴>', qty: 9, at: new Date(Date.UTC(2026, 11, 12)), code: 'X-1' }
+      ]),
+      xlsx.sheet('台账', [{ title: '单号' }], [['A-1'], ['A-2']])
+    ]
+  };
+
+  var bytes = xlsx.build(book);
+  var files = unzip(bytes);
+
+  one('产物是 zip：头 PK\\x03\\x04、尾 PK\\x05\\x06', function () {
+    var dv = new DataView(bytes.buffer);
+    return (dv.getUint32(0, true) === 0x04034b50 ? 'ok' : 'no') + '/'
+      + (dv.getUint32(bytes.length - 22, true) === 0x06054b50 ? 'ok' : 'no');
+  }, 'ok/ok');
+
+  one('五件套齐：内容类型、关系、工作簿、样式、两张表', function () {
+    return ['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml',
+      'xl/_rels/workbook.xml.rels', 'xl/styles.xml',
+      'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml']
+      .filter(function (n) {
+        return !!files[n];
+      }).length;
+  }, '7');
+
+  one('工作簿里挂了两个表名', function () {
+    var wb = files['xl/workbook.xml'];
+    return (wb.indexOf('name="库存"') >= 0 ? 'a' : '-')
+      + (wb.indexOf('name="台账"') >= 0 ? 'b' : '-');
+  }, 'ab');
+
+  one('内容类型把两张表都登记了', function () {
+    var ct = files['[Content_Types].xml'];
+    return (ct.indexOf('/xl/worksheets/sheet2.xml') >= 0 ? 'y' : 'n')
+      + (ct.indexOf('spreadsheetml.sheet.main') >= 0 ? 'y' : 'n');
+  }, 'yy');
+
+  one('表头行加粗（s=1）且只有第一行加粗', function () {
+    var sh = files['xl/worksheets/sheet1.xml'];
+    var head = sh.indexOf('<row r="1">');
+    var body = sh.indexOf('<row r="2">');
+    var seg = sh.slice(head, body);
+    return (seg.indexOf('s="1"') >= 0 ? 'bold' : 'plain') + '/'
+      + (sh.slice(body).indexOf('s="1"') < 0 ? 'once' : 'more');
+  }, 'bold/once');
+
+  one('冻结首行', function () {
+    return files['xl/worksheets/sheet1.xml'].indexOf('state="frozen"') >= 0 ? 'yes' : 'no';
+  }, 'yes');
+
+  one('日期按序列号给（2026-12-11 → 46367）', function () {
+    return files['xl/worksheets/sheet1.xml'].indexOf('<v>46367</v>') >= 0 ? 'yes' : 'no';
+  }, 'yes');
+
+  one('对象行按 field 取值、顺序跟列走', function () {
+    var sh = files['xl/worksheets/sheet1.xml'];
+    var a2 = sh.indexOf('r="A2"');
+    return sh.slice(a2, a2 + 120).indexOf('垫片 A') >= 0 ? 'yes' : 'no';
+  }, 'yes');
+
+  one('长数字按列指定 text：走 inlineStr，不进 <v>', function () {
+    var sh = files['xl/worksheets/sheet1.xml'];
+    var marker = 'inlineStr"><is><t xml:space="preserve">1234567890123';
+    return (sh.indexOf(marker) >= 0 ? 'text' : 'num') + '/'
+      + (sh.indexOf('<v>1234567890123</v>') < 0 ? 'clean' : 'leak');
+  }, 'text/clean');
+
+  one('XML 特殊字符被转义，不会把文件带坏', function () {
+    var sh = files['xl/worksheets/sheet1.xml'];
+    return (sh.indexOf('钢圈 &amp; &lt;轴&gt;') >= 0 ? 'esc' : 'raw');
+  }, 'esc');
+
+  one('列宽：写了 width 用写的，没写按内容估', function () {
+    var sh = files['xl/worksheets/sheet1.xml'];
+    return (sh.indexOf('<col min="2" max="2" width="12"') >= 0 ? 'explicit' : 'auto') + '/'
+      + (sh.indexOf('<col min="1" max="1" width="') >= 0 ? 'auto' : 'none');
+  }, 'explicit/auto');
+
+  one('Blob 的 MIME 是 xlsx 官方类型', function () {
+    return xlsx.blob(book).type;
+  }, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+  one('空工作簿直接抛错，不产出半截文件', function () {
+    var threw = false;
+    try {
+      xlsx.build({ sheets: [] });
+    } catch (e) {
+      threw = true;
+    }
+    return threw ? 'threw' : 'silent';
+  }, 'threw');
+
+  var box = document.getElementById('chk');
+  var bad = rows.filter(function (r) {
+    return !r[1];
+  });
+  box.textContent = '';
+  var head = document.createElement('div');
+  head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过')
+    + ' / 共 ' + rows.length + ' 项';
+  box.appendChild(head);
+  rows.forEach(function (r) {
+    var line = document.createElement('div');
+    line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+    box.appendChild(line);
+  });
+
+  window.__xlsx = { bytes: bytes, files: files };
+}());
+</script>
+</body>
+</html>

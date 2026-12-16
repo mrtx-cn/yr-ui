@@ -20,7 +20,8 @@
       "allow": [
         { "file": "core/util.js", "match": "createElementNS\\('http://www\\.w3\\.org/2000/svg'", "reason": "SVG 命名空间是标识符，不发起请求" },
         { "file": "form/editor.js", "match": "createElementNS\\('http://www\\.w3\\.org/2000/svg'", "reason": "同上" },
-        { "file": "form/editor.js", "match": "placeholder = 'https://'", "reason": "链接输入框的占位提示文字" }
+        { "file": "form/editor.js", "match": "placeholder = 'https://'", "reason": "链接输入框的占位提示文字" },
+        { "file": "core/xlsx.js", "match": "openxmlformats\\.org", "reason": "OOXML 的命名空间与关系类型是固定标识符，只写进生成的文件里，一个请求都不发" }
       ]
     },
     {

@@ -3,6 +3,6 @@
   "title": "引导/登录最小包（首页、登录、引导、错误页）",
   "out": "yrui",
   "mandatory": ["core", "util", "skin"],
-  "controls": ["core", "util", "skin"],
+  "controls": ["core", "util", "net", "skin"],
   "budgetKB": 30
 }

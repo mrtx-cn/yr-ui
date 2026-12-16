@@ -23,6 +23,20 @@
       "why": "UI.selfTest 的全部内核断言"
     },
     {
+      "name": "请求层 net",
+      "page": "dev/net-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "把 data.load@1 换成桩：超时兜底、5xx 退避重试、4xx 不重试、并发去重、401 放行一次重放、令牌按 tokenIn 落位、before 拦截、cancelAll 以 abort 收尾、错误形状齐全"
+    },
+    {
+      "name": "导出 xlsx",
+      "page": "dev/xlsx-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "零依赖 OOXML：zip 头尾、五件套齐全、多表登记、表头加粗只加一行、冻结首行、日期序列号 46367、长数字强制文本、XML 转义、列宽、空簿抛错"
+    },
+    {
       "name": "表格 grid",
       "page": "dev/table-test.html",
       "query": "selftest=1",

@@ -4,7 +4,7 @@
  * @name        工具库
  * @group       内核
  * @dep         core
- * @size-budget 8 0.4
+ * @size-budget 9 0.4
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -423,61 +423,188 @@
     }
   });
 
-  /**
-   * 统一取 JSON。file:// 下 fetch 不可用，直接给出可操作的提示，
-   * 而不是抛一个看不懂的 CORS 错误。
-   * @param {string} url 地址
-   * @returns {Promise<Object>} 解析后的 JSON
-   */
+  // responseType 白名单。写别的值按 json 处理，不让拼错的值静默变成文本。
+  var RES_TYPES = ['json', 'text', 'blob', 'none'];
+
   /**
    * 默认取数实现：GET 一份 JSON。
    *
    * 第二参数是 `fetch` 的 init 子集（`method` / `headers` / `body` / `credentials` / `mode`），
    * 给表格的 `ajaxURL` 用——后端要 POST、要带 token 头时，不用各自再写一份 XHR。
    * `body` 给对象就按 JSON 提交并补 `Content-Type`；给字符串原样发。
+   *
+   * 另加四个 fetch 不原生支持的开关，给 `net` 那层做策略：
+   * `timeout`（毫秒，到点 abort）、`signal`（外部取消信号，与 timeout 合并成一路）、
+   * `responseType`（json / text / blob / none）、`withMeta`（连状态码与响应头一起回）。
+   * 出错一律抛出带 `status` / `code` / `url` / `data` 的错误对象，`net` 据此决定重不重试。
    * @param {string} url 地址
    * @param {Object} [opts] 请求参数
-   * @returns {Promise<*>} 解析后的 JSON
+   * @returns {Promise<*>} 解析后的数据；`withMeta` 为真时形状是 `{status,headers,data}`
    */
   UI._defLoad = function (url, opts) {
     if (global.location && global.location.protocol === 'file:') {
       return Promise.reject(new Error('[YRUI] file:// 下取不到 ' + url
         + '，请注入 __YRU_DATA__ 或替换 data.load@1'));
     }
+    var o = opts || {};
     var init = { headers: { Accept: 'application/json' } };
-    if (opts) {
-      if (opts.method) {
-        init.method = String(opts.method).toUpperCase();
-      }
-      if (opts.headers) {
-        init.headers = Object.assign(init.headers, opts.headers);
-      }
-      if (opts.body !== undefined && opts.body !== null) {
-        if (typeof opts.body === 'string') {
-          init.body = opts.body;
-        } else {
-          init.body = JSON.stringify(opts.body);
-          // 只在自己补了 Content-Type 时才加，业务传了就不动它
-          if (!init.headers['Content-Type'] && !init.headers['content-type']) {
-            init.headers['Content-Type'] = 'application/json';
-          }
+    if (o.method) {
+      init.method = String(o.method).toUpperCase();
+    }
+    if (o.headers) {
+      init.headers = Object.assign(init.headers, o.headers);
+    }
+    if (o.body !== undefined && o.body !== null) {
+      if (typeof o.body === 'string') {
+        init.body = o.body;
+      } else {
+        init.body = JSON.stringify(o.body);
+        // 只在自己补了 Content-Type 时才加，业务传了就不动它
+        if (!init.headers['Content-Type'] && !init.headers['content-type']) {
+          init.headers['Content-Type'] = 'application/json';
         }
       }
-      if (opts.credentials) {
-        init.credentials = opts.credentials;
+    }
+    if (o.credentials) {
+      init.credentials = o.credentials;
+    }
+    if (o.mode) {
+      init.mode = o.mode;
+    }
+
+    var method = init.method || 'GET';
+    var type = RES_TYPES.indexOf(o.responseType) >= 0 ? o.responseType : 'json';
+    var ctrl = null;
+    var timer = 0;
+    var relay = null;
+    var timedOut = false;
+
+    // 超时与外部取消合成一路：自己造一个 controller，外部 signal 一响就转发给它。
+    // 这样 net 层只要传 signal，换掉 data.load@1 的实现后也照样能取消。
+    if (global.AbortController) {
+      ctrl = new AbortController();
+      init.signal = ctrl.signal;
+      if (o.signal) {
+        if (o.signal.aborted) {
+          ctrl.abort();
+        } else {
+          relay = function () {
+            ctrl.abort();
+          };
+          o.signal.addEventListener('abort', relay);
+        }
       }
-      if (opts.mode) {
-        init.mode = opts.mode;
+      if (o.timeout > 0) {
+        timer = global.setTimeout(function () {
+          timedOut = true;
+          ctrl.abort();
+        }, o.timeout);
       }
     }
+
+    function stop() {
+      if (timer) {
+        global.clearTimeout(timer);
+        timer = 0;
+      }
+      if (relay) {
+        o.signal.removeEventListener('abort', relay);
+        relay = null;
+      }
+    }
+
+    function headObj(res) {
+      var out = {};
+      if (res && res.headers && res.headers.forEach) {
+        res.headers.forEach(function (v, k) {
+          out[k] = v;
+        });
+      }
+      return out;
+    }
+
+    function fail(res, status, code, data) {
+      var err = new Error('[YRUI] ' + (code === 'http' ? 'HTTP ' + status + '：' : '')
+        + url);
+      err.name = 'YRNetError';
+      err.status = status;
+      err.code = code;
+      err.url = url;
+      err.method = method;
+      err.headers = headObj(res);
+      if (data !== undefined) {
+        err.data = data;
+      }
+      return err;
+    }
+
+    function pack(res, data) {
+      if (!o.withMeta) {
+        return data;
+      }
+      return { status: res ? res.status : 0, headers: headObj(res), data: data };
+    }
+
+    /**
+     * 按 responseType 解包；空体一律给 null（204 与 304 都没有体）。
+     * @param {Response} res 响应
+     * @returns {Promise<*>} 解出来的数据
+     */
+    function body(res) {
+      if (type === 'none' || res.status === 204 || res.status === 304) {
+        return Promise.resolve(null);
+      }
+      if (type === 'blob') {
+        return res.blob();
+      }
+      if (type === 'text') {
+        return res.text();
+      }
+      return res.text().then(function (raw) {
+        if (!raw) {
+          return null;
+        }
+        try {
+          return JSON.parse(raw);
+        } catch (err) {
+          throw fail(res, res.status, 'parse', raw);
+        }
+      });
+    }
+
     return fetch(url, init).then(function (res) {
+      stop();
       if (!res.ok) {
-        var err = new Error('[YRUI] HTTP ' + res.status + '：' + url);
-        err.status = res.status;
-        err.url = url;
+        var handled;
+        if (o.errorBody) {
+          // 后端的错误体通常是 {code,msg}，读出来塞进 err.data，业务提示能直接用
+          handled = res.text().then(function (raw) {
+            var data = raw || '';
+            if (data) {
+              try {
+                data = JSON.parse(data);
+              } catch (err) {
+                // 不是 JSON 就留原文，照样给业务看
+              }
+            }
+            throw fail(res, res.status, 'http', data);
+          });
+          return handled;
+        }
+        throw fail(res, res.status, 'http');
+      }
+      return body(res).then(function (data) {
+        return pack(res, data);
+      });
+    }, function (err) {
+      stop();
+      if (err && err.name === 'YRNetError') {
         throw err;
       }
-      return res.json();
+      if (err && err.name === 'AbortError') {
+        throw fail(null, 0, timedOut ? 'timeout' : 'abort');
+      }
+      throw fail(null, 0, 'network', err);
     });
   };
 

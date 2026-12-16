@@ -417,6 +417,8 @@
   var REGISTRY = new Map();
   var INSTANCES = new WeakMap();
   var METAS = new Map();
+  // 已经给 mount 包过登记的构造器原型，重复 define 同一个 id 也只包一次
+  var WRAPPED = new WeakSet();
 
   /**
    * 注册控件构造器。控件文件自己调用，core 不反过来依赖控件。
@@ -445,8 +447,33 @@
       METAS.set(id, meta);
     }
     UI[id] = ctor;
+    wrapRegister(ctor);
     return ctor;
   };
+
+  /**
+   * 给控件的 mount 包一层"宿主 → 实例"登记。
+   * 控件各写各的构造函数、没有共同基类，所以包 mount（每个控件都必然有它）而不是包 new。
+   * 声明式扫描与页面 schema 本来就会登记，这一步补的是程序化 `new UI.input('#x')` 那条路：
+   * 不登记的话 `UI.instanceOf(el)` 查不到实例，容器类控件（form）就没法按宿主认字段。
+   * @param {Function} ctor 控件构造器
+   * @returns {void}
+   */
+  function wrapRegister(ctor) {
+    var proto = ctor && ctor.prototype;
+    if (!proto || typeof proto.mount !== 'function' || WRAPPED.has(proto)) {
+      return;
+    }
+    WRAPPED.add(proto);
+    var orig = proto.mount;
+    proto.mount = function () {
+      var out = orig.apply(this, arguments);
+      if (this.host && this.host.nodeType === 1) {
+        INSTANCES.set(this.host, this);
+      }
+      return out;
+    };
+  }
 
   /**
    * 取已注册控件。

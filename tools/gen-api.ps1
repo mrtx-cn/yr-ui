@@ -660,6 +660,40 @@ if ($Dts) {
         }
         [void]$dtsLines.Add('    }')
     }
+    # 工具模块（sup 为空）：util / net / xlsx 这类"挂在 UI 上的一个对象"，成员全是静态方法。
+    # 它们不是类，出 class 会写成 `new UI.net()` 这种假 API；但整份不出也不行——写 TS 的人
+    # 拿不到 `UI.net.get(...)`、`UI.util.fmtUTC(...)` 的签名。所以出成 `const xxx: { ... }`。
+    # 只认源码里真写了 `var xxx = UI.xxx` 的模块：core / skin 这类没有这个对象的不会凭空冒出来。
+    foreach ($mod in $mods) {
+        if ($mod.sup) { continue }
+        $objName = [string]$mod.cls
+        if (-not $objName) { continue }
+        # mod.file 里的目录用的是显示名（`src\内核\net.js`），拿它找文件找不到；
+        # 直接按文件名在 src\ 下扫一份。
+        $hit = @(Get-ChildItem -LiteralPath (Join-Path $root 'src') -Recurse -File -Filter ($objName + '.js') |
+            Where-Object { $_.Name -eq ($objName + '.js') })
+        if ($hit.Count -eq 0) { continue }
+        $srcText = [IO.File]::ReadAllText($hit[0].FullName, $utf8)
+        $onUI = [bool]($srcText -match ('(?m)^\s*var\s+' + [regex]::Escape($objName) + '\s*=\s*UI\.' + [regex]::Escape($objName) + '\b'))
+        if (-not $onUI) { continue }
+        $methods = @($mod.mem | Where-Object { $_.k -eq 'smethod' })
+        if ($methods.Count -eq 0) { continue }
+        [void]$dtsLines.Add('    /** ' + ([string]$mod.desc -replace '\*/', '*') + ' */')
+        [void]$dtsLines.Add('    const ' + $objName + ': {')
+        foreach ($m in $methods) {
+            $desc = ($m.desc -replace '\*/', '*')
+            if ($desc) { [void]$dtsLines.Add('      /** ' + $desc + ' */') }
+            $ret = 'void'
+            if ($m.r) { $ret = Get-TsType (($m.r -split ' ')[0]) }
+            $ps = @()
+            foreach ($p in $m.p) {
+                $opt = ($p.Count -gt 3 -and $p[3])
+                $ps += ($p[0] + $(if ($opt) { '?: ' } else { ': ' }) + (Get-TsType $p[1]))
+            }
+            [void]$dtsLines.Add('      ' + $m.n + '(' + ($ps -join ', ') + '): ' + $ret + ';')
+        }
+        [void]$dtsLines.Add('    };')
+    }
     [void]$dtsLines.Add('  }')
     [void]$dtsLines.Add('}')
     $dtsPath = Join-Path $apiDir 'yr-ui.d.ts'

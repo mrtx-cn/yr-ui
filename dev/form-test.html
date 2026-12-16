@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="../src/form/date.css">
 <link rel="stylesheet" href="../src/form/upload.css">
 <link rel="stylesheet" href="../src/form/editor.css">
+<link rel="stylesheet" href="../src/form/form.css">
 <style>
   body {
     margin: 0;
@@ -194,6 +195,19 @@
   </div>
 </div>
 
+<h2 id="h-form">表单容器（form）</h2>
+
+<div class="grid">
+  <div class="cell wide">
+    <span>整表校验：必填 + 自定义规则；汇总条点一条直接跳过去</span>
+    <div id="c-form">
+      <div id="f-cust" data-field="cust"></div>
+      <div id="f-qty" data-field="qty"></div>
+      <div id="f-note" data-field="note"></div>
+    </div>
+  </div>
+</div>
+
 <div id="chk"></div>
 
 <script src="../src/core/core.js"></script>
@@ -205,6 +219,7 @@
 <script src="../src/form/date.js"></script>
 <script src="../src/form/upload.js"></script>
 <script src="../src/form/editor.js"></script>
+<script src="../src/form/form.js"></script>
 <script>
   (function () {
     'use strict';
@@ -274,10 +289,26 @@
         placeholder: '正文…',
         value: '<p>已有正文，<b>粗体</b>会被规范成 strong</p>'
       });
+      var fCust = new UI.input('#f-cust', { placeholder: '客户名' });
+      var fQty = new UI.input('#f-qty', { type: 'number', value: '5' });
+      var fNote = new UI.input('#f-note', { placeholder: '备注' });
+      var form = new UI.form('#c-form', {
+        labels: { cust: '客户', qty: '数量', note: '备注' },
+        labelWidth: 64,
+        rules: {
+          cust: function (v) {
+            return v ? '' : '请填客户';
+          },
+          qty: function (v) {
+            return Number(v) > 0 ? '' : '要大于 0';
+          }
+        }
+      });
       window.__form = {
         text: text, pass: pass, search: search, num: num, limit: limit, off: off,
         box: box, radio: radio, sw: sw, combo: combo, multi: multi, combo2: combo2,
-        dt1: dt1, dt2: dt2, dt3: dt3, up: up, up1: up1, ed: ed
+        dt1: dt1, dt2: dt2, dt3: dt3, up: up, up1: up1, ed: ed,
+        fCust: fCust, fQty: fQty, fNote: fNote, form: form
       };
 
       // ?only=up|edit 只留一块给截图用；?demo=1 摆几个文件与一段成品正文
@@ -542,6 +573,47 @@
         f.ed.setValue('<p><img src="javascript:x"><img src="data:image/png;base64,AA"><img src="https://x/y.png"></p>', true);
         return document.querySelectorAll('#c-edit .yr-editor__body img').length;
       }, '2');
+
+      one('表单容器：三个字段都包了行，标签按 labels 走', function () {
+        var rows = document.querySelectorAll('#c-form .yr-form__row');
+        var first = rows[0] && rows[0].querySelector('.yr-form__label');
+        return rows.length + '/' + (first ? first.textContent : 'none');
+      }, '3/客户');
+
+      one('表单容器：取值键就是 data-field，键序跟着 DOM', function () {
+        return Object.keys(f.form.getValues()).join(',');
+      }, 'cust,qty,note');
+
+      one('表单容器：客户空 + 数量不过 → 两处错、汇总条出现、首个是客户', function () {
+        f.form.setValues({ cust: '', qty: '0' });
+        var r = f.form.validate();
+        var sum = document.querySelector('#c-form .yr-form__sum');
+        return r.errors.length + '/' + (sum.hidden ? 'hidden' : 'shown') + '/' + r.first.key;
+      }, '2/shown/cust');
+
+      one('表单容器：定位第一个错项，标红的就是那一行', function () {
+        var first = f.form.firstInvalid();
+        var row = document.querySelector('#c-form .yr-form__row.is-error');
+        return (first && first.key) + '/' + (row ? row.dataset.key : 'none');
+      }, 'cust/cust');
+
+      one('表单容器：补齐后 submit 通过并只发一次事件', function () {
+        f.form.setValues({ cust: '宜昌亚荣', qty: '3' });
+        var hits = 0;
+        f.form.on('submit', function () {
+          hits++;
+        });
+        var r = f.form.submit();
+        return r.ok + '/' + hits + '/' + r.errors.length;
+      }, 'true/1/0');
+
+      one('表单容器：复位回初值（数量初值 5），错误也清掉', function () {
+        f.form.setValues({ qty: '0' });
+        f.form.validate();
+        f.form.reset();
+        var bad = document.querySelectorAll('#c-form .yr-form__row.is-error').length;
+        return bad + '/' + f.form.getValues().qty;
+      }, '0/5');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

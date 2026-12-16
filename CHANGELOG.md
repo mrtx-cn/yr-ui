@@ -5,6 +5,49 @@
 ## [Unreleased]
 
 ### Added
+- **请求层 `net`：超时、重试、并发去重、401 重放，收在一个纯策略层里**（新增 `src\core\net.js`，
+  `src\core\util.js` 的 `UI._defLoad` 重写，`dev\net-test.html` 16 项，`packs\pack.full.json` / `pack.lite.json` 登记）。
+  开新项目最常缺的第一件就是这个：原来只有单次 `data.load`，超时、重试、401、统一错误、并发去重全得业务自己写。
+  **它自己一行 `fetch` 都不写**——传输一律经扩展点 `UI.ext('data.load@1')`，能力补在 `util._defLoad` 里，
+  所以换实现（壳的 IPC、网关、XHR）时 `net` 不用跟着改，`check-ext` 的 `netAllowed` 也不必多一条白名单。
+  底层补了 `timeout`（`AbortController` + 定时器）、外部 `signal`（与 timeout 合成一路 relay）、
+  `responseType`（`json`/`text`/`blob`/`none` 白名单）、`withMeta`（拿得到 `status`/`headers`）、`errorBody`（非 2xx 时把错误体塞进 `err.data`）。
+  错误统一成 `name='YRNetError'` + `status` / `code`（`http`｜`timeout`｜`abort`｜`network`｜`parse`）/ `url` / `method` / `headers` / `data` / `retried`，
+  **桩或替换实现抛的错也会被补齐这几项**——业务拿到的形状必须稳定，这条是判据逼出来的（原来 `method` 是 `undefined`）。
+  口径逐条钉住：超时与外部取消都 abort 但错误码分开（`timedOut` 标志）；重试只对幂等方法、且只认 `429` / `5xx` / `network` / `timeout`，
+  指数退避加抖动、封顶 `retryMax`，**POST 永不自动重试**（重复下单比报错更糟）；去重默认开但只合并幂等键，`dedupe:'all'` 才让 POST 合并；
+  401 只发 `unauthorized` 事件、不自己刷令牌，业务在钩子里换好令牌 `return false` 就重放一次（`ctx.replayed` 防死循环），
+  没人接招照常抛、绝不无限重放；令牌按 `tokenIn` 走 `Authorization` 头或请求参数（V26 口径不用 Cookie）。
+  体积实测 6.74 KB（预算 `7 0`）。判据 16 项全程打桩、不打真网络：`UI.extend('data.load@1', stub)` 打进去，末尾再取原实现还原。
+- **导出 Excel `xlsx`：零依赖拼 OOXML + store 模式 zip，不引 SheetJS**（新增 `src\core\xlsx.js`，`dev\xlsx-test.html` 13 项全绿）。
+  不引 SheetJS 是两笔账一起算：许可（社区版条款）与体积都不划算。自己拼 `[Content_Types].xml` + `_rels/.rels` +
+  `xl/workbook.xml` + `xl/_rels/workbook.xml.rels` + `xl/styles.xml` + 若干 `sheetN.xml`，再自己写一个 store 模式（不压缩）的 zip：
+  只加 local header / central directory / EOCD，CRC32 表自算，UTF-8 flag `0x0800`，中文靠 `TextEncoder` 直出，
+  文本一律 `inlineStr` 省掉 `sharedStrings`。日期按 Excel 纪元（1899-12-30）转序列号（2026-12-11 = 46367，已核）；
+  4 个 `cellXf` 分工：默认 / 表头加粗 / 日期 `yyyy-mm-dd hh:mm:ss` / 文本格式（numFmtId 49，给长数字防科学计数）。
+  默认冻结首行、列宽按内容估（CJK 算 2 字宽、上下限 6–60、取样前 200 行）或列上 `width` 显式给；`&` `<` `>` `"` 一律转义。
+  API 只有四个：`build(book)` → `Uint8Array`、`blob(book)`、`download(filename, book)`（自动补 `.xlsx`，`createObjectURL` + 隐藏 `a.click()` + 宏任务后 `revoke`）、`sheet(name, columns, rows)`。
+  **明确不做**：公式、跨表引用、样式集市、`.xls`、读 Excel。体积 8.81 KB（预算 `9.5 0`）。判据页自己写了个 `unzip()`
+  按 local header 顺次切，逐件核对 zip 头尾、五件套、两表登记、只加粗第一行、冻结、日期 46367、对象行按 `field` 取、
+  长数字强制 `inlineStr`、三字符转义、列宽显式与自动、Blob MIME、空簿抛错。
+- **表单容器 `form`：把一组控件当一张表来管**（新增 `src\form\form.js` / `form.css`，`src\core\core.js` 补实例登记，`dev\form-test.html` 加到 55 项）。
+  容器控件（`container: true`），字段靠鸭子类型认（宿主上有 `getValue` 就是字段），键取 `data-field`、退化到 `data-yr-id`；
+  `wrap: true` 自动包行（标签 + 字段 + 错误位），已包过就复用；标签走 `labels[key]`。
+  `validate()` 先跑控件自己的 `validate()`、再跑表单级 `rules`（返回空串放行、或 `{ok:false,msg}`），
+  返回 `{ ok, errors: [{key,label,msg,el}], first }` 并同时染色与亮汇总条，**没有字段时 `ok` 也算 `false`** 防"空表假通过"；
+  `submit()` 不代发请求——过就发可拦的 `submit`（载荷带 `values`），不过就发 `invalid`（载荷带 `count` / `first`）。
+  另有 `getValues` / `setValues` / `setError` / `clearErrors` / `firstInvalid` / `focusKey` / `reset` / `setDisabled` / `slot`。
+  CSS 只用令牌没有裸 px：列数与标签宽由 JS 写进宿主内联样式（`--yr-form-cols` / `--yr-form-lw`）。
+  体积 9.51 + 0.88（预算 `10 3`）。**顺手修掉两个真缺陷**：① `UI.instanceOf` 原来只认声明式——`UI.scan` 与页面 schema 会登记，
+  程序化 `new UI.input('#x')` 压根没登记，容器按宿主找字段一个都找不到（`items` 空、还不报错）；现在 `UI.define` 给每个控件的
+  `mount` 包了一层登记。② 盯 DOM 的重扫会被自己写的汇总条反复唤起，headless 虚拟时间下 `--dump-dom` 卡到 150 秒不出结果；
+  加了**字段签名**（键 + 控件名拼串）先比对再决定扫不扫，同一页 7 秒跑完。三件合计让全量包 71.75 → **80.23 KB gzip**，
+  `lite` 10.37 → 13.07、`desk` 18.83 → 19.35、`form` 20.51 → 21.04；一键自检 24 页 883 → **26 页 920 项**全绿、十环全过
+  （风格 5 项违规与全球化 G1 的 10 处误报都修了：xlsx 里的 OOXML 命名空间是纯标识符、一个请求都不发，登记进 G1 的 `allow`）。
+  顺手补上一个一直缺的口子：`api\yr-ui.d.ts` 原来只出 `class`，`util` / `net` / `xlsx` 这种"挂在 UI 上的一个对象"
+  整份消失——写 TS 的人查不到 `UI.net.get()`、`UI.util.fmtUTC()`。现在 `gen-api -Dts` 对这类模块出 `const xxx: { … }`，
+  只认源码里真写了 `var xxx = UI.xxx` 的（`core` / `skin` 这种没有该对象的不会凭空冒出来），
+  `tools\dts-usage.ts` 也把三件的真实用法写了一遍当判据。
 - **控件清单能筛了：二十多个控件，输两个字就到位**（`editor\canvas.js` 的 `ED.palette` 新增 `filter(q)`、
   `editor\canvas.html` 的 `#pal-q` 筛选框、`editor\canvas-page.js` 的一处接线、`dev\canvas-test.html` 118 → **123 项**）。
   左栏 190px 宽、四组二十多个控件，控件还会越来越多，靠滚着找已经慢了。现在清单顶上有个筛选框：输入即筛，

@@ -216,7 +216,7 @@ api\
 
 ## 六、体积账
 
-左列是 CrossUI 实测，右列是 YRUI **生成器跑出来的真实数字**（`tools\gen-api.ps1`，2026-12-16，版本 0.2.0-dev，22 个模块 / 361 条成员 / 1153 个关键词，hash `c0c3f8d8`）：
+左列是 CrossUI 实测，右列是 YRUI **生成器跑出来的真实数字**（`tools\gen-api.ps1`，2026-12-16，版本 0.2.0-dev，25 个模块 / 408 条成员 / 1338 个关键词，hash `8abae1bb`）：
 
 | 项 | CrossUI 实测 | YRUI 实测 | 计量口径 |
 |---|---|---|---|
@@ -224,7 +224,7 @@ api\
 | 全部模块说明 `api\mod\*.json` | 中文文案 1,072 KB（gz 117） | 原始 **55.03 KB**，逐个 gzip 合计 **24.59 KB**，平均 2.50 KB/个，最大 `grid` **11.29 KB**（gz 3.92） | 按模块分片，点开才取 |
 | 搜索索引 `api\index.json` | 无 | 原始 **69.84 KB** → **gz 13.88 KB** | 模块清单 + 成员名 + 生成期切好的 `kw` 倒排 |
 | 注水版 `api\api.json.js` | 无 | 原始 125.17 KB → gz **28.75 KB** | `file://` 双击直开用（与 `测试与数据.md` 双通路一致） |
-| 类型声明 `api\yr-ui.d.ts` | 无 | 原始 25.99 KB → gz **9.03 KB**，547 行 | `-Dts` 产出，给用 TypeScript 的第三方 |
+| 类型声明 `api\yr-ui.d.ts` | 无 | 原始 34.05 KB → 677 行 | `-Dts` 产出，给用 TypeScript 的第三方 |
 | 文档站页面本身 `api\api.html` | 寄生在 nw.js 建构器里 | 原始 **24.06 KB** → **gz 8.37 KB**，单文件零外部请求 | 含样式与查询逻辑 |
 
 两条硬规则不变：
@@ -270,7 +270,7 @@ api\
 - [x] 源码改一个 `@param` 描述，重新生成后产物里是新文案（证明无手写残留）——重跑 `gen-api.ps1` 即变
 - [x] 公开 API 缺 `desc`，`gen-api.ps1 -Check` 退出码非 0（证明门禁有效）——实测报出 util / skin 两个内核模块缺说明并返回 1，补齐后转绿
 - [x] 事件从 `emit()` 里认出来（upload 认到 `reject` / `add` / `change` / `error` / `beforeupload` / `progress` / `abort` / `done` / `remove` 九个，带 payload 字段）
-- [x] `.d.ts` 已生成（543 行，按类归堆、扩展片方法并进基础类），并**已过 `tsc --noEmit --strict`**（2026-12-16，TypeScript 5.9.3）：声明自身干净，`tools\dts-usage.ts` 照文档写法真编一遍也通过。复验：`powershell -File tools\check-dts.ps1 -TscPath <tsc 路径>`（找不到工具链时退出码 2，算"没验"不算"验不过"）
+- [x] `.d.ts` 已生成（677 行，按类归堆、扩展片方法并进基础类；`util` / `net` / `xlsx` 这类"挂在 UI 上的一个对象"出成 `const xxx: { … }`，不再是整份消失），并**已过 `tsc --noEmit --strict`**（2026-12-16，TypeScript 5.9.3）：声明自身干净，`tools\dts-usage.ts` 照文档写法真编一遍也通过。复验：`powershell -File tools\check-dts.ps1 -TscPath <tsc 路径>`（找不到工具链时退出码 2，算"没验"不算"验不过"）
 
 文档站侧（2026-12-15 已验）：
 

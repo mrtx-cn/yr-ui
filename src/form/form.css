@@ -1,0 +1,110 @@
+/*!
+ * yrui · form
+ * @control     form
+ * @name        表单
+ * @group       表单
+ * @dep         core,skin
+ * @size-budget 10 3
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+// 表单容器样式：标签列、字段列、错误文案、顶部汇总条。
+// 只定骨架与间距，控件自己的外观归各自的样式表——这里不越界去改控件的内部类。
+.yr-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--yr-space-3);
+  min-width: 0;
+}
+
+.yr-form__body {
+  display: grid;
+  grid-template-columns: repeat(var(--yr-form-cols, 1), minmax(0, 1fr));
+  gap: var(--yr-space-3) var(--yr-space-4);
+}
+
+.yr-form__row {
+  display: grid;
+  grid-template-columns: var(--yr-form-lw) minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--yr-space-3);
+  min-width: 0;
+}
+
+.yr-form--inline .yr-form__row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.yr-form__label {
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-base);
+  line-height: var(--yr-size-ctl-h);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yr-form__field {
+  min-width: 0;
+}
+
+.yr-form__err {
+  grid-column: 2;
+  margin-top: var(--yr-space-1);
+  color: var(--yr-color-danger);
+  font-size: var(--yr-font-size-sm);
+  line-height: var(--yr-line-height);
+}
+
+.yr-form__row.is-error .yr-form__label {
+  color: var(--yr-color-danger);
+}
+
+/* 跨控件统一标错：只要字段里是原生输入框，就把边框染红。
+   控件自己也可以响应 is-error，这里只是兜底，不抢各控件的内部样式。 */
+.yr-form__row.is-error input:not([type="checkbox"]):not([type="radio"]),
+.yr-form__row.is-error textarea {
+  border-color: var(--yr-color-danger);
+}
+
+.yr-form__sum {
+  padding: var(--yr-space-3) var(--yr-space-4);
+  border: 1px solid var(--yr-color-danger);
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-danger-weak);
+}
+
+.yr-form__sumhd {
+  margin-bottom: var(--yr-space-1);
+  color: var(--yr-color-danger);
+  font-size: var(--yr-font-size-base);
+  font-weight: 600;
+}
+
+.yr-form__sumlist {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--yr-space-1) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yr-form__sumitem {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--yr-color-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.yr-form__sumitem:hover {
+  text-decoration: underline;
+}
+
+.yr-form.is-disabled {
+  opacity: 0.7;
+}

@@ -46,4 +46,38 @@ m.close();
 const dlg = new YR.UI.Dialog({ title: '确认' });
 dlg.close();
 
+// 请求层：策略层，传输经扩展点，所以这里只有配置与四个动词
+const net = YR.UI.net;
+net.configure({ base: '/api', timeout: 8000, retries: 2, tokenIn: 'query' });
+const nm = net.state();
+const req = net.get('/goods', { p: 1 }, { dedupe: false, quiet: true });
+const pReq: Promise<unknown> = net.post('/goods', { name: '钢' });
+const pReq2: Promise<unknown> = net.put('/goods/1', { name: '钢' });
+const pReq3: Promise<unknown> = net.del('/goods/1');
+net.cancelAll();
+const alive: number = net.pending().length;
+
+// 导出 Excel：四个 API，book 由 sheet() 拼
+const book = YR.UI.xlsx.sheet(
+  '对账单',
+  [{ field: 'name', title: '名称' }, { field: 'at', title: '时间', type: 'date' }],
+  [{ name: '宜昌一号仓', at: new Date() }]
+);
+const bytes: Uint8Array = YR.UI.xlsx.build(book);
+const xb: Blob = YR.UI.xlsx.blob(book);
+YR.UI.xlsx.download('对账单', book);
+
+// 表单容器：整表取值、校验、定位首个错项
+const form = new YR.UI.Form('#box', { labels: { cust: '客户' }, rules: { cust: () => '' } });
+const vals: object = form.getValues();
+form.setValues({ cust: '宜昌亚荣' });
+const vr = form.validate();
+form.setError('cust', '请填客户');
+form.clearErrors();
+form.focusKey('cust');
+const first = form.firstInvalid();
+form.setDisabled(true);
+form.destroy();
+
+void [req, pReq, pReq2, pReq3, nm, alive, bytes, xb, vals, vr, first, form];
 void [cols, csv, csv2, json, json2, meta, m, dlg];

@@ -255,6 +255,63 @@ declare namespace YR {
       /** 属性契约，给拖拽编辑器读。 */
       static describe(): object[];
     }
+    /** 表单容器：把一堆控件收成一个整体，负责整表取值、整表校验、定位第一个错项、错误汇总。 不碰网络、不碰权限——提交是事件，发不发请求由业务决定（请求走 net 那一层）。 */
+    class Form {
+      /** 表单容器。子控件按鸭子类型认：有 getValue / setValue / validate 就算是字段。 */
+      constructor(host: any, opts?: any);
+      /** 建骨架。重复调用不重建。 */
+      mount(): Form;
+      /** 字段键：优先 `data-field`，其次 `data-yr-id`（page schema 的节点 id）。 */
+      keyOf(el: HTMLElement): string;
+      /** 字段的显示名：labels 里写了的用写的，没写用键。 */
+      labelOf(key: string): string;
+      /** 重扫字段。包行只在第一次做，重扫不会把已有行再包一层。 */
+      scan(): Form;
+      /** 字段签名（键 + 声明式控件名）。只用来判断"值不值得重扫"： 汇总条、错误提示都是正文里的增删，字段一个没变，重扫纯属白跑； 没有这一道，盯 DOM 的重扫会被自己写的汇总条反复唤起，白烧 CPU。 */
+      sigOf(): string;
+      /** 给字段包行：标签 + 控件 + 错误位。已经包过就复用。 */
+      row(item: object): HTMLElement;
+      /** labels 改了之后把标签文字同步过去（不重建 DOM）。 */
+      syncLabels(): Form;
+      /** 取字段清单（键、实例、行元素）。 */
+      fields(): object[];
+      /** 取某个字段。 */
+      field(key: string): any;
+      /** 整表取值。 */
+      getValues(): object;
+      /** 整表回填。默认静默：不发 change，免得一填就触发校验。 */
+      setValues(values: object, silent?: boolean): Form;
+      /** 落一条字段错误：宿主加 `is-error`，下面显示文案，行上标出来。 */
+      setError(key: string, msg?: string): Form;
+      /** 清掉全部字段错误与汇总条。 */
+      clearErrors(): Form;
+      /** 跑一条表单级规则。规则收到值和整表值，返回空串表示通过。 */
+      rule(key: string, value: any, values: object): string;
+      /** 整表校验。字段自己的 validate 先跑，再跑表单级规则。 结果同时落到界面（错误文案 + 汇总条），调完看返回值即可。 */
+      validate(): any;
+      /** 汇总条：列出错误项，点一行跳到那一项。 */
+      renderSummary(errors: object[]): Form;
+      /** 聚焦某个字段并滚到可见处。 */
+      focusKey(key: string): boolean;
+      /** 定位第一个错项：聚焦 + 滚动。汇总条被点也一样走这里。 */
+      firstInvalid(): any;
+      /** 校验并提交。通过发 `submit`（可拦），不通过发 `invalid` 并定位第一个错项。 */
+      submit(): any;
+      /** 加监听。事件走宿主元素上的 `yr:<事件名>`，与其它控件同一路。 */
+      on(type: string, fn: (...args: any[]) => any): Form;
+      /** 复位全部字段。控件自己实现 reset 的用它，没有就回到空值。 */
+      reset(): Form;
+      /** 整表启停。 */
+      setDisabled(on: boolean): Form;
+      /** 槽：字段区。给 `UI.page` 放子节点用。 */
+      slot(key?: string): any;
+      /** 现有槽清单。 */
+      slotKeys(): string[];
+      /** 拆掉。控件实例由各自的宿主负责销毁，这里只还原容器。 */
+      destroy(): void;
+      /** 属性契约。 */
+      static describe(): object[];
+    }
     /** 输入框。 */
     class Input {
       /** 输入框。文本 / 密码 / 搜索 / 数字四类一套实现： 搜索带清除按钮，设了 maxlength 就显示字数，粘贴超长就地截断并提示。 表单六件里的另外五件都按这套接口写（取值 / 设值 / 校验 / 复位 / 禁用 / 聚焦）。 */
@@ -543,5 +600,78 @@ declare namespace YR {
       /** 属性契约。 */
       static describe(): object[];
     }
+    /** 策略层：超时、幂等重试、并发去重、令牌注入、401 一次重放、错误规范化、全局取消。 传输一律经 UI.ext('data.load@1')——本文件不出现 fetch，业务换掉取数实现时这层跟着走。 定位：业务页与控制台共用的唯一请求出口，不是哪个控件的私人通道。 */
+    const net: {
+      /** 拼完整地址：绝对地址原样给，相对地址接 base，最后挂查询串。 */
+      url(url: string, params?: object): string;
+      /** 改配置。只写要改的键；`headers` 与已有值合并，其余覆盖。 */
+      configure(opts: object): object;
+      /** 取当前配置快照。给的是拷贝，改它不影响实际配置。 */
+      state(): object;
+      /** 订阅请求事件。 `before` 返回 false 拦下这次请求；`unauthorized` 返回 false 表示令牌已换好、请求重放一次。 */
+      on(name: string, fn: (...args: any[]) => any): object;
+      /** 退订。不传 fn 就清空该事件的全部订阅。 */
+      off(name: string, fn?: (...args: any[]) => any): object;
+      /** 发请求。同 key 在飞行中会共用同一个 Promise（默认只对幂等方法生效）。 */
+      request(url: string, opts?: object): any;
+      /** GET。第二个参数是查询参数，第三个是其余选项。 */
+      get(url: string, params?: object, opts?: object): any;
+      /** POST。请求体给对象就按 JSON 发。 */
+      post(url: string, body?: any, opts?: object): any;
+      /** PUT。 */
+      put(url: string, body?: any, opts?: object): any;
+      /** DELETE。属性名不用 `delete`：保留字当键名老引擎会难受。 */
+      del(url: string, params?: object, opts?: object): any;
+      /** 取消飞行中的请求。传 method 与 url 就只取消匹配的那些。 */
+      cancel(match?: object): number;
+      /** 取消全部飞行中的请求。 */
+      cancelAll(): number;
+      /** 飞行中请求的清单，排障用。 */
+      pending(): object[];
+    };
+    /** 公共工具：DOM 片段与转义、编号与字节格式化、事件派发、内联 SVG 图标表。 */
+    const util: {
+      /** 时间戳格式化为 UTC 字符串。 */
+      fmtUTC(ts: number, pattern?: string): string;
+      /** 字符串转时间戳，按 UTC 解释。 只认带 Z 或带偏移量的 ISO 串；裸串 '2026-12-11 20:43:28' 返回 NaN， 因为"裸串算哪个时区"是业务决策，框架不猜（见 扩展接口约定.md 第三节）。 */
+      parseUTC(s: any): number;
+      /** 相对时间。 */
+      rel(deltaMs: number, lang?: string): string;
+      /** 数字格式化，默认走 Intl.NumberFormat（不自己写千分位）。 */
+      fmtNum(n: number, opts?: object): string;
+      /** 限幅。 */
+      clamp(v: number, min: number, max: number): number;
+      /** '12px' → 12。 */
+      px(v: any): number;
+      /** 宽松转数字。 */
+      num(v: any, def?: number): number;
+      /** HTML 转义。框架的默认输出路径：任何要进 HTML 的外部数据先过它。 */
+      esc(s: any): string;
+      /** 判断是否纯对象（不含数组、Date、类实例）。 */
+      isPlain(v: any): boolean;
+      /** 深合并。只合并纯对象，数组整体替换；不碰原型链。 */
+      deepMerge(target: object, source: object): object;
+      /** 递增 id，给 aria-* 关联用（不用随机数：同一页面里可预测更好排查）。 */
+      uid(prefix?: string): string;
+      /** 防抖。 */
+      debounce(fn: (...args: any[]) => any, wait?: number): (...args: any[]) => any;
+      /** 节流（尾部补一次，保证最后一次输入不丢）。 */
+      throttle(fn: (...args: any[]) => any, wait?: number): (...args: any[]) => any;
+      /** 取图标 SVG 内容（24×24，描边走 currentColor）。 */
+      icon(name: string): string;
+      /** 造一个完整 svg 元素，供控件直接用。 */
+      iconEl(name: string, cls?: string): any;
+    };
+    /** 零依赖 xlsx：自己拼 OOXML 五件套 + store 模式 zip（不压缩，Excel 照样认）。 不引 SheetJS 那类库（体积与许可都不合适），也不做 xls 老格式——那是另一个坑。 文本一律走 inlineStr，省掉 sharedStrings 这张表；中文靠 UTF-8 直出。 */
+    const xlsx: {
+      /** 造一个工作簿的字节。五件套齐了 Excel 才认，缺一件就报损坏。 */
+      build(book: any): any;
+      /** 造 Blob，给下载或上传用。 */
+      blob(book: any): any;
+      /** 直接下载。文件名没写 .xlsx 就补上。 */
+      download(filename: string, book: any): void;
+      /** 便捷造表：列 + 行直接拼成一张表定义。 */
+      sheet(name: string, columns: object[], rows: any[]): object;
+    };
   }
 }
