@@ -95,6 +95,7 @@ select(index, scroll) { ... }
 只认这套 JSDoc 子集（`@param` / `@returns` / `@fires` / `@example` / `@since` / `@deprecated` / `@internal`）。`@internal` 的成员不进公开文档，也不进 `.d.ts`。
 
 不引 TypeDoc / JSDoc 官方工具链——它们要 Node 环境和一堆依赖，跟「不引构建链」的约束冲突。自己写解析器，只认上面这七个子集，两三百行够用，且**错了能自己改**。
+**一个类可以散在几个文件里**（`grid.js` 声明 `Grid`，`gridreport.js` 只往 `Grid.prototype` 上补 `exportCsv` / `toggleGroup`）。所以类名不从文件名推：先认 `UI.define('id', Ctor)`，再认顶层 `function X(`，最后认 `X.prototype.m = function` 里那个 `X` —— 扩展片靠这一条并回原来的类。`api\mod\*.json` 仍按文件分成 22 个模块（文档站上你能单独翻到「表格报表扩展」），但 `yr-ui.d.ts` 是**按类归堆**的：一个类一个 `class` 块，成员来自所有拼成它的模块，`@returns {Array<string>}` 这类写法也落成 `string[]` 而不是一律 `any[]`。不这么做，扩展片的方法会挂在并不存在的 `class gridreport` 下面，写 TS 的人一个也找不着。
 
 ---
 
@@ -215,21 +216,21 @@ api\
 
 ## 六、体积账
 
-左列是 CrossUI 实测，右列是 YRUI **生成器跑出来的真实数字**（`tools\gen-api.ps1`，2026-12-15，版本 0.2.0-dev，21 个模块 / 337 条成员 / 1021 个关键词，hash `e02a2570`）：
+左列是 CrossUI 实测，右列是 YRUI **生成器跑出来的真实数字**（`tools\gen-api.ps1`，2026-12-16，版本 0.2.0-dev，22 个模块 / 355 条成员 / 1128 个关键词，hash `5a3d9cd5`）：
 
 | 项 | CrossUI 实测 | YRUI 实测 | 计量口径 |
 |---|---|---|---|
 | 结构提取 | 运行期解析 1.58 MB（gz 444） | **0** | 生成期完成，运行期不再解析源码 |
-| 全部模块说明 `api\mod\*.json` | 中文文案 1,072 KB（gz 117） | 原始 **49.55 KB**，逐个 gzip 合计 **21.89 KB**，平均 1.04 KB/个，最大 `grid` **3.21 KB** | 按模块分片，点开才取 |
-| 搜索索引 `api\index.json` | 无 | 原始 **62.3 KB** → **gz 12.42 KB** | 模块清单 + 成员名 + 生成期切好的 `kw` 倒排 |
-| 注水版 `api\api.json.js` | 无 | 原始 112.18 KB → gz **25.29 KB** | `file://` 双击直开用（与 `测试与数据.md` 双通路一致） |
-| 类型声明 `api\yr-ui.d.ts` | 无 | 原始 23.0 KB → gz **7.81 KB**，515 行 | `-Dts` 产出，给用 TypeScript 的第三方 |
-| 文档站页面本身 `api\api.html` | 寄生在 nw.js 建构器里 | 原始 **22.16 KB** → **gz 7.56 KB**，单文件零外部请求 | 含样式与查询逻辑 |
+| 全部模块说明 `api\mod\*.json` | 中文文案 1,072 KB（gz 117） | 原始 **53.48 KB**，逐个 gzip 合计 **23.96 KB**，平均 1.09 KB/个，最大 `grid` **3.35 KB** | 按模块分片，点开才取 |
+| 搜索索引 `api\index.json` | 无 | 原始 **68.42 KB** → **gz 13.61 KB** | 模块清单 + 成员名 + 生成期切好的 `kw` 倒排 |
+| 注水版 `api\api.json.js` | 无 | 原始 122.20 KB → gz **27.90 KB** | `file://` 双击直开用（与 `测试与数据.md` 双通路一致） |
+| 类型声明 `api\yr-ui.d.ts` | 无 | 原始 25.10 KB → gz **8.61 KB**，543 行 | `-Dts` 产出，给用 TypeScript 的第三方 |
+| 文档站页面本身 `api\api.html` | 寄生在 nw.js 建构器里 | 原始 **23.93 KB** → **gz 8.28 KB**，单文件零外部请求 | 含样式与查询逻辑 |
 
 两条硬规则不变：
 
 1. **`api\*` 不进首屏 300 KB 预算**。文档站是独立入口，跟应用入口页不是一回事，混在一起算账会互相挤压。
-2. **文档站自己单列预算：首次打开 ≤ 30 KB gzip**（`api.html` + `index.json` + 一个模块分片）。实测 **7.56 + 12.42 + 3.21 = 23.04 KB**，在预算内。
+2. **文档站自己单列预算：首次打开 ≤ 30 KB gzip**（`api.html` + `index.json` + 一个模块分片）。实测 **8.28 + 13.61 + 3.35 = 25.24 KB**，在预算内。
 
 两处要认账：
 
@@ -257,7 +258,7 @@ api\
 
 - **取数双通路**。`file://` 下 `api.json.js` 直接把全部模块注水进 `window.YRUI_API`，双击即用；http 下先 `fetch('index.json')`，点开哪个模块再 `fetch('mod/<id>.json')`。同一份页面代码，不判环境走两套。
 - **深链**。`api.html#upload` 直接开 Upload 模块，`api.html?q1=Grid%23select` / `?q2=怎么选中行` 直接把查询跑出来——贴链接、截图、给别人复现问题都靠这个。
-- **自检**。`api.html?selftest=1` 跑 13 项断言（索引规模、精确/前缀/纠错、`Grid.` 列全成员、三条中文描述查询、详情渲染参数表、渲染事件、点结果跳锚点），实测 `file://` 与 http 两条通路各 **13/13**。
+- **自检**。`api.html?selftest=1` 跑 16 项断言（索引规模、精确/前缀/纠错、`Grid.` 列全成员、三条中文描述查询、扩展片成员按类名可查、`Grid#hideColumn`、描述查「藏一列」、详情渲染参数表、渲染事件、点结果跳锚点），实测 `file://` 与 http 两条通路各 **16/16**。
   这 13 项里最后三项要等模块分片到位，所以自检**必须异步**：http 下 `openMod()` 返回 Promise，早期版本同步查 DOM 导致误报 3 项失败，现在改成 `Promise.resolve(openMod(...)).then(...)` 再断言。
 
 ---

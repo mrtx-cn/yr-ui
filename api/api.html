@@ -306,10 +306,20 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
     var lower = s.toLowerCase();
     var mod = s.indexOf('#') > 0 ? s.split('#')[0].toLowerCase() : '';
     var name = s.indexOf('#') > 0 ? s.split('#')[1].toLowerCase() : lower;
+    // 一个类可能散在几个模块里（拆包之后：grid 声明类，gridreport 只往上补方法）。
+    // 所以 `Grid#exportCsv` 要能跨过去——按模块 id 或类名把同一类的模块都放行
+    var allow = null;
+    if (mod) {
+      allow = {};
+      IDX.mods.forEach(function (mm) {
+        if (mm.id === mod || (mm.n && mm.n.toLowerCase() === mod)) { allow[mm.id] = 1; }
+      });
+      if (!allow[mod]) { allow[mod] = 1; }
+    }
 
     IDX.idx.forEach(function (it) {
       var member = it.i.split('#')[1];
-      if (mod && it.m.toLowerCase() !== mod) { return; }
+      if (mod && !allow[it.m]) { return; }
       var score = 0;
       if (member.toLowerCase() === name) { score = 100; }
       else if (member.toLowerCase().indexOf(name) === 0) { score = 80; }
@@ -319,16 +329,16 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
       hits.push({ id: it.i, m: it.m, k: it.k, s: it.s, score: score + (KIND_W[it.k] || 1), name: member });
     });
 
-    // `Grid.` 这种是浏览态：列出该模块全部成员
+    // `Grid.` 这种是浏览态：列出这个类的全部成员（散在几个模块里的都算上）
     if (s.indexOf('.') > 0 && s.indexOf('#') < 0) {
       var want = s.replace(/\.$/, '').toLowerCase();
+      var browsable = {};
       IDX.mods.forEach(function (mm) {
-        if (mm.n.toLowerCase() === want || mm.id === want) {
-          IDX.idx.forEach(function (it) {
-            if (it.m === mm.id) {
-              hits.push({ id: it.i, m: it.m, k: it.k, s: it.s, score: 50, name: it.i.split('#')[1] });
-            }
-          });
+        if (mm.id === want || (mm.n && mm.n.toLowerCase() === want)) { browsable[mm.id] = 1; }
+      });
+      IDX.idx.forEach(function (it) {
+        if (browsable[it.m]) {
+          hits.push({ id: it.i, m: it.m, k: it.k, s: it.s, score: 50, name: it.i.split('#')[1] });
         }
       });
     }
@@ -536,6 +546,17 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
     var g = searchDesc('弹窗确认');
     ok('描述查询「弹窗确认」出 dialog 的成员', g.length > 0 && g[0].m === 'dialog', g.length ? g[0].id : '空');
     ok('关键词倒排非空（' + Object.keys(IDX.kw).length + ' 个词）', Object.keys(IDX.kw).length > 0);
+    // 拆包之后，扩展片（gridreport）的成员挂在 grid 模块名下。索引里必须能按
+    // Grid#xxx 查到，否则就是"代码里有、文档里搜不到"——这条专门盯这件事
+    // 命中就行，id 前缀不作为断言：成员 id 用的是模块 id（gridreport#exportCsv），
+    // 不是类名。要紧的是"按类名 Grid 也能搜到"
+    var h1 = searchApi('Grid#exportCsv');
+    ok('扩展片成员可查 Grid#exportCsv', h1.length > 0 && h1[0].name === 'exportCsv', h1.length ? h1[0].id : '空');
+    var h2 = searchApi('Grid#hideColumn');
+    ok('列菜单成员可查 Grid#hideColumn', h2.length > 0 && h2[0].id === 'grid#hideColumn', h2.length ? h2[0].id : '空');
+    var h3 = searchDesc('藏一列');
+    ok('描述查询「藏一列」出 hideColumn', h3.filter(function (x) { return /hideColumn/i.test(x.name); }).length > 0,
+      h3.length ? h3[0].name : '空');
 
     // 详情渲染要等模块分片到位——http 下 openMod 是异步的，所以这一段放到 then 里
     Promise.resolve(openMod('upload')).then(function () {

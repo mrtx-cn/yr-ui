@@ -7,6 +7,8 @@
  * @size-budget 9 1.2
  * @since       1.3.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ *
+ * 表格的报表片：分组、列汇总、导出，只在 UI.grid.prototype 上补方法，不新建类。
  */
 
 /*

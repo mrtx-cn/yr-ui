@@ -306,6 +306,11 @@ foreach ($file in $files) {
     if ($srcText -match "UI\.define\(\s*'$([regex]::Escape($modId))'\s*,\s*(\w+)") { $className = $Matches[1] }
     # PowerShell 的 -match 默认不分大小写，构造器名必须 (?-i) 才认得出，否则 pad2 这种小写函数会被当成类名
     if (-not $className -and $srcText -match '(?m)^\s*function\s+(?-i:([A-Z]\w*))\s*\(') { $className = $Matches[1] }
+    # 扩展片（拆包之后才有）：文件里既没有 UI.define、也没有 function X()，只有一串
+    # `Grid.prototype.m = function`——它补的是别的模块声明的那个类。认出来并过去，
+    # 否则文档里会多出一个并不存在的 `gridreport` 类，而 exportCsv 这些真正要用的
+    # 方法全挂在它名下，写 TS 的人一个也找不着。
+    if (-not $className -and $srcText -match '(?m)^\s*(?-i:([A-Z]\w*))\.prototype\.\w+\s*=\s*function') { $className = $Matches[1] }
     if (-not $className) { $className = $modId }
     $isComponent = [bool]($srcText -match "UI\.define\(\s*'$([regex]::Escape($modId))'")
 
@@ -580,11 +585,18 @@ $jsText = "/* YRUI API 注水版，由 tools\gen-api.ps1 生成，不要手改�
 # JSDoc 的类型写法 → .d.ts 能用的类型。认不出的统一 any：宁可声明宽一点，
 # 也不要生成一份过不了 tsc 的文件（-Dts 的产出要能直接给第三方引）
 function Get-TsType($raw) {
-    $t = ([string]$raw).Trim().ToLower()
+    $t = ([string]$raw).Trim()
     if (-not $t) { return 'any' }
-    if ($t -eq 'void' -or $t -eq 'number' -or $t -eq 'boolean' -or $t -eq 'string') { return $t }
-    if ($t -eq 'array' -or $t.StartsWith('array<') -or $t.EndsWith('[]')) { return 'any[]' }
-    if ($t -eq 'function') { return '(...args: any[]) => any' }
+    $l = $t.ToLower()
+    if ($l -eq 'void' -or $l -eq 'number' -or $l -eq 'boolean' -or $l -eq 'string') { return $l }
+    if ($l -eq 'function') { return '(...args: any[]) => any' }
+    # 集合：`Array<string>` / `string[]` 两种写法都见过，元素类型认得出来就带上。
+    # 一律退成 any[] 的话，写 TS 的人拿到 `getVisibleCols(): any[]` 等于没有类型
+    if ($l -match '^array<(.+)>$') { return (Get-TsType $Matches[1]) + '[]' }
+    if ($t -match '^(.+)\[\]$') { return (Get-TsType $Matches[1]) + '[]' }
+    if ($l -eq 'array') { return 'any[]' }
+    if ($l -eq 'object') { return 'object' }
+    if ($l -eq 'element' -or $l -eq 'htmlelement') { return 'HTMLElement' }
     return 'any'
 }
 
@@ -593,11 +605,31 @@ if ($Dts) {
     [void]$dtsLines.Add('// 由 tools\gen-api.ps1 -Dts 生成，不要手改。源码改了重跑一次即可。')
     [void]$dtsLines.Add('declare namespace YR {')
     [void]$dtsLines.Add('  namespace UI {')
+    # 一个类可能由几个模块拼成：基础片 `grid.js` 声明类，扩展片 `gridreport.js`
+    # 只往 `Grid.prototype` 上补方法（拆包那套做法）。按类名归堆再出，扩展片的方法
+    # 才不会整段从 .d.ts 里消失——否则写 TS 的人看不到 `exportCsv`，只能翻源码。
+    # 判据不是 `sup`（那只是"声明了类"），是"这个模块认出了类名"。
+    $clsOrder = New-Object System.Collections.ArrayList
+    $clsDesc = @{}
+    $clsMem = @{}
+    # 只给"真声明了类"的模块出 class（`sup` 有值 = 走 UI.define 那套）。core / util /
+    # skin 这类工具模块的类名是兜底出来的模块 id，不该在 .d.ts 里变成 class core。
+    $declaredCls = @{}
+    foreach ($mod in $mods) { if ($mod.sup -and $mod.cls) { $declaredCls[$mod.cls] = $true } }
     foreach ($mod in $mods) {
-        if (-not $mod.sup) { continue }
-        [void]$dtsLines.Add('    /** ' + ($mod.desc -replace '\*/', '*') + ' */')
-        [void]$dtsLines.Add('    class ' + $mod.cls + ' {')
-        foreach ($m in $mod.mem) {
+        if (-not $mod.cls -or -not $declaredCls.ContainsKey($mod.cls)) { continue }
+        if (-not $clsMem.ContainsKey($mod.cls)) {
+            [void]$clsOrder.Add($mod.cls)
+            $clsMem[$mod.cls] = New-Object System.Collections.ArrayList
+            $clsDesc[$mod.cls] = ''
+        }
+        if (-not $clsDesc[$mod.cls] -and $mod.desc) { $clsDesc[$mod.cls] = [string]$mod.desc }
+        foreach ($m in $mod.mem) { [void]$clsMem[$mod.cls].Add($m) }
+    }
+    foreach ($cls in $clsOrder) {
+        [void]$dtsLines.Add('    /** ' + ($clsDesc[$cls] -replace '\*/', '*') + ' */')
+        [void]$dtsLines.Add('    class ' + $cls + ' {')
+        foreach ($m in $clsMem[$cls]) {
             if ($m.k -ne 'ctor' -and $m.k -ne 'method' -and $m.k -ne 'smethod') { continue }
             $desc = ($m.desc -replace '\*/', '*')
             if ($desc) { [void]$dtsLines.Add('      /** ' + $desc + ' */') }
@@ -606,7 +638,7 @@ if ($Dts) {
                 $ret = ''
             } elseif ($m.r) {
                 $head0 = ($m.r -split ' ')[0]
-                if ($head0 -ieq 'this' -or $head0 -ieq $mod.cls) { $ret = $mod.cls } else { $ret = Get-TsType $head0 }
+                if ($head0 -ieq 'this' -or $head0 -ieq $cls) { $ret = $cls } else { $ret = Get-TsType $head0 }
             }
             $params = @()
             foreach ($p in $m.p) {

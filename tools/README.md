@@ -193,7 +193,7 @@ powershell -File tools\gen-api.ps1 -Dts
 早先试过「只出现一次的二字词删掉」，省 2 KB 却把「滚到」「顶部」这种唯一而精确的词剪了，语义查询直接废掉——
 1021 个词、gz 12.42 KB，按实测认这个数，功能优先于体积。
 
-产物落地后自检：`api\api.html?selftest=1` 跑 13 项断言（`file://` 与 http 两条通路各 13/13）。改了切词或排序逻辑必须两边各跑一次，
+产物落地后自检：`api\api.html?selftest=1` 跑 16 项断言（`file://` 与 http 两条通路各 16/16）。改了切词或排序逻辑必须两边各跑一次，
 光跑 `file://` 不够——注水版已把 `MODS` 填满，走 `fetch` 的那条路才会暴露异步时序问题。
 
 ## 截图（`shot.ps1`）
@@ -314,7 +314,7 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
   ✓ 编辑器画布页            9 项  editor/canvas.html
   ✓ 富文本 XSS          23 项  dev/editor-xss.html
   ✓ 全球化 i18n         20 项  dev/i18n-test.html
-  ✓ API 文档           13 项  api/api.html
+  ✓ API 文档           16 项  api/api.html
   ✓ 装饰动效 anim        11 项  dev/anim-test.html
   ✓ 分批加载 require     10 项  dev/require-test.html
   ✓ Gecko 门禁         10 项  dev/gecko-gate.html

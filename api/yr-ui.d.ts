@@ -7,6 +7,8 @@ declare namespace YR {
       constructor(opts: any);
       /** 建 DOM。重复调用不重建。 */
       mount(): Dialog;
+      /** 增量更新。对话框是"已经开在用户眼前"的东西，不能关了重开—— 那就就地改：标题换字、按钮重画、宽度改数、内容给新的才重塞。 */
+      update(next: object): Dialog;
       /** 把内容塞进正文区。字符串按文本处理，不解析 HTML——避免调用方漏转义。 */
       setContent(c: any): Dialog;
       /** 画按钮。`{ text, type, onClick }`，`type` 为 primary / danger / 空。 没给按钮就按模式给默认：confirm 两个，其余只有一个"关闭"。 */
@@ -26,7 +28,7 @@ declare namespace YR {
       /** 提示框（只有一个"知道了"）。同样返回 Promise，关闭时 resolve。 */
       static notice(msg: string, opts: any): any;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 分栏布局。 */
     class Layout {
@@ -38,12 +40,16 @@ declare namespace YR {
       setPanes(panes: any[]): Layout;
       /** 折叠 / 展开某块面板。 */
       toggle(id: string, on: boolean): Layout;
+      /** 槽：某块分栏的正文区（key 就是栏 id）。给 `UI.page` 放子节点用。 */
+      slot(key: string): any;
+      /** 现有槽清单（每块栏一个）。 */
+      slotKeys(): string[];
       /** 取当前各块尺寸。 */
-      getSizes(): any;
+      getSizes(): object;
       /** 拆掉。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 菜单。 */
     class Menu {
@@ -64,7 +70,7 @@ declare namespace YR {
       /** 拆掉。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 标签页。 */
     class Tabs {
@@ -78,14 +84,18 @@ declare namespace YR {
       activate(id: string, o: any): Tabs;
       /** 取当前激活的 id。 */
       getActive(): string;
+      /** 槽：某个标签页的面板（key 就是标签 id）。给 `UI.page` 放子节点用。 */
+      slot(key: string): any;
+      /** 现有槽清单（每个标签页一个）。 */
+      slotKeys(): string[];
       /** 加一个标签。 */
-      add(item: any, go: boolean): Tabs;
+      add(item: object, go: boolean): Tabs;
       /** 关一个标签。`beforeclose` 能拦。 */
       remove(id: string): Tabs;
       /** 拆掉。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 悬停提示。 */
     class Tip {
@@ -93,6 +103,8 @@ declare namespace YR {
       constructor(host: any, opts: any);
       /** 绑事件。 */
       bind(): Tip;
+      /** 增量更新。提示是"挂在别人身上的一层状态"，改文字不必重绑事件—— `bind()` 每次都 addEventListener，重绑只会让监听越积越多。 */
+      update(next: object): Tip;
       /** 显示。 */
       show(): Tip;
       /** 收起。 */
@@ -102,9 +114,9 @@ declare namespace YR {
       /** 给一批元素按 `data-tip` 统一挂提示。 */
       static scan(sel: string): any[];
       /** 顶部小条提示。自动消失，点一下也能收。 */
-      static toast(text: string, opts: any): any;
+      static toast(text: string, opts: any): HTMLElement;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 树。 */
     class Tree {
@@ -125,7 +137,7 @@ declare namespace YR {
       /** 勾选 / 取消。复选时往上算半选。 */
       toggleCheck(id: string, on: boolean): Tree;
       /** 取所有勾上的叶子节点 id。 */
-      getChecked(): any[];
+      getChecked(): string[];
       /** 换一棵树。 */
       setData(data: any[]): Tree;
       /** 加监听。 */
@@ -133,7 +145,7 @@ declare namespace YR {
       /** 拆掉。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 复选框 / 单选框 / 开关三形态一套实现。 */
     class Check {
@@ -156,7 +168,7 @@ declare namespace YR {
       /** 拆干净。 */
       destroy(): void;
       /** 属性契约，给拖拽编辑器读。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 下拉框。 */
     class Combo {
@@ -175,7 +187,7 @@ declare namespace YR {
       /** 取值。多选返回数组（副本，别让外面改到内部状态）。 */
       getValue(): any;
       /** 设值。传不在列表里的值不会报错，先存着，等 setItems 后再认。 */
-      setValue(v: any, o: any): Combo;
+      setValue(v: any, o: object): Combo;
       /** 校验。只做必填，业务规则（比如"必须选二级仓"）归调用方。 */
       validate(): any;
       /** 复位到构造时的值。 */
@@ -187,7 +199,7 @@ declare namespace YR {
       /** 拆掉，浮层也一并摘掉（它挂在 body 上，不摘会留在页面里）。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 日期时间选择。 */
     class DateCtl {
@@ -202,7 +214,7 @@ declare namespace YR {
       /** 取值。区间模式返回 `{ value, value2 }`，其余返回字符串。 */
       getValue(): any;
       /** 设值。 */
-      setValue(v: string, v2: string, o: any): DateCtl;
+      setValue(v: string, v2: string, o: object): DateCtl;
       /** 校验。必填之外顺带查范围：设了 min/max 就得守住。 */
       validate(): any;
       /** 复位。 */
@@ -214,7 +226,7 @@ declare namespace YR {
       /** 拆掉。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 轻量富文本。 */
     class Editor {
@@ -241,7 +253,7 @@ declare namespace YR {
       /** 拆掉并还原宿主。 */
       destroy(): void;
       /** 属性契约，给拖拽编辑器读。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 输入框。 */
     class Input {
@@ -266,7 +278,7 @@ declare namespace YR {
       /** 拆掉并还原宿主。 */
       destroy(): void;
       /** 属性契约，给拖拽编辑器读。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 上传。 */
     class Upload {
@@ -275,7 +287,7 @@ declare namespace YR {
       /** 建 DOM 并挂事件。连调两次不重复建。 */
       mount(): Upload;
       /** 收一批文件：先过一遍前端校验，收下的进列表，拒掉的打一行提示并发 reject。 */
-      addFiles(files: any): any[];
+      addFiles(files: any): object[];
       /** 逐个发完还没发的文件。 */
       upload(id: string): number;
       /** 中止某个（或全部）正在传的文件。 */
@@ -285,7 +297,7 @@ declare namespace YR {
       /** 清空列表。 */
       clear(): Upload;
       /** 取当前列表（不含 File 本体，File 在条目的 `file` 上，需要就自己拿）。 */
-      getFiles(): any[];
+      getFiles(): any;
       /** 必填校验：要求至少一个文件，且没有失败的。 */
       validate(): any;
       /** 设禁用。 */
@@ -295,7 +307,7 @@ declare namespace YR {
       /** 拆掉并还原宿主。 */
       destroy(): void;
       /** 属性契约，给拖拽编辑器读。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 桌面图标网格。 */
     class Icons {
@@ -308,13 +320,13 @@ declare namespace YR {
       /** 重排 DOM。数量变了才重建。 */
       render(): Icons;
       /** 换整套图标。 */
-      setItems(items: any[]): Icons;
+      setItems(items: object[]): Icons;
       /** 当前图标 id 顺序。 */
-      ids(): any[];
+      ids(): string[];
       /** 拆干净，可再 mount。 */
       destroy(): void;
       /** 属性契约，给拖拽编辑器读。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 分屏器。 */
     class Pager {
@@ -333,12 +345,12 @@ declare namespace YR {
       /** 拆干净，可再 mount。 */
       destroy(): void;
       /** 属性契约，给拖拽编辑器读。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 窗口管理器。 */
     class Shell {
       /** 窗口管理器。一个宿主元素里管多个窗口，窗口内容一律走 iframe 隔离。 构造即 mount，符合"控件清单与规格 3.1"的约定。 */
-      constructor(host: any, opts: any);
+      constructor(host: any, opts: object);
       /** 订阅本控件事件。 */
       on(type: string, fn: (...args: any[]) => any): (...args: any[]) => any;
       /** 解绑本控件事件。 */
@@ -346,7 +358,7 @@ declare namespace YR {
       /** 建根状态、挂模式监听。连调两次不重复建。 */
       mount(): Shell;
       /** 增量更新。只认两类：全局默认值、windows 清单（多退少补）。 */
-      update(opts: any): Shell;
+      update(opts: object): Shell;
       /** 拆干净：关掉全部窗口、解绑全部监听、移除类名。连调两次不报错， 之后可再 mount() 复用同一实例（编辑器适配要这个）。 */
       destroy(): void;
       /** 开窗。同 id 已存在则直接激活，不重复建。 */
@@ -374,9 +386,9 @@ declare namespace YR {
       /** 平铺：列数取 n 的平方根上取整，窗口均分。手机档无意义。 */
       tile(): void;
       /** 按开窗顺序列出窗口 id。任务栏、分屏器都靠它排按钮，别去碰 _order。 */
-      list(): any[];
+      list(): string[];
       /** 属性契约，给拖拽编辑器读（控件清单 3.2）。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 任务栏。 */
     class Taskbar {
@@ -393,16 +405,16 @@ declare namespace YR {
       /** 拆干净，可再 mount。timer 与事件订阅都在这清。 */
       destroy(): void;
       /** 属性契约，给拖拽编辑器读。 */
-      static describe(): any[];
+      static describe(): object[];
     }
     /** 数据表格。 */
     class Grid {
       /** 数据表格。虚拟滚动、固定列、两层分组表头、排序、过滤、单元格编辑、 行选择、树形行、分页联动。DOM 里只放可视区的行，万行也敢滚；分页交给 `pagebar`。 */
-      constructor(host: any, opts: any);
+      constructor(host: any, opts: object);
       /** 建骨架。 */
       mount(): void;
       /** 取数（服务端）。`data.load(params)` 返回 `{rows, total}` 或数组。 */
-      reload(params: any): any;
+      reload(params: object): any;
       /** 整体换数据。 */
       setData(rows: any[], total: number): Grid;
       /** 取当前页数据（原样，未排序未过滤）。 */
@@ -414,7 +426,7 @@ declare namespace YR {
       /** 取排序状态。 */
       getSort(): any[];
       /** 清掉全部排序，回到数据本来的顺序（拖行前必须先清，排序态下拖行会被排序盖回去）。 */
-      clearSort(): any;
+      clearSort(): object;
       /** 全局搜索（搜索框由调用方给，这里只收文本）。 */
       search(text: string): Grid;
       /** 列内过滤。 */
@@ -432,11 +444,11 @@ declare namespace YR {
       /** 清空选择。 */
       clearSelection(): Grid;
       /** 取选中行的原始数据，按主键对得回来。 */
-      getSelected(): any[];
+      getSelected(): object[];
       /** 展开/收起树形行，首次展开且没有子数据就异步取。 */
-      toggle(node: any): void;
+      toggle(node: object): void;
       /** 开始编辑一格。编辑器复用表单控件（input / combo / date），不另写。 */
-      edit(node: any, col: any): void;
+      edit(node: object, col: object): void;
       /** 提交编辑。写回数据并发 `yr:change`，可被 `preventDefault` 拦下。 */
       commit(): void;
       /** 撤销栈现状（Tabulator 没有这个模块，是 grid 自己的扩展）。 */
@@ -454,21 +466,27 @@ declare namespace YR {
       /** 全选单元格（`Ctrl+A`）。只选数据格，序号列与勾选列不算进来。 */
       selectAllCells(): Grid;
       /** 选区里的值（原值，不是格式化后的样子——复制出去要能粘回来）。 */
-      getRangeData(): any[];
+      getRangeData(): string[][];
       /** 复制选区（`Ctrl+C`），出的是制表符分列、换行分行的纯文本，粘到 Excel / V30 的表格里都认。 先走异步剪贴板 API，被浏览器拦了退回 `execCommand`。 */
       copyRange(): boolean;
       /** 粘贴：从选区左上角（没有选区就当前光标格）按行列铺开。 序号列 / 勾选列 / `readOnly` 列跳过，每格各自过一遍校验，坏值单独跳过不让整块白粘。 */
       paste(text: string): number;
       /** 放弃编辑。 */
       cancel(): void;
+      /** 藏一列（序号列与勾选列不参与）。最后一列不许藏——全藏光表头成一条空带。 */
+      hideColumn(field: string): Grid;
+      /** 放开一列。 */
+      showColumn(field: string): Grid;
+      /** 现在看得见的数据列（序号列与勾选列不算）。 */
+      getVisibleCols(): string[];
       /** 上移一行（同一层内换到前一个位置），跟拖动共用落库逻辑。 */
-      moveUp(row: any): Grid;
+      moveUp(row: object): Grid;
       /** 下移一行。 */
-      moveDown(row: any): Grid;
+      moveDown(row: object): Grid;
       /** 换选择模式。`_sel` 列的进出只重建表头与行，不 destroy 整表（重建会闪一帧）。 */
       setSelectable(mode: string): Grid;
       /** 取行包装件（对齐 Tabulator 的 RowComponent 常用面），方便旧代码平移过来。 */
-      getRows(): any[];
+      getRows(): object[];
       /** 选中一行（Tabulator 同名 API）。 */
       selectRow(v: any): Grid;
       /** 取消一行选中。 */
@@ -484,7 +502,17 @@ declare namespace YR {
       /** 拆掉。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
+      /** 展开/收起一个组。 */
+      toggleGroup(p: string, open: boolean): void;
+      /** 收一组、展一组，按当前分组字段批量来（报表页"全部展开"就靠它）。 */
+      toggleAllGroups(open: boolean): void;
+      /** 导出 CSV。默认带 UTF-8 BOM（Excel 直接打开不乱码），默认导原始值而不是显示文本。 */
+      exportCsv(opt: object): string;
+      /** 导出 JSON：按列顺序取字段，缺的补 null（各行的键一致，好被后端直接吃）。 */
+      exportJson(opt: object): string;
+      /** 把一段文本存成本地文件（浏览器下载）。桌面壳里更该用 `shell.write` 让用户挑目录， 这个是"导出一下先拿走"的快捷路。 */
+      download(text: string, name: string, mime: string): void;
     }
     /** 分页器。 */
     class Pagebar {
@@ -509,7 +537,7 @@ declare namespace YR {
       /** 拆掉。 */
       destroy(): void;
       /** 属性契约。 */
-      static describe(): any[];
+      static describe(): object[];
     }
   }
 }
