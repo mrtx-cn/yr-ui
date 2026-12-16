@@ -1357,6 +1357,26 @@
         gg.toggleAllGroups(true);
         return n;
       }, '5');
+      // ---- 导出 ----
+      one('导出 CSV：带 BOM、一行表头、数据行齐全', function () {
+        var s = gg.exportCsv();
+        var lines = s.split('\r\n');
+        return (s.charCodeAt(0) === 0xfeff) + '/' + lines.length + '/' + lines[1];
+      }, 'true/6/销售一部,密封圈 A,10,100');
+      one('CSV 能换分隔符，也能不要表头', function () {
+        var s = gg.exportCsv({ delimiter: '\t', heads: false });
+        return s.replace(/^\ufeff/, '').split('\r\n')[0];
+      }, '销售一部\t密封圈 A\t10\t100');
+      one('导出的范围是筛选后的全量，收起来的组照样导出', function () {
+        gg.toggleAllGroups(false);
+        var n = gg.exportCsv().split('\r\n').length;
+        gg.toggleAllGroups(true);
+        return n;
+      }, '6');
+      one('导出 JSON：按键取字段、顺序跟列走', function () {
+        var a = JSON.parse(gg.exportJson());
+        return a.length + '/' + Object.keys(a[0]).join(',') + '/' + a[0].qty;
+      }, '5/dept,name,qty,amount/10');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

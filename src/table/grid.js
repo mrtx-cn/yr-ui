@@ -4079,6 +4079,110 @@
   };
 
   /**
+   * 导出用的列：默认所有可见的数据列（序号与勾选列不算），给了 `fields` 就按给的顺序取。
+   * @param {Array<string>} [fields] 字段名
+   * @returns {Array<Object>} 列
+   */
+  Grid.prototype._exportCols = function (fields) {
+    var self = this;
+    if (fields && fields.length) {
+      return fields.map(function (f) {
+        return self._col(f) || { field: f, title: f };
+      });
+    }
+    return this.cols.filter(function (c) {
+      return !c._sel && !c._no;
+    });
+  };
+
+  /**
+   * 导出用的行：筛选、排序之后的全量，不受分页与分组折叠影响——
+   * 美工导出报表要的是"筛出来的都在这儿"，不是"屏幕上这会儿看得见的"。
+   * @returns {Array<Object>} 行
+   */
+  Grid.prototype._exportRows = function () {
+    var self = this;
+    return this.rows.filter(function (r) {
+      return self._match(r);
+    });
+  };
+
+  /**
+   * 导出 CSV。默认带 UTF-8 BOM（Excel 直接打开不乱码），默认导原始值而不是显示文本。
+   * @param {Object} [opt] `{ fields, delimiter, heads, formatted, bom }`
+   * @returns {string} CSV 文本
+   */
+  Grid.prototype.exportCsv = function (opt) {
+    var o = opt || {};
+    var d = o.delimiter || ',';
+    var self = this;
+    var q = function (v) {
+      var s = v === null || v === undefined ? '' : String(v);
+      return /["\r\n]/.test(s) || s.indexOf(d) >= 0 ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    var cols = this._exportCols(o.fields);
+    var lines = [];
+    if (o.heads !== false) {
+      lines.push(cols.map(function (c) {
+        return q(c.title);
+      }).join(d));
+    }
+    this._exportRows().forEach(function (row) {
+      lines.push(cols.map(function (c) {
+        var v = row[c.field];
+        if (o.formatted) {
+          v = self._text(c, row);
+        } else if (Array.isArray(v)) {
+          v = v.join(d);
+        }
+        return q(v);
+      }).join(d));
+    });
+    var text = lines.join('\r\n');
+    return o.bom === false ? text : '\ufeff' + text;
+  };
+
+  /**
+   * 导出 JSON：按列顺序取字段，缺的补 null（各行的键一致，好被后端直接吃）。
+   * @param {Object} [opt] `{ fields, pretty }`
+   * @returns {string} JSON 文本
+   */
+  Grid.prototype.exportJson = function (opt) {
+    var o = opt || {};
+    var keys = this._exportCols(o.fields).map(function (c) {
+      return c.field;
+    });
+    var out = this._exportRows().map(function (row) {
+      var m = {};
+      keys.forEach(function (k) {
+        m[k] = row[k] === undefined ? null : row[k];
+      });
+      return m;
+    });
+    return JSON.stringify(out, null, o.pretty === false ? 0 : 2);
+  };
+
+  /**
+   * 把一段文本存成本地文件（浏览器下载）。桌面壳里更该用 `shell.write` 让用户挑目录，
+   * 这个是"导出一下先拿走"的快捷路。
+   * @param {string} text 内容
+   * @param {string} name 文件名
+   * @param {string} [mime] 类型
+   * @returns {void}
+   */
+  Grid.prototype.download = function (text, name, mime) {
+    var blob = new Blob([text], { type: (mime || 'text/plain') + ';charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name || 'grid.txt';
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  };
+
+  /**
    * 滚到第几行（按可视行序号）。
    * @param {number} i 行序号
    * @returns {Grid} this
