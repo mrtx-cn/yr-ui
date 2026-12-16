@@ -714,7 +714,7 @@
   min-height: var(--yr-space-6);
   padding: 0 var(--yr-space-4);
   font: inherit;
-  font-size: var(--yr-font-size-sm);
+  font-size: var(--yr-font-size-base);
   color: var(--yr-color-accent);
   background: transparent;
   border: 1px solid var(--yr-color-line);
