@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date,menu
- * @size-budget 63 11.5
+ * @size-budget 66 11.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -352,6 +352,9 @@
       ajaxRequesting: null,
       paginationDataSent: null,
       paginationDataReceived: null,
+      progressiveLoad: '',
+      progressiveLoadDelay: 0,
+      progressiveLoadScrollMargin: 0,
       maxRender: 300,
       maxRows: 200000,
       history: 100
@@ -364,6 +367,13 @@
     if (this.o.tree && this.o.paging) {
       this.o.paging = null;
       UI.ext('log@1')('warn', 'grid：树形行不支持分页，已忽略 paging（树按需展开，分页会把父子拆开）');
+    }
+    // 滚动加载和分页是同一件事的两种画法：一个往下接，一个翻页。
+    // 两个一起配时按 Tabulator 的口径——progressiveLoad 赢，分页让位
+    if (this.o.progressiveLoad && this.o.paging) {
+      this._progSize = this.o.paging.size || 20;
+      this.o.paging = null;
+      UI.ext('log@1')('warn', 'grid：progressiveLoad 与 paging 互斥，已忽略 paging');
     }
     this._seq = SEQ();
     this._kid = 0;
@@ -379,7 +389,11 @@
     this._q = '';
     this._sort = [];
     this._page = 1;
-    this._size = this.o.paging ? (this.o.paging.size || 20) : 0;
+    this._size = this.o.paging ? (this.o.paging.size || 20)
+      : (this.o.progressiveLoad ? (this._progSize || 20) : 0);
+    this._progPage = 1;
+    this._progBusy = false;
+    this._progLast = 0;
     this._total = 0;
     this._st = 'ready';
     this._pool = [];
@@ -563,6 +577,17 @@
       this.footEl = UI.el('div', { class: 'yr-grid__foot' });
       h.appendChild(this.footEl);
       this._mountPage();
+    }
+    // progressiveLoad:'load' 的"加载更多"条：贴滚动区下沿、不跟横向滚动走，
+    // 所以挂在宿主上而不是 innerEl 里；'scroll' 模式不建它
+    if (o.progressiveLoad === 'load') {
+      this.moreEl = UI.el('div', { class: 'yr-grid__more', hidden: true });
+      this.moreBtn = UI.el('button', { type: 'button', class: 'yr-grid__morebtn' }, '加载更多');
+      this.moreBtn.addEventListener('click', function () {
+        self.loadMore();
+      });
+      this.moreEl.appendChild(this.moreBtn);
+      h.appendChild(this.moreEl);
     }
     this.scrollEl.addEventListener('scroll', function () {
       self._onScroll();
@@ -1290,9 +1315,15 @@
       this._process();
       return Promise.resolve(this);
     }
-    this._st = 'loading';
-    this._err = null;
-    this.render(true);
+    // 追加模式下不进骨架：已经看得见的行不该被"加载中"盖掉
+    var more = !!(params && params.__more);
+    if (more) {
+      this._progBusy = true;
+    } else {
+      this._st = 'loading';
+      this._err = null;
+      this.render(true);
+    }
     var p = Object.assign({
       page: this._page,
       size: this._size,
@@ -1304,10 +1335,26 @@
     return Promise.resolve(src.load(p)).then(function (res) {
       self._st = 'ready';
       var list = Array.isArray(res) ? res : ((res && res.rows) || []);
-      self.setData(list, Array.isArray(res) ? list.length : (res && res.total));
+      var total = Array.isArray(res) ? list.length : (res && res.total);
+      self._progLast = list.length;
+      if (more) {
+        self._progBusy = false;
+        self._progPage = p.page;
+        // 追加只 push 行，不清选区、不重建历史——用户选好的东西还在
+        self.rows = self.rows.concat(list);
+        self._total = typeof total === 'number' ? total : self.rows.length;
+        self._selVer += 1;
+        self._process();
+        self._syncMore();
+      } else {
+        self._progPage = p.page || 1;
+        self.setData(list, total);
+        self._syncMore();
+      }
       emit(self, 'dataLoaded', { rows: list, total: self._total, params: p });
       return self;
     }).catch(function (err) {
+      self._progBusy = false;
       self._st = 'error';
       self._err = err;
       self.render(true);
@@ -1315,6 +1362,77 @@
       emit(self, 'dataLoadError', { error: err, params: p });
       return self;
     });
+  };
+
+  /**
+   * 还有没有下一页。`total` 不知道时（服务端没给）按"上一页没满"判。
+   * @returns {boolean} 还能再加载
+   */
+  Grid.prototype._progHasMore = function () {
+    if (!this._progLast) {
+      return false;
+    }
+    if (this._total && this.rows.length >= this._total) {
+      return false;
+    }
+    return !(this._size && this._progLast < this._size);
+  };
+
+  /**
+   * 更新"加载更多"条：没有下一页就收起来，有就写清已加载多少。
+   * @returns {void}
+   */
+  Grid.prototype._syncMore = function () {
+    if (!this.moreEl) {
+      return;
+    }
+    var has = this._progHasMore();
+    this.moreEl.hidden = !has;
+    if (has) {
+      this.moreBtn.textContent = this._total
+        ? '加载更多（已 ' + this.rows.length + ' / 共 ' + this._total + '）'
+        : '加载更多（已 ' + this.rows.length + '）';
+      this.moreBtn.disabled = this._progBusy;
+    }
+  };
+
+  /**
+   * 接下一页（`progressiveLoad` 用）。到底了或正在取就原样返回。
+   * @returns {Promise} 加载完成
+   */
+  Grid.prototype.loadMore = function () {
+    if (!this.o.progressiveLoad || this._progBusy) {
+      return Promise.resolve(this);
+    }
+    if (!(this.o.data && this.o.data.load) || !this._progHasMore()) {
+      return Promise.resolve(this);
+    }
+    return this.reload({ page: this._progPage + 1, __more: true });
+  };
+
+  /**
+   * `'scroll'` 模式：滚到快见底就自己接一页。`progressiveLoadDelay` 是防抖毫秒数。
+   * @returns {void}
+   */
+  Grid.prototype._progCheck = function () {
+    var el = this.scrollEl;
+    if (!el || this._progBusy || this._progTimer) {
+      return;
+    }
+    var margin = Number(this.o.progressiveLoadScrollMargin) || el.clientHeight;
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - margin) {
+      return;
+    }
+    var self = this;
+    var wait = Number(this.o.progressiveLoadDelay) || 0;
+    if (wait > 0) {
+      this._progTimer = setTimeout(function () {
+        self._progTimer = 0;
+        self.loadMore();
+      }, wait);
+    } else {
+      this.loadMore();
+    }
   };
 
   /**
@@ -1448,6 +1566,8 @@
       return this;
     }
     this.rows = Array.isArray(rows) ? rows : [];
+    this._progPage = 1;
+    this._progLast = this.rows.length;
     // 换了一批数据，旧行对象已经不在表里，撤销改回去也没有意义
     this.clearHistory();
     if (this.rows.length > this.o.maxRows) {
@@ -1532,7 +1652,7 @@
       this._sortRows(list);
     }
     var base = list;
-    if (!this.o.tree && this._size) {
+    if (!this.o.tree && this._size && !this.o.progressiveLoad) {
       var from = (this._page - 1) * this._size;
       base = list.slice(from, from + this._size);
     }
@@ -1853,6 +1973,9 @@
         self._placeEd();
       }
       emit(self, 'scroll', { top: self.scrollEl.scrollTop });
+      if (self.o.progressiveLoad === 'scroll') {
+        self._progCheck();
+      }
     });
   };
 
@@ -4273,6 +4396,10 @@
     if (this._ro) {
       this._ro.disconnect();
     }
+    if (this._progTimer) {
+      clearTimeout(this._progTimer);
+      this._progTimer = 0;
+    }
     this._pool = [];
     this.host.classList.remove('yr-grid');
     this.host.replaceChildren();
@@ -4314,7 +4441,13 @@
       { name: 'paginationDataSent', type: 'object', required: false,
         desc: '远程分页的参数名映射 {page, size, sorters, filters, q}' },
       { name: 'paginationDataReceived', type: 'object', required: false,
-        desc: '远程分页的响应字段映射 {data, total, lastPage}' }
+        desc: '远程分页的响应字段映射 {data, total, lastPage}' },
+      { name: 'progressiveLoad', type: 'string', required: false,
+        desc: '"scroll" 滚到底自动接一页 / "load" 点底部按钮接；空串关闭，与 paging 互斥' },
+      { name: 'progressiveLoadDelay', type: 'number', required: false,
+        desc: '滚动模式的防抖毫秒数（默认 0）' },
+      { name: 'progressiveLoadScrollMargin', type: 'number', required: false,
+        desc: '离底部还有多少像素就提前接（默认一个视口高）' }
     ];
   };
 
@@ -4327,7 +4460,8 @@
       paging: null, data: null, tree: null, filterRow: false, reorder: true,
       rowDrag: false, rowNo: true, colLetter: false, dupKey: '', storageKey: '', colMenu: true,
       tooltips: true, ajaxURL: '', ajaxParams: null, ajaxConfig: null, ajaxResponse: null,
-      ajaxRequestFunc: null, ajaxRequesting: null, paginationDataSent: null, paginationDataReceived: null
+      ajaxRequestFunc: null, ajaxRequesting: null, paginationDataSent: null, paginationDataReceived: null,
+      progressiveLoad: '', progressiveLoadDelay: 0, progressiveLoadScrollMargin: 0
     },
     events: [{ key: 'rowclick', label: '点行' }, { key: 'select', label: '选择改变' }, { key: 'sort', label: '排序' },
       { key: 'change', label: '数据改变' }, { key: 'load', label: '数据加载' }, { key: 'rowmove', label: '拖行' },

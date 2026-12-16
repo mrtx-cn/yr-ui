@@ -698,6 +698,39 @@
   border-top: 1px solid var(--yr-color-line);
 }
 
+/* 滚动加载的"加载更多"条：贴滚动区下沿，不跟横向滚动走 */
+.yr-grid__more {
+  flex: none;
+  padding: var(--yr-space-2) 0;
+  text-align: center;
+  border-top: 1px solid var(--yr-color-line);
+}
+
+.yr-grid__more[hidden] {
+  display: none;
+}
+
+.yr-grid__morebtn {
+  min-height: var(--yr-space-6);
+  padding: 0 var(--yr-space-4);
+  font: inherit;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-accent);
+  background: transparent;
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-pill);
+  cursor: pointer;
+}
+
+.yr-grid__morebtn:hover:not(:disabled) {
+  border-color: var(--yr-color-accent);
+}
+
+.yr-grid__morebtn:disabled {
+  color: var(--yr-color-fg-weak);
+  cursor: default;
+}
+
 /* 载入骨架：带宽一样，行数一样，数据到了不跳 */
 .yr-grid__row.is-skel .yr-grid__td::after {
   content: '';

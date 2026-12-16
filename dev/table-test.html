@@ -84,6 +84,9 @@
   #c-ajax {
     height: calc(var(--yr-space-6) * 8);
   }
+  #c-prog {
+    height: calc(var(--yr-space-6) * 8);
+  }
   #c-fmt {
     height: calc(var(--yr-space-6) * 9);
   }
@@ -167,6 +170,13 @@
 
 <div class="box" id="b-ajax">
   <div id="c-ajax"></div>
+</div>
+
+<h2 id="h-prog">渐进加载（滚到底接一页 / 点按钮接一页）</h2>
+
+<div class="box" id="b-prog">
+  <div id="c-prog"></div>
+  <div id="c-prog2" style="height:220px;margin-top:12px"></div>
 </div>
 
 <h2 id="h-page">分页器（pagebar）</h2>
@@ -460,6 +470,53 @@
         say('声明式取数失败：' + ((e.detail.error && e.detail.error.message) || ''));
       });
 
+      // 渐进加载：同一份 26 条桩，两列各按一种模式接页。
+      // 'load' 点底部按钮、'scroll' 滚到快见底自己接；桩记录每次要了第几页。
+      var progSeen = { pages: [], rows: 0 };
+      var progStub = function (url, cfg, p) {
+        progSeen.pages.push(p.page);
+        var all = [];
+        for (var i = 1; i <= 26; i++) {
+          all.push({ code: 'P-' + (i < 10 ? '0' + i : i), name: '批次 ' + i, qty: i });
+        }
+        var from = (p.page - 1) * p.size;
+        return Promise.resolve({
+          list: all.slice(from, from + p.size),
+          count: all.length
+        });
+      };
+      var gp = new UI.grid('#c-prog', {
+        columns: [
+          { field: 'code', title: '编号', width: 120, frozen: 'left' },
+          { field: 'name', title: '名称', minWidth: 140 },
+          { field: 'qty', title: '数量', width: 80, type: 'num', align: 'right' }
+        ],
+        rowHeight: 30,
+        paging: { size: 10 },
+        progressiveLoad: 'load',
+        ajaxURL: '/api/batch',
+        paginationDataSent: { page: 'page', size: 'size' },
+        paginationDataReceived: { data: 'list', total: 'count' },
+        ajaxRequestFunc: progStub
+      });
+      var gs2 = new UI.grid('#c-prog2', {
+        columns: [
+          { field: 'code', title: '编号', width: 120, frozen: 'left' },
+          { field: 'name', title: '名称', minWidth: 140 },
+          { field: 'qty', title: '数量', width: 80, type: 'num', align: 'right' }
+        ],
+        rowHeight: 30,
+        paging: { size: 10 },
+        progressiveLoad: 'scroll',
+        ajaxURL: '/api/batch2',
+        paginationDataSent: { page: 'page', size: 'size' },
+        paginationDataReceived: { data: 'list', total: 'count' },
+        ajaxRequestFunc: progStub
+      });
+      gp.on('dataLoaded', function (e) {
+        say('渐进加载（按钮）：' + (e.detail.rows || []).length + ' 行 / 累计 ' + gp.getData().length);
+      });
+
       var gxRows = [
         { id: 'x1', batch: 'A1', name: '来料检验记录', note: '二号仓', qty: 12 },
         { id: 'x2', batch: 'A1', name: '首件确认单', note: '一号仓', qty: 3 },
@@ -576,7 +633,7 @@
 
       window.__t = {
         pb: pb, g: g, gt: gt, gr: gr, gx: gx, gf: gf, gg: gg, ROWS: ROWS,
-        ga: ga, ajaxSeen: ajaxSeen
+        ga: ga, ajaxSeen: ajaxSeen, gp: gp, gs2: gs2, progSeen: progSeen
       };
 
       // 列菜单与列偏好：单独一张表，storageKey 每次换——判据要干净的 localStorage，
@@ -616,8 +673,8 @@
       }
       // 截图用：?only=tree 只留一块（headless 只截视口原点），?expand=1 展开树形第一枝
       if (qs.get('only')) {
-        ['h-grid', 'h-extra', 'h-fmt', 'h-grp', 'h-col', 'h-tree', 'h-remote', 'h-ajax', 'h-page', 'r-tool', 'b-grid', 'b-extra',
-          'b-fmt', 'b-grp', 'b-col', 'b-tree', 'b-remote', 'b-ajax', 'b-page'].forEach(function (id) {
+        ['h-grid', 'h-extra', 'h-fmt', 'h-grp', 'h-col', 'h-tree', 'h-remote', 'h-ajax', 'h-prog', 'h-page', 'r-tool',
+          'b-grid', 'b-extra', 'b-fmt', 'b-grp', 'b-col', 'b-tree', 'b-remote', 'b-ajax', 'b-prog', 'b-page'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el && id.indexOf(qs.get('only')) < 0) {
             el.hidden = true;
@@ -1637,6 +1694,41 @@
         return aseen.url + '/' + (cfg ? cfg.method : '?') + '/' +
           (cfg && cfg.body ? Object.keys(cfg.body).sort().join(',') : 'none');
       }, '/api/goods/POST/n,p,tenant');
+
+      // ---- 渐进加载（progressiveLoad）----
+      var PG = window.__t.gp;
+      var PS = window.__t.gs2;
+      var pseen = window.__t.progSeen;
+      one('渐进加载：首屏只接一页（10 行），总数 26 也拿到了', function () {
+        return PG.getData().length + '/' + PG.getTotal();
+      }, '10/26');
+      one('底部那条写着"已 10 / 共 26"', function () {
+        return PG.moreEl.hidden ? 'hidden' : PG.moreBtn.textContent;
+      }, '加载更多（已 10 / 共 26）');
+      await PG.loadMore();
+      one('点一次累加到 20 行，条还留着', function () {
+        return PG.getData().length + '/' + (PG.moreEl.hidden ? 'hidden' : PG.moreBtn.textContent);
+      }, '20/加载更多（已 20 / 共 26）');
+      await PG.loadMore();
+      one('再点一次 26 行到齐，条自己收起来', function () {
+        return PG.getData().length + '/' + (PG.moreEl.hidden ? 'hidden' : 'shown');
+      }, '26/hidden');
+      var pagesAtEnd = pseen.pages.length;
+      await PG.loadMore();
+      one('到底以后点它不再发请求', function () {
+        return String(pseen.pages.length - pagesAtEnd);
+      }, '0');
+      one('滚动模式：首屏也是一页', function () {
+        return PS.getData().length + '/无分页条:' + (PS.pb ? '有' : '无');
+      }, '10/无分页条:无');
+      var sc0 = PS.scrollEl;
+      sc0.scrollTop = sc0.scrollHeight;
+      await new Promise(function (r) {
+        setTimeout(r, 350);
+      });
+      one('拉到底自己接了一页（不点任何按钮）', function () {
+        return PS.getData().length + '/' + (pseen.pages.length > pagesAtEnd ? '有请求' : '无请求');
+      }, '20/有请求');
 
       // ---- 悬浮提示（tooltip / headerTooltip）----
       var th = document.createElement('div');
