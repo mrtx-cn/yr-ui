@@ -48,5 +48,26 @@
   "chunkFailOnBudget": true,
   "gzipLevel": "Optimal",
   "encoding": "utf8",
-  "newline": "lf"
+  "newline": "lf",
+  "$commentEditor": "编辑器打包（tools\\nw-pack.ps1）与打包清单自检（tools\\pack-manifest.ps1）共用这一份，脚本里不再写死任何清单与路径。appFiles 是白名单：canvas.html 里点名的本地文件必须一条不落地登记在这里——少一片不会当场报错，是打开编辑器时「某某不是函数」整条初始化断掉，所以 pack-manifest 先咬一次。dirs 是整目录搬（vendor 是 Ace、shots 是帮助页截图、brand 是品牌图标），srcFromRoot 从仓库根整目录搬运行时（包内必须是 src\\ 与 editor\\ 的上下级关系，canvas.html 里全是 ../src/xxx）。新增一片文件：先加到 appFiles，再跑 tools\\pack-manifest.ps1，绿了才算登记完。",
+  "editor": {
+    "appDir": "editor",
+    "entry": "canvas.html",
+    "outDir": "editor\\build",
+    "runtimePath": "editor\\nwjs",
+    "exeName": "YRUI编辑器",
+    "productName": "YRUI 编辑器",
+    "companyName": "宜昌亚荣软件开发有限公司",
+    "copyright": "© 2026 宜昌亚荣软件开发有限公司 · Ygl",
+    "iconPath": "editor\\brand\\yrui-editor.ico",
+    "nwVersion": "0.121.0",
+    "rceditUrl": "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe",
+    "srcFromRoot": "src",
+    "dirs": ["vendor", "shots", "brand"],
+    "appFiles": [
+      "canvas.html", "canvas.js", "canvas-page.js", "demo.js", "panel.js", "pages.js",
+      "layers.js", "prefs.js", "layers-dock.js", "export.js", "main.js", "code-panel.js",
+      "package.json", "shell.config.json", "LICENSE.txt", "icon.svg"
+    ]
+  }
 }

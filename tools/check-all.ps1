@@ -153,20 +153,21 @@ if ($WithTouch) {
 if ($WithBench) {
     Step '性能门禁' { & $psExe -NoProfile -File $benchScript }
 }
-# 编辑器端到端：发布链与"文件↔画布"同步链。两条都是 node 脚本、真 fs、不开浏览器，
-# 所以能进默认八环。组包在前——publish-e2e 要看 editor\build 里装了什么。
-if ($nodeExe) {
-    Step '编辑器端到端' {
+# 编辑器端到端：打包清单 + 发布链 + "文件↔画布"同步链。
+# 清单自检是纯文本比对、不依赖 node，所以它放在这环最前面——漏登记的表现是"打开编辑器时
+# 某某不是函数"，打包与判据都不报错，只能靠这道门禁咬。三条 node 脚本真 fs、不开浏览器，
+# 所以能进默认环；组包在前——publish-e2e 要看 editor\build 里装了什么。
+Step '编辑器端到端' {
+    & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\pack-manifest.ps1') -Quiet
+    if ($LASTEXITCODE -ne 0) { throw '打包清单漏登记（tools\pack-manifest.ps1）' }
+    if ($nodeExe) {
         & $nodeExe (Join-Path $root 'tools\publish-e2e.js')
         if ($LASTEXITCODE -ne 0) { throw '发布链未通过（tools\publish-e2e.js）' }
         & $nodeExe (Join-Path $root 'tools\sync-e2e.js')
         if ($LASTEXITCODE -ne 0) { throw '同步链未通过（tools\sync-e2e.js）' }
     }
-}
-else {
-    Step '编辑器端到端（跳过）' {
-        $hint = '  [--] 没找到 node：设 YRUI_NODE，或往 tools\pack.config.json 的 nodeCandidates 里补一条'
-        Write-Host $hint -ForegroundColor DarkYellow
+    else {
+        Write-Host '  [--] 没找到 node：发布链与同步链跳过' -ForegroundColor DarkYellow
     }
 }
 Step '体积门禁' { & $psExe -NoProfile -File $sizeScript }

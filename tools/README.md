@@ -419,9 +419,27 @@ powershell -File tools\nw-pack.ps1 -FetchRuntime   # 运行时没装时按 SOURC
 powershell -File tools\nw-pack.ps1                 # 正式打
 ```
 
-产物在 `editor\build\`（`.gitignore` 排除）：改名后的 `YRUI编辑器.exe`、旁边的 `package.nw`（编辑器 16 个文件 + `src\` MIT 运行时 + `vendor\ace` + 截图 + 图标，共 71 项）、以及 `YRUI编辑器-1.0.0-win-x64.zip` 整包（约 215 MB）。
+产物在 `editor\build\`（`.gitignore` 排除）：改名后的 `YRUI编辑器.exe`、旁边的 `package.nw`（编辑器 16 片 +
+`vendor\ace`、截图、品牌图标三整个目录 + `src\` MIT 运行时，共 **80 项**）、以及
+`YRUI编辑器-1.0.0-win-x64.zip` 整包（约 215 MB）。
 
-**新加一片就得在脚本的 `$appFiles` 里登记一行**：清单是白名单，漏了不报错，是打开编辑器时"某某不是函数"才现形——这一轮 `prefs.js` / `layers-dock.js` 就这么漏过，靠核 `package.nw` 的条目表才发现（见下面的复验命令）。`vendor\`、`src\`、`shots\`、`brand\` 是整目录搬，不用逐项登记。
+**清单与产品信息全在 `tools\pack.config.json` 的 `editor` 段**：`appFiles` 是逐片白名单，`dirs` 是整目录搬的
+（`vendor` / `shots` / `brand`），`srcFromRoot` 是仓库根的运行时目录，`exeName` / `productName` / `copyright` /
+`nwVersion` / `rceditUrl` / 输出目录也都在那儿。脚本里不留第二份，运维改配置就能换名字、换版本、加文件；
+命令行参数仍然优先（`-OutDir` 之类临时改一次用）。
+
+**漏登记的报错发生在用户打开编辑器那一刻**：白名单少一片，打包不报错、判据页不报错、十环也不报错，是
+`ED.layersDock is not a function` 整条初始化断掉。这一轮 `prefs.js` / `layers-dock.js` 就这么漏进包过。
+所以有了 `tools\pack-manifest.ps1`：拿 `canvas.html` 里点名的每个本地文件去对白名单，**凡事前咬住**——
+它既被 `nw-pack.ps1` 当前置条件（`-DryRun` 也咬），也是十环里「编辑器端到端」那一环的第一步。
+
+```powershell
+powershell -File tools\pack-manifest.ps1           # 登记 16 片、入口引用 11 处、整目录 3 个 —— 齐全
+powershell -File tools\pack-manifest.ps1 -Quiet    # 只吐结论；不齐时仍把漏的都列出来，退出码 1
+```
+
+四类判定：入口文件在不在、登记的每片是否真在盘上、入口引用的本地文件是否都登记、整目录与 `src\` 是否都在。
+外链、`?v=1` 查询串、`vendor/`·`shots/`·`brand/` 前缀、`../src/` 前缀会自动跳过，不用往白名单里塞。
 
 四个实现取舍：
 
@@ -438,11 +456,20 @@ powershell -File tools\nw-pack.ps1                 # 正式打
 | 条目分隔符 | 叫对了名，却报 `ERR_FILE_NOT_FOUND`，地址栏是 `chrome-extension://<id>/editor/canvas.html` | PS 5.1 的 `Compress-Archive` 与 .NET Framework 的 `ZipFile::CreateFromDirectory` 都写反斜杠；只有 .NET Core 写正斜杠 → 逐条 `CreateEntryFromFile` 自己写 `/` |
 | 目录锁 | 重打时 `Remove-Item $out` 报"正被另一进程使用" | 上次试跑的编辑器还有残留进程（`YRUI编辑器` / `nw`），先 `Stop-Process` |
 
-版本号、产品名、公司名、版权都从 `editor\package.json` 与脚本参数取，不写死在代码里；换一版改一处即可。
+版本号、产品名、公司名、版权都从 `editor\package.json`、`tools\pack.config.json` 的 `editor` 段与脚本参数取，
+不写死在代码里；换一版改配置一处即可。
 
 ### 两个必须一起改的地方
 
-打包按**文件名白名单**复制 `editor\*.js`，新增一个脚本忘了登记，现象是"点了按钮完全没反应"、也不报错。清单在 `$appFiles`，加文件时同时改这里和 `editor\canvas.html` 的 `<script src>`。现在包里还有一份整目录搬过去的 `editor\vendor\`（Ace），它不在白名单里、是 `Copy-Item -Recurse` 单独搬的。
+打包按**文件名白名单**复制 `editor\*.js`，清单在 `tools\pack.config.json` 的 `editor.appFiles`。原来它是写在
+`nw-pack.ps1` 里的 `$appFiles`，挪进配置的理由与上面"配置放配置文件"那条一致：这类"运维要跟着加一行"的东西
+不该钉在脚本里。加文件时改两处——`appFiles` 与 `editor\canvas.html` 的 `<script src>`，然后跑一次
+`tools\pack-manifest.ps1`，绿了才算登记完（它会把"引用了没登记""登记了盘上没有"分别列出来）。
+
+`editor.dirs` 里的三个目录是 `Copy-Item -Recurse` 整目录搬：`vendor`（Ace）、`shots`（帮助页截图）、
+`brand`（品牌图标）。**`brand` 必须整目录搬、不能只搬那个 `.ico`**：包内 `package.json` 的 `window.icon` 指
+`editor/brand/icon-256.png`，早先只搬 ico，于是窗口图标静默退回 nw 的默认图标——不报错、也不白屏，只是
+"看着不像自己的软件"。现在包里 `brand\` 八件齐（16/24/32/48/64/128/256 与 ico）。
 
 查包对不对别靠猜，直接看条目：
 

@@ -5,6 +5,21 @@
 ## [Unreleased]
 
 ### Added
+- **打包清单搬进配置文件，并给"漏登记"配了道门禁**（新增 `tools\pack-manifest.ps1`、`tools\pack.config.json` 的
+  `editor` 段；`tools\nw-pack.ps1` 改成全从配置读、打包前先咬清单；`tools\check-all.ps1` 的「编辑器端到端」环第一步）。
+  上一轮补的两片是**人眼核 `package.nw` 才发现的**——白名单漏登记不会让打包失败、判据页不绿也不会红，是用户打开
+  编辑器时 `ED.layersDock is not a function` 整条初始化断掉。所以这次两头都改：① 清单与目录从脚本搬进
+  `pack.config.json`（`appFiles` 16 片、`dirs` 三个整目录、`srcFromRoot`，连 `exeName` / `productName` / `copyright` /
+  `nwVersion` / `rceditUrl` 也在那儿，脚本里不留第二份——运维改配置就能换名字换版本加文件，命令行参数仍可临时覆盖）；
+  ② 新脚本拿 `canvas.html` 里点名的每个本地文件去对白名单，四类判定（入口在不在、登记的每片是否真在盘上、入口引用的
+  是否都登记、整目录与 `src\` 是否都在），外链与 `?v=` 会自动跳过。它既当 `nw-pack.ps1` 的前置条件（`-DryRun` 也咬，
+  演练过了就不可能"正式打却漏着"），也进十环——塞进现有那一环而不是新增一环，环名与"十环"口径都不用动。
+  顺手修掉一个静默的：`brand\` 原来只搬 rcedit 用的那个 `.ico`，而包内 `package.json` 的 `window.icon` 指
+  `editor/brand/icon-256.png`——文件不在包里，窗口图标就退回 nw 默认图标，不报错也不白屏。改成整目录搬，包里
+  `brand\` 八件齐（16/24/32/48/64/128/256 + ico），包内条目 71 → **80 项**。反向验过：从配置里删掉
+  `prefs.js` / `layers-dock.js`，`pack-manifest` 报"漏登记"并退出码 1，`nw-pack -DryRun` 当场拒绝打包；
+  补回去后演练与正式打都通，重打的 zip 215.7 MB、包内 `main=editor/canvas.html`、`icon=editor/brand/icon-256.png`、
+  十环全绿。
 - **打包清单补上漏登的两片：`prefs.js` / `layers-dock.js`**（`tools\nw-pack.ps1` 的 `$appFiles`，`tools\README.md` 的产物口径改 71 项）。`$appFiles` 是白名单，新加一片忘了登记**不会报错**，是编辑器打开时 `ED.layersDock is not a function`、整条初始化当场断掉，看着像"打包坏了"。这轮漏的就是这两片：`layers-dock.js` 与刚加的 `prefs.js` 都没进包，重打前的 `package.nw` 里只有 14 个编辑器文件。现在 16 个、包内共 **71 项**；`-DryRun` 那行"editor 16 个"就能看出对不对，另在 `tools\README.md` 留了复验命令（直接读 `package.nw` 的条目表，别靠"能打开就算过"）。打完实跑：`YRUI编辑器.exe` 起来标题「YRUI 编辑器 · 画布」，左控件清单、画布、代码抽屉、图层浮窗（带新的 `—` 最小化钮）都在，点 `—` 收成一条栏、再点展开回来——新代码确实进包了。`YRUI编辑器-1.0.0-win-x64.zip` 215.4 MB。
 - **表格的渐进加载：滚到底自己接一页，或点底部按钮接一页**（`src\table\grid.js` 的 `progressiveLoad` / `loadMore` / `_progCheck` / `_progHasMore` / `_syncMore`、`src\table\grid.css` 的 `.yr-grid__more`，`dev\table-test.html` 134 → **141 项**）。`progressiveLoad: 'scroll'` 是滚到快见底自动接，`'load'` 是底部那条「加载更多（已 20 / 共 26）」点一下接；`progressiveLoadDelay` 是滚动模式的防抖毫秒数，`progressiveLoadScrollMargin` 是"离底部还有多少像素就提前接"（默认一个视口高）。**与 `paging` 互斥**：两个都配时按 Tabulator 的口径让位给渐进加载（`paging` 置 null 并 `log` 一句），页大小从 `paging.size` 借来当每页条数；`_process` 里的本地分页在这一模式下整段让位——全量行都在 `rows` 里，靠虚拟滚动撑，翻页条也压根不挂。追加走 `reload({ page: n, __more: true })`，**只 push 行、不清选区也不重建历史**，而且不进骨架——已经看得见的行不该被"加载中"盖掉，这三点是"追加"和"重载"唯一该有的区别，其余全复用同一条 `data.load` 管线。到底的判据两条：`rows.length >= total`（服务端给了总数），或服务端没给总数时"上一页没满"；到了就按钮自己 `hidden`、`loadMore()` 直接返回不发请求。**一个只有跑了才知道的坑**：`progressiveLoad: false` 被元数据门禁当场抓住——`describe()` 里 type 是 `string`、默认值却是 `false`，"默认值类型与 type 对得上"那条判据红在 `grid` 上；改成空串表示关闭（`''` 是 falsy，跑起来一样），元数据、`UI.define` 的 defs、`describe()` 三处同口径。`grid` 预算 **63 → 66 KB**（实测 64.24；CSS 10.32 → 10.86，仍在 11.5 内），`@size-budget`、控件清单总表、落地段三处同步。判据七条：首屏只一页且总数已知 / 按钮文案「已 10 / 共 26」/ 点一次累到 20 / 再点 26 且按钮收起 / 到底后再点不发请求 / 滚动模式首屏一页且不挂翻页条 / 把 `scrollTop` 拉到底自己接了一页——最后这条不点任何按钮，只改滚动位置就验到"是滚动触发的"。全量包 70.93 → **71.75 KB**，24 页 856 → **878 项**全绿、十环全过。
 - **浮窗能最小化、松手贴边吸，位置与抽屉宽度按工程各记一份**（`editor\prefs.js` 新增，`editor\layers-dock.js` 的 `toggleMin` / `snap` / `reload` / `barH`，`editor\code-panel.js` 的 `reloadW` 与 `prefs`，`editor\canvas.html` 的 `#layer-min`，`editor\canvas-page.js` 的 `syncProjPrefs`，`dev\layers-test.html` 26 → **38 项**、`dev\ed-shell-test.html` 47 → **50 项**）。三件同族的事一起收：① **最小化**——标题栏加 `—`，一点收成一条栏，位置不动、展开回到原来那么高；高度交给 CSS（`height: auto`），字号档位换过也不会把标题栏截掉一半；夹位置时按实际栏高算，不会拿记得的 320 去算而吸在三层楼高。② **贴边吸附**——拖动松手时离边不足 12px 就吸上去，手抖留下的那条缝比贴着更难看；只吸移动、不吸改大小。③ **按工程记**——新 `ED.prefs` 把"记在哪儿"从整台机器一份改成每个工程一份：`store(name, fallback)` 取一个绑在当前工程上的存取器，**没存过的工程先落全局默认**（老键 `yr.editor.layers` / `yr.editor.drawer` 照旧当默认读），用户改过才写进这个工程的桶——老用户的习惯不会因为这次改动一夜清零，新工程也自带合理初始位置。桶只占一个键 `yr.editor.byproj`，按工程路径整串存（动态拼键名过不了存储白名单，也会在 localStorage 里留下永远清不掉的垃圾；路径换了就当没存过、退回全局），偏好名只认 `layers` / `drawer` 两个、别的直接抛错不静悄悄写。切工程只在真要换时重读（`dock.reload()` / `code.reloadW()`），同一个工程保存一次不会白摆一遍。真机验过：最小化 `320 → 32 → 320`、`body` 收起、位置不动、`reload` 后仍是最小化；拖到右下距边 5 松手吸成 8（`localStorage` 写的也是吸后的 `1652,940`）、左上同理、最小化后贴底按 32 算；风格 56 文件 26,646 行 0 违规，图见 `docs\img\editor-layers-min.png`。
