@@ -11,8 +11,11 @@
       var t = localStorage.getItem('yr-theme') || 'auto';
       var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
-      var f = localStorage.getItem('yr-fscale') || '1';
-      document.documentElement.dataset.yrFscale = (f === '1') ? '' : f;
+      // 档位与 skin.css 同口径：110 / 120 / 130（百分数整数），100 是默认档不写属性
+      var f = localStorage.getItem('yr-fscale');
+      if (f === '110' || f === '120' || f === '130') {
+        document.documentElement.dataset.yrFscale = f;
+      }
     } catch (e) {
       document.documentElement.dataset.yrTheme = 'light';
     }
@@ -308,10 +311,10 @@
   <button type="button" data-theme="light">亮色</button>
   <button type="button" data-theme="dark">暗色</button>
   <span class="gap"></span>
-  <button type="button" data-scale="1">100%</button>
-  <button type="button" data-scale="1.1">110%</button>
-  <button type="button" data-scale="1.2">120%</button>
-  <button type="button" data-scale="1.3">130%</button>
+  <button type="button" data-scale="100">100%</button>
+  <button type="button" data-scale="110">110%</button>
+  <button type="button" data-scale="120">120%</button>
+  <button type="button" data-scale="130">130%</button>
 </div>
 
 <h2>一、颜色令牌</h2>
@@ -527,7 +530,8 @@
       renderColors();
       renderContrast();
       var t = root.dataset.yrTheme || 'light';
-      var f = root.dataset.yrFscale || '1';
+      // 100% 是默认档，CSS 里没有对应规则，所以属性为空时归一到 '100'
+      var f = root.dataset.yrFscale || '100';
       Array.prototype.forEach.call(document.querySelectorAll('[data-theme]'), function (b) {
         b.classList.toggle('is-on', b.dataset.theme === t);
       });
@@ -536,6 +540,8 @@
       });
     }
 
+    // 与 skin.css 的选择器同一口径：档位是 110 / 120 / 130（百分数整数），不是 1.1 / 1.2。
+    // 写成小数会撞不上 [data-yr-fscale="120"] 这类规则，点了看起来"没反应"。
     document.querySelector('.bar').addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) { return; }
@@ -545,7 +551,7 @@
           localStorage.setItem('yr-theme', b.dataset.theme);
         } else if (b.dataset.scale) {
           var s = b.dataset.scale;
-          root.dataset.yrFscale = (s === '1') ? '' : s;
+          root.dataset.yrFscale = (s === '100') ? '' : s;
           localStorage.setItem('yr-fscale', s);
         }
       } catch (err) {
@@ -554,6 +560,7 @@
       refresh();
     });
 
+    // 上次选过的主题与档位由 head 里的内联脚本先还原（首帧不闪），这里只管交互
     refresh();
   })();
 </script>
