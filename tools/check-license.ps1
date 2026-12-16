@@ -209,8 +209,21 @@ foreach ($relRoot in $plainRoots) {
         $info.Add("$relRoot\ 尚未创建")
         continue
     }
+    # 生成物与第三方运行时不按编辑器自有许可要求：editor\build 里那份 src\ 拷贝是 MIT 原件
+    $exclDirs = @()
+    if ($licCfg -and $licCfg.excludeDirs) {
+        $exclDirs = @($licCfg.excludeDirs | ForEach-Object { ([string]$_).Replace('/', '\').TrimEnd('\') } |
+                Where-Object { $_ })
+    }
     $files = Get-ChildItem -LiteralPath $dir -Recurse -File -Filter *.js |
-        Where-Object { $_.Name -notmatch '\.min\.' }
+        Where-Object {
+            if ($_.Name -match '\.min\.') { return $false }
+            $rel = $_.FullName.Substring($root.Length + 1).Replace('/', '\')
+            foreach ($e in $exclDirs) {
+                if ($rel.StartsWith($e + '\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+            }
+            return $true
+        }
     $bad = 0
     foreach ($f in $files) {
         # 按 UTF-8 读：PS 5.1 的 Get-Content 默认走系统代码页，中文许可行会被拆成乱码，

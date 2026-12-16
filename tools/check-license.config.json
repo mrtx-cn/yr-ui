@@ -4,6 +4,8 @@
   "controlRoots": ["src"],
   "controlHeaderKeys": ["@control", "@name", "@group", "@dep", "@size-budget", "@since", "@license"],
   "plainRoots": ["editor"],
+  "excludeDirs": ["editor\\build", "editor\\nwjs", "node_modules"],
+  "$excludeDirsComment": "扫描根下要跳过的子目录（相对仓库根）。editor\\build 是打包产物，里头那份 src\\ 拷贝是 MIT 运行时原件，按编辑器自有许可去要求它必然报红；editor\\nwjs 是第三方运行时。",
   "plainHeaderKeys": ["@license"],
   "plainLicenseMustContain": "YRUI Editor",
   "plainLicenseForbid": ["MIT", "Apache", "BSD", "ISC"],

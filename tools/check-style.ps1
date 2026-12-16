@@ -123,9 +123,21 @@ foreach ($r in $scanRoots) {
 }
 
 $targets = @()
+$exclDirs = @()
+if ($cfg.excludeDirs) {
+    $exclDirs = @($cfg.excludeDirs | ForEach-Object { ([string]$_).Replace('/', '\').TrimEnd('\') } |
+            Where-Object { $_ })
+}
 foreach ($d in $scanDirs) {
     $targets += Get-ChildItem -LiteralPath $d -Recurse -File |
-        Where-Object { $_.Extension -in @('.js', '.css') -and $_.Name -notmatch '\.min\.' }
+        Where-Object {
+            if ($_.Name -match '\.min\.' -or $_.Extension -notin @('.js', '.css')) { return $false }
+            $rel = $_.FullName.Substring($root.Length + 1).Replace('/', '\')
+            foreach ($e in $exclDirs) {
+                if ($rel.StartsWith($e + '\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+            }
+            return $true
+        }
 }
 
 if ($targets.Count -eq 0) {

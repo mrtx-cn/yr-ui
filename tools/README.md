@@ -335,7 +335,7 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
 ## 发布端到端（`publish-e2e.js`）
 
 ```powershell
-node tools\publish-e2e.js        # 10 项，全过 exit 0
+node tools\publish-e2e.js        # 14 项，全过 exit 0（build\ 没打包时 3 项自动跳过）
 node tools\publish-e2e.js -v     # 额外打印产物清单
 ```
 
@@ -352,6 +352,11 @@ node tools\publish-e2e.js -v     # 额外打印产物清单
 | 回写 | `publish` 段改了，`browsers` / `args` 一个字不动 |
 | 重发 | 工程少一页后重发同一目录，旧页被清掉（**不留幽灵页**） |
 | 清单外 | 发布目录里别人的文件一个都不碰 |
+| 壳层：运行时读取 | 打包放在 exe 旁边的 `src\` 读得到；编辑器目录下没有时能退到包根（`editor\..\src`） |
+| 壳层：读不到给 `null` | 不给空串——空串会被下游当成"读到了一个空文件"，运行时无声残缺 |
+| 壳层：配置落磁盘 | exe 旁边的 `shell.config.json` 存在且能回写，`browsers` 段不动（在副本上写，不碰运维那份） |
+
+后三项是照着**真机上的实际故障**补的，不是想出来的：收运行时原来走 XHR，打 `chrome-extension://…/editor/../src/…` 这种越级路径时既不 `onload` 也不 `onerror`，一份挂住整条发布链就无声卡死；配置原来跟着 `location` 落在 zip 内，必然写不进去。`editor\build\` 还没打包（干净克隆）时这三项自动跳过并打印 `[--]`，不会硬红。
 
 **"幽灵页"是这条判据第一次跑出来的真缺陷**：原来的 `writeInto` 只写不删，工程删掉一页再发一次，旧页 HTML 还躺在交付目录里——目录页上看不见它，客户却能用旧链接打开，比缺页更难解释。现在发布目录会留一份 `.yrui-publish.json`，记下本次写了哪几份；下次往同一目录发布时，按旧清单把"上次有、这次没有"的删掉。
 
