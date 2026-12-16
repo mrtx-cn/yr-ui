@@ -28,7 +28,9 @@
 | `make-fixtures.ps1` | 由 `testdata\**\*.json` 派生 `.json.js` 孪生与 `index.json`；`-Check` 只验是否同步（给 CI） | **已实现** |
 | `check-global.ps1` | 全球化门禁（静态）：`src\` 与 `editor\` 里零外部请求、CSS 无绝对路径、无 cookie/session 状态、时间只走 UTC；`-List` 打规则与允许清单 | **已实现** |
 | `check-global.config.json` | 全球化配置：扫描目录（`scan.js` / `scan.css` 可给数组）、允许的外部域名、四条规则（id / 说明 / 作用范围 / 正则 / 例外含理由）。**加例外改这里不改脚本** | **已实现** |
-| `check-license.config.json` | 许可门禁配置：`controlRoots`（要完整控件头）与 `plainRoots`（只要 `/*!` + `@license`，编辑器属于这类，许可行写 `YRUI Editor`）；`closedRoots`（不许进仓库的目录，默认空）。**加减目录改这里不改脚本** | **已实现** |
+| `check-license.config.json` | 许可门禁配置：`controlRoots`（要完整控件头）与 `plainRoots`（只要 `/*!` + `@license`，编辑器属于这类，许可行写 `YRUI Editor`）；`closedRoots`（不许进仓库的目录，默认空）；**许可口径五个字段**（`licenseTitle` / `licenseYear` / `licenseSubjectZh` / `licenseSubjectEn` / `controlLicenseMustContain`）——MIT 态与商业态只差这几个值，门禁不必改代码。**加减目录、换许可口径都改这里不改脚本** | **已实现** |
+| `close-source.ps1` | 一键闭源（可演练、可回滚）：`LICENSE` 换商业全文 → `src\` 每个 `.js` 的 `@license` 行换口径 → 生成 `NOTICE` → 写回 `check-license.config.json` 让门禁跟着换口径。默认只演练；`-Apply -Yes` 真写盘（自动备份到 `.git\close-source-backup\<时间戳>\`），`-Check` 判当前是 MIT 态 / 商业态 / 半改，`-Restore -Yes` 回滚 | **已实现** |
+| `close-source.config.json` | 上面那条的全部口子：商业许可全文、`NOTICE` 全文、冻结 tag、源码头新正文、报告与备份位置。**一句法律文本都不写在脚本里**（改 tag 忘改文本会被脚本拦下：正文必须点名冻结节点） | **已实现** |
 | `selftest.ps1` | 一键盘页面自检：无头打开 19 个自检页（标了 optional 的页缺文件就跳过），抠出"全过"那句与项数，出一张表；`-Only` 过滤、`-List` 只看清单 | **已实现** |
 | `selftest.config.json` | 页面清单与判定：每页一条 `ok` 正则（匹配到才算过），外加浏览器候选与等待时间。**加一页只改这里** | **已实现** |
 | `packer\packer.html` | 分批组包页面（选控件 → 出 `packs\*.json`），单文件自包含 | **已实现** |
@@ -478,6 +480,30 @@ powershell -File tools\bench.ps1 -Quiet
 - **目前不串 `check-all`**：并进去就变七环，`六环` 的口径散在 6 个文档和 CI 工作流里（工作流还得走网页端改）。要并是业主一句话的事。
 
 配套的肉眼版是 `dev\skin-preview.html`：色块 + 文字层级 + 状态色 + 间距/圆角/阴影 + 页内对比度表，切主题与缩放当场变。
+
+## 一键闭源（`close-source.ps1`）
+
+`docs\许可与闭源.md` 第四节写了"真要闭源时的落地顺序"，这里把它变成可执行的一步，但**默认一步都不走**。
+
+```
+powershell -File tools\close-source.ps1                 演练：只打印会改哪几份、改成什么样
+powershell -File tools\close-source.ps1 -Check          现在到底是 MIT 态、商业态，还是半改
+powershell -File tools\close-source.ps1 -Apply -Yes     真改盘（LICENSE + 21 份源码头 + NOTICE + 门禁配置）
+powershell -File tools\close-source.ps1 -Restore -Yes   从最近一次备份还原
+```
+
+为什么默认只演练：它改的是**对外授权口径**，误跑一次就得对着 21 个源码头改回来。所以 `-Apply` 要过四道闸，缺一道就红：
+
+1. 必须显式 `-Yes`（没人手一抖就落地）；
+2. 工作区必须干净（闭源改动要能和"之前的 MIT 版本"干净分开）；
+3. 本地必须有冻结 tag（默认 `v1.0-mit`）——没有它，LICENSE 里"该版本及之前仍 MIT"这句话就没有对象；
+4. 当前必须是干净的 MIT 态；半改状态一律拦下，不让在半改之上再糊一层。
+
+改动内容按固定顺序：`LICENSE` 换商业全文 → 21 份源码文件的 `@license` 行换口径（保留原对齐空格）→ 新建 `NOTICE` → 改 `check-license.config.json` 的 `licenseTitle` 与 `controlLicenseMustContain`。最后这一步是关键：**门禁跟着许可口径换，而不是"一闭源就必然红，然后被人绕过"**——一个必然失败的检查等于没有检查。
+
+写盘前自动备份所有涉及的文件（含"原本不存在"这个事实）到 `.git\close-source-backup\<yyyyMMdd-HHmmss>\`，同目录一份 `manifest.json`；`-Restore` 就是照它反向走一遍：改过的还原、新建的删掉。`-Apply` 成功后写 `tools\close-source.report.json`，逐份记录改前改后的 `@license` 行，这份报告**是审计凭据，不要删**（回滚靠备份，追溯靠报告）。
+
+脚本不替人做的三件事，它会在结尾打出来：跑 `check-license.ps1` 与 `check-all.ps1` 确认新口径下是绿的、更新 README 顶部授权标注与版本文档、提交并打新 tag（tag 说明要写明"自本版本起 `src\` 不再按 MIT 授权"）。
 
 ## 启动器不写死（`check-all.ps1` / `check-license.ps1`）
 

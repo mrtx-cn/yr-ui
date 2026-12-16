@@ -32,6 +32,37 @@ function Say([string]$msg, [string]$color = 'Gray') {
 Say "YRUI 许可自检　根目录：$root" 'Cyan'
 Say ('-' * 62) 'DarkGray'
 
+# ---------- 0. 许可口径 ----------
+#   全部来自 tools\check-license.config.json，脚本里不写死许可类型与主体。
+#   MIT 态与商业态只差这里几个字段：真要闭源时由 tools\close-source.ps1 改写配置，
+#   门禁跟着换口径——而不是"闭源之后门禁必然红、然后被人绕着走"。
+$licCfgPath = Join-Path $root 'tools\check-license.config.json'
+$licCfg = $null
+if (Test-Path -LiteralPath $licCfgPath) {
+    $licCfg = [IO.File]::ReadAllText($licCfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+}
+
+function Get-CfgStr([string]$name, [string]$default) {
+    if ($licCfg -and $licCfg.PSObject.Properties[$name]) { return [string]$licCfg.PSObject.Properties[$name].Value }
+    return $default
+}
+function Get-CfgList([string]$name, [string[]]$default) {
+    if ($licCfg -and $licCfg.PSObject.Properties[$name]) {
+        return @($licCfg.PSObject.Properties[$name].Value | ForEach-Object { [string]$_ } | Where-Object { $_ })
+    }
+    return @($default)
+}
+
+$licenseTitle = Get-CfgStr 'licenseTitle' 'MIT License'
+$licenseYear = Get-CfgStr 'licenseYear' '2026'
+$licenseSubjectZh = Get-CfgStr 'licenseSubjectZh' '宜昌亚荣软件开发有限公司'
+$licenseSubjectEn = Get-CfgStr 'licenseSubjectEn' 'Yichang Yarong Software Development'
+$controlRoots = Get-CfgList 'controlRoots' @('src')
+$required = Get-CfgList 'controlHeaderKeys' @('@control', '@name', '@group', '@dep', '@size-budget', '@since', '@license')
+$plainRoots = Get-CfgList 'plainRoots' @()
+# 控件源码 @license 行必须含的词：MIT 态是 MIT，商业态由 close-source 改成 Commercial
+$controlLicenseMust = Get-CfgStr 'controlLicenseMustContain' 'MIT'
+
 # ---------- 1. LICENSE ----------
 $licensePath = Join-Path $root 'LICENSE'
 if (-not (Test-Path -LiteralPath $licensePath)) {
@@ -39,19 +70,28 @@ if (-not (Test-Path -LiteralPath $licensePath)) {
 }
 else {
     # 显式按 UTF-8 读：Windows PowerShell 5.1 默认按 ANSI 读，中文会变乱码导致误判
-    $lines = [System.IO.File]::ReadAllLines($licensePath, [System.Text.Encoding]::UTF8) | Select-Object -First 5
-    $joined = ($lines -join ' ')
-    if ($joined -notmatch 'MIT License') {
-        $fail.Add('LICENSE 首行不是 "MIT License"（许可类型已定 MIT，不许改）')
+    $lines = [System.IO.File]::ReadAllLines($licensePath, [System.Text.Encoding]::UTF8)
+    $joined = (($lines | Select-Object -First 5) -join ' ')
+    if ($joined -notmatch [regex]::Escape($licenseTitle)) {
+        $fail.Add("LICENSE 首行不是 ""$licenseTitle""（许可类型由 check-license.config.json 的 licenseTitle 定，不许随手改）")
     }
-    if ($joined -notmatch '2026') {
-        $fail.Add('LICENSE 缺起始年份 2026')
+    if ($joined -notmatch [regex]::Escape($licenseYear)) {
+        $fail.Add("LICENSE 缺起始年份 $licenseYear")
     }
-    if ($joined -notmatch '宜昌亚荣软件开发有限公司') {
-        $fail.Add('LICENSE 缺中文版权主体"宜昌亚荣软件开发有限公司"')
+    if ($joined -notmatch [regex]::Escape($licenseSubjectZh)) {
+        $fail.Add("LICENSE 缺中文版权主体""$licenseSubjectZh""")
     }
-    if ($joined -notmatch 'Yichang Yarong Software Development') {
-        $fail.Add('LICENSE 缺英文版权主体"Yichang Yarong Software Development Co., Ltd."')
+    if ($joined -notmatch [regex]::Escape($licenseSubjectEn)) {
+        $fail.Add("LICENSE 缺英文版权主体""$licenseSubjectEn""")
+    }
+    # 商业态额外一条：正文必须点名冻结节点，否则老客户会以为已发布的 MIT 授权被收回
+    # （法律上 MIT 不可撤销，见 docs\许可与闭源.md 第一节）
+    $freezeTag = Get-CfgStr 'freezeTag' 'v1.0-mit'
+    if ($controlLicenseMust -ne 'MIT') {
+        $allText = [System.IO.File]::ReadAllText($licensePath, [System.Text.Encoding]::UTF8)
+        if (($allText -notmatch [regex]::Escape($freezeTag)) -or ($allText -notmatch 'MIT')) {
+            $fail.Add("LICENSE 已切商业许可，但正文没写清""$freezeTag""及其之前的版本仍为 MIT")
+        }
     }
     if ($fail.Count -eq 0) { Say '  [OK]   LICENSE 主体与年份正确' 'Green' }
 }
@@ -116,18 +156,7 @@ else {
     }
 }
 
-# ---------- 4. 源码文件头 ----------
-$licCfgPath = Join-Path $root 'tools\check-license.config.json'
-$licCfg = $null
-if (Test-Path -LiteralPath $licCfgPath) {
-    $licCfg = [IO.File]::ReadAllText($licCfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
-}
-$controlRoots = @('src')
-if ($licCfg -and $licCfg.controlRoots) { $controlRoots = @($licCfg.controlRoots | ForEach-Object { [string]$_ } | Where-Object { $_ }) }
-$required = @('@control', '@name', '@group', '@dep', '@size-budget', '@since', '@license')
-if ($licCfg -and $licCfg.controlHeaderKeys) { $required = @($licCfg.controlHeaderKeys | ForEach-Object { [string]$_ }) }
-$plainRoots = @()
-if ($licCfg -and $licCfg.plainRoots) { $plainRoots = @($licCfg.plainRoots | ForEach-Object { [string]$_ } | Where-Object { $_ }) }
+# ---------- 4. 源码文件头（许可口径见第 0 节，这里只做解释） ----------
 
 # 4a. 控件源码：完整控件头
 foreach ($relRoot in $controlRoots) {
@@ -154,8 +183,9 @@ foreach ($relRoot in $controlRoots) {
                 $bad++
             }
         }
-        if ($head -match '@license' -and $head -notmatch 'MIT') {
-            $fail.Add("$relRoot\$($f.Name) 的 @license 行不是 MIT")
+        # @license 行必须含当前口径的许可名（MIT 态是 MIT，商业态是 Commercial）
+        if ($controlLicenseMust -and $head -match '@license' -and $head -notmatch [regex]::Escape($controlLicenseMust)) {
+            $fail.Add("$relRoot\$($f.Name) 的 @license 行不含 '$controlLicenseMust'（口径见 check-license.config.json）")
             $bad++
         }
     }
