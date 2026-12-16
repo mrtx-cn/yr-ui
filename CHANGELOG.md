@@ -12,8 +12,11 @@
   的表单控件一起变，不自己造第二套缩放。编辑器自己的字号全部换成 `var(--yr-font-size-sm / base / lg)` 三个 token
   （`canvas.html` 20 处、`panel.js` 3 处、`layers.js` 3 处；`export.js` 里的是导出成品样式，不动）；栏宽跟着档位走
   （左 `calc(190px * var(--fscale))`、右 `calc(386px * var(--fscale))`），否则字一放大筛选框就被截断。
-  **画布里的页面内容不跟着放大**——美工看的是真实像素。档位记本机 `yr-fscale`，与主题同一路子；没存过时默认 120。
-  三档实测：120% → body 16.8px / 左 227 / 右 462；130% → 18.2px / 246 / 501；1366 宽以上顶栏都不溢出。
+  **画布里的页面内容不跟着放大**——美工看的是真实像素。档位记本机编辑器自己的键 `yr.editor.uiscale`
+  （不拿同源共享的皮肤键 `yr-fscale` 当"有没有选过"依据：别处写一次 100，这个默认档就永远不生效，真机上撞过一次）；
+  没存过时默认 120。顶栏同时改成排不下就换行（原 `flex-wrap: nowrap` + `overflow-x` 会让右半排按钮躲进滚动区，
+  1163 CSS 宽的默认窗口里看着像"按钮没了"），页签 `.ptabs` 给保底宽度。
+  三档实测：120% → body 16.8px / 左 227 / 右 462；130% → 18.2px / 246 / 501；130% 档在 1163 宽窗口里顶栏折成两行、全在视野内。
 - **代码抽屉字号可调：A− / A+ 与 Ctrl+滚轮，档位按工程记**（`editor\code-panel.js`、`editor\canvas.html`、
   `editor\prefs.js`、`editor\canvas-page.js`，`dev\ed-shell-test.html` 58 → **66 项**）。原来 `ed.setOptions` 把字号
   写死 14px，美工连着看半小时 JSON 只能凑近屏幕。现在 `FONTS = [12,14,16,18,20]`、默认 14：顶栏两枚 `.cd-font`
