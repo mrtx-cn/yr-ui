@@ -4,7 +4,37 @@
 
 ## [Unreleased]
 
-暂无未发布内容。下一个版本开工时往下写。
+### Added
+- **文档手册：23 篇 md 变成能读的网页，编辑器「帮助 → 文档手册…」直达**（新增 `tools\gen-docs.ps1`、
+  `docs\docs.html`、`docs\docs.data.js`）。4.16 当时判过"docs 不进包"，理由是"要读得舒服得引第三方
+  md 渲染器，与零依赖相抵"；这个前提被拆掉了——文档只用 md 的一个小子集（标题 / 段落 / 嵌套列表 /
+  任务项 / 代码块 / 表格 / 引用 / 分隔线 / 行内标记 / 图片），自写转换器 357 行就够，比引库省心。
+  `gen-docs.ps1` 读 `docs\*.md` 转 HTML，写成 `docs\docs.data.js`（`window.YR_DOCS`，23 篇 /
+  正文 234,379 字 / 25 处图片引用，820 KB），`-Check` 模式重新渲染后比内容、不一致退出 1。
+  `docs\docs.html` 是手写壳：左栏目录（标题与正文都能搜）、中栏正文、右栏篇内目录（滚动高亮）、
+  主题跟随系统且可手动切（`?theme=dark` 直接定死）、图片点击放大、`?selftest=1` 自带 19 项体检。
+  数据走 `<script src>` 不走 fetch，`file://` 双击与 http 两条通路都能开，零外部请求。
+- **「视图 → 示例站…」**：`demo\index.html` 单独一条入口（原来只能从「示例与演示」打开的桌面演示里，
+  透过 url 形态的窗口间接看到）。`editor\canvas-page.js` 的 host 表加 `docs` / `samplesSite` 两项，
+  两处都走同一个 `openDocPage()`（nw 下开真窗口，浏览器里退回 `window.open`）。
+
+### Changed
+- **`docs\` 整目录进包**：`tools\pack.config.json` 的 `editor.appDirsFromRoot` 加 `"docs"`（与
+  `src\` 平级的包根，含 87 张图共 5.47 MB）。漏搬仍然只表现为"点菜单开出一个空窗"，
+  `pack-manifest.ps1` 第 ⑤ 段的存在性校验照旧先咬。
+- **`check-all` 的「编辑器端到端」环先跑 `tools\gen-docs.ps1 -Check`**：文档站是生成物，
+  md 改了忘重跑只表现为"菜单里读到旧正文"，不会报任何错。
+- **`tools\selftest.config.json` 加「文档手册」页**（`docs/docs.html?selftest=1`，19 项）。
+  全量自检 29 页 1037 → **30 页 1056 项**全绿，十环全过。
+
+### Fixed
+- **五项页面级细节**（都在新页里，顺手记进 4.17）：`li.task` 用 flex 让长句不收缩、把正文撑出横向
+  滚动条（改 `position:relative`）；行内 `code` 的长串（`dev\editor-xss.html`、`yr:warn`）不换行，
+  加 `overflow-wrap:anywhere`，反过来纯数字格子加 `nowrap`（"1,579,902 B"被拆两行很难看）；
+  正文表格改 `width:max-content` 自己横向滚；顶栏去掉与篇名同义的 md 文件名。
+- **HTML 注释里写了 `<script>` 三个字**，把整页正文喂给了 `selftest.ps1` 的"先删 script/style 块、
+  后删注释"正则——浏览器里页面完全正常，门禁却读不到自检文本（剥完只剩 9 字节）。
+  注释里不许再出现尖括号包着的标签名。
 
 ## [0.2.0] - 2026-12-17
 
