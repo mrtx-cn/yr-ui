@@ -1,0 +1,24 @@
+# 与 .gitattributes 同一套口径：一律 LF；只有 .ps1 存 UTF-8 带 BOM
+# （PowerShell 5.1 读无 BOM 的中文脚本会乱码，tools\*.ps1 全按这个存）
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.ps1]
+charset = utf-8-bom
+
+[*.md]
+# 行尾两个空格在 Markdown 里是硬换行，别被编辑器顺手清掉
+trim_trailing_whitespace = false
+
+[*.{png,jpg,gif,ico,woff,woff2,ttf,zip}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
