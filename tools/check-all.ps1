@@ -158,6 +158,10 @@ if ($WithBench) {
 # 某某不是函数"，打包与判据都不报错，只能靠这道门禁咬。三条 node 脚本真 fs、不开浏览器，
 # 所以能进默认环；组包在前——publish-e2e 要看 editor\build 里装了什么。
 Step '编辑器端到端' {
+    # 文档手册的正文是生成物（docs\*.md → docs\docs.data.js），md 改了没重跑 gen-docs
+    # 只表现为"菜单里读到旧正文"，不报任何错，所以在这里咬一次
+    & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\gen-docs.ps1') -Check
+    if ($LASTEXITCODE -ne 0) { throw '文档数据是旧的（tools\gen-docs.ps1 -Check）' }
     & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\pack-manifest.ps1') -Quiet
     if ($LASTEXITCODE -ne 0) { throw '打包清单漏登记（tools\pack-manifest.ps1）' }
     if ($nodeExe) {
