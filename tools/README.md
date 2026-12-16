@@ -11,7 +11,7 @@
 | `check-a11y.config.json` | 可读性配置：令牌文件、两条阈值、要比的配色对（用途名 + 前景 + 背景）、暗色禁用色值 | **已实现** |
 | `check-modern.ps1` | 现代性门禁：IE 痕迹 / 打包依赖 / 多余前缀，外加"用到的 CSS·JS 特性 → Firefox 最低版本"对照壳内核（现 152）；`-List` 打全表 | **已实现** |
 | `check-modern.config.json` | 现代性配置：壳内核版本、禁用规则与例外（文件 + 行内正则 + 理由）、特性版本表。**换内核只改这里** | **已实现** |
-| `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → terser/esbuild 压缩 → 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
+| `pack.ps1` | 组包：读 `packs\*.json` → 展开 `@dep` 闭包 → 拓扑排序 → 拼接 → 登记待压产物 → terser/esbuild **单进程批处理**（`packer\minify.js`）→ 出分片 → 实测 min/gzip → 判门禁 → 写 `dist\manifest.json`。另外 `-ExportControls` 可从 `src\` 头注释派生 `packer\controls.json` | **已实现** |
 | `pack.config.json` | 组包配置：版本号、版权 banner、node/terser/esbuild 的候选路径（绝对路径，或只写 `node` 这类命令名按 PATH 找）、压缩参数、单片告警线（`chunkWarnKB`）与按控件的告警线覆盖（`chunkWarnOverrides`）。**运维改这里，脚本里没有硬编码** | **已实现** |
 | `shot.ps1` | 用本机 Edge 无头截图：`-Url` / `-Out` / `-Width` / `-Height` / `-WaitMs` / `-EdgePath`。内部把输出转成绝对路径、先建目录、等进程真退、再校验产物（见下面「截图的坑」） | **已实现** |
 | `six-shot.ps1` | 把一页产物按六档尺寸（375×667 / 402×874 / 430×932 / 568×320 / 667×375 / 812×375）各拍一张，并拼 `index.html` 联络表：`-Page` / `-Out` / `-Sizes` / `-Firefox`。用**真 Firefox** 而不是 Edge——无头 Edge 窗口有最小宽度（传 360 实际是 496），量不了手机档；每档换干净 profile，共用会让后一个进程挤前一个、静默不出图 | **已实现** |
@@ -114,6 +114,31 @@ powershell -File tools\pack.ps1 -ExportControls
 ```
 
 覆盖表只影响那一个控件的告警，其余 20 个分片照样守 40 KB 的线，信号不会被整体抬高掩盖。
+
+## 组包提速：单进程批处理
+
+组包曾经是整轮自检里唯一的耗时大头：**55 s / 整轮 80 s**。慢的不是压缩，是**起了 51 次进程**——4 个入口包 + 21 个分片 + 展示主题 + 装饰动效，每份产物各 `Start-Process node` 一次 terser/esbuild，每次都要重新起 node、重新加载压缩器，光加载就几百毫秒。
+
+改法是把"压"从"压一份测一份"的流式结构里拆出来，变成两段式。原来压缩和测量是粘在一起的（压完立刻算 gzip 记账），所以不拆开就永远只能一份一份调。
+
+| 阶段 | 做什么 |
+| --- | --- |
+| 登记 | 拼接、分片、主题全部走完，只把 `{src, dst, kind}` 记进 `$minJobs` 队列，不压 |
+| 一次压完 | 整个队列写成一个任务 JSON 交给 `tools\packer\minify.js`，**一个 node 进程压完全部 51 份** |
+| 加头 / 测量 / 记账 | 分片换 banner → 逐份算 min / gzip / brotli / hash → 写 `dist\manifest.json` |
+
+实测 **55 s → 8 s**，八环整轮 **80 s → 29 s**。
+
+**先证明再动手**：批处理的前提是产物逐字节不变，否则体积、`ver`、manifest 跟着全漂。落码前先拿同一份文件对过 terser 5.51.4 与 esbuild 0.28.2 的 CLI 与 Node API 输出——`src\core\core.js`（12145 字节）与 `src\skin\skin.css`（3149 字节）两边 sha256 完全相同（CLI 本来就是把同一套选项转给 API）。验收方式是**用旧法（逐份 CLI）独立重算一遍，与 `dist\` 逐字节比对**，而不是"跟上一版 dist 比"——上一版 dist 有可能本身就早于某些源码改动，那样比对会得出假红。
+
+几条别改回去的理由：
+
+1. **选项两处并存，必须同步**：`pack.config.json` 的 `terserArgs` / `esbuildArgs` 是**降级路径**的命令行参数，`terserOptions` / `esbuildOptions` 是批处理用的 API 选项。改一处必须同时改另一处，否则"批量成功"与"降级"两条路的产物会不一样。
+2. **`format.comments` 在 JSON 里只能写字符串**：写 `"^!"`，由 `minify.js` 转成正则，等价 CLI 的 `--comments /^!/`。JSON 写不了正则字面量。
+3. **失败必须能退回去**：`minify.js` 退出码 `2` = 压缩器载入不了（模块目录没认出来），`1` = 某一份压失败；两种都退回逐份 CLI（`Invoke-MinJsCli` / `Invoke-MinCssCli`），再不行退回 copy 原文。省时间不能省兜底。
+4. **模块目录靠推导，不写死**：从 `terserCandidates` 选中的 bin 路径反推 `<...>\node_modules\terser`（`Get-PackModuleDir`），认不出就降级。装在哪由配置决定，脚本里不含安装位置。
+5. **分片 banner 必须在压缩之后写**：源码里的 JSDoc 已被 terser 剥掉，压之前写会被一起压掉。这个顺序原来靠"压完立刻写"隐含保证，现在显式排在同一段里，别把它挪到压缩前面。
+6. **`-NoMin` 现在对所有产物一致生效**：此前展示主题与装饰动效用的是 `$toolsReady`，而那个变量从来没被定义过（恒为空 → 恒走 copy），所以 `dist\skin.ios.min.css` 与 `dist\yrui.anim.min.css` 长期是**源码原样改名**，名字里的 `.min` 并不成立。改成统一走 `$canMin` 后它们真的被压了：5.42 KB → 3.31 KB、1.96 KB → 0.73 KB，产物与 esbuild CLI 输出逐字节一致。
 
 ## 生成 API 元数据（`gen-api.ps1`）
 
@@ -237,7 +262,7 @@ powershell -File tools\check-global.ps1 -List   # 打四条规则与允许清单
 
 当前实测：**四条全 0 违规**（首跑即绿，说明既有代码本来就守住了）；用探针验过能咬——故意写 `cdn.example.com`、`url(/img/x.png)`、`document.cookie`、`getHours()`、`toLocaleDateString()` 五个点位，报到 5 处并 `exit 1`，而同一行里的 `www.w3.org` 命名空间正确放行。
 
-**已进默认八环**（2026-12-16 起）。此前它挂在 `-All` 下，理由写着"要改散在 6 个文档与 CI 里的六环口径"——一句话拖着等于平时没人跑。事实是这两条纯静态、不开浏览器，各 1.7–1.9 s，相对整轮 80 s 可以忽略。**顺带把它从 6.2 s 压到 2.0 s**：原实现每条规则各自把文件从头读一遍（4 条规则 = 同一文件读 4 次、逐行迭代近十万次），每行还调两次 PowerShell 函数；现在正则只编译一次、判据内联、文件级先粗筛（整份不含该规则模式就跳过逐行），输出的每一行（连顺序）与改前逐字相同。
+**已进默认八环**（2026-12-16 起）。此前它挂在 `-All` 下，理由写着"要改散在 6 个文档与 CI 里的六环口径"——一句话拖着等于平时没人跑。事实是这两条纯静态、不开浏览器，各 1.7–1.9 s，相对整轮 29 s 可以忽略。**顺带把它从 6.2 s 压到 2.0 s**：原实现每条规则各自把文件从头读一遍（4 条规则 = 同一文件读 4 次、逐行迭代近十万次），每行还调两次 PowerShell 函数；现在正则只编译一次、判据内联、文件级先粗筛（整份不含该规则模式就跳过逐行），输出的每一行（连顺序）与改前逐字相同。
 
 ## 页面自检一键盘（`selftest.ps1`）
 
@@ -548,4 +573,4 @@ npm install --no-save terser esbuild   →  check-all.ps1（八环）
 - [x] `check-style.ps1` 的 JS09/JS10 从"只提示"升级成语义校验（插值过 `esc()` / 键前缀白名单自动放行，JS11–JS13 补齐 `insertAdjacentHTML`/`outerHTML`/`srcdoc` 三个同类落点），白名单落在 `check-style.config.json`
 - [x] 可读性门禁 `check-a11y.ps1` + `dev\skin-preview.html`（令牌肉眼版），清出一处真硬伤：暗色主按钮文字只有 2.82:1
 - [x] 可读性与全球化并进默认（六环 → 八环），并顺手把全球化门禁从 6.2 s 压到 2.0 s
-- [ ] **组包是唯一的时间大头（55 s / 整轮 80 s）**：21 个分片各起一次 terser/esbuild 进程。若真要提速，得改 `pack.ps1` 为"一次 node 调用批量压"，属组包核心逻辑，单独排期
+- [x] **组包提速（2026-12-16 已做）**：原来 50 份产物各起一次 terser/esbuild，整轮组包 55 s；改成 `packer\minify.js` 单进程批处理后 **8 s**，八环整轮 80 s → 29 s。做法与坑见下文"组包提速：单进程批处理"

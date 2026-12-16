@@ -208,7 +208,16 @@ function Get-OrderedList($ids) {
 }
 
 # ---------------- 压缩 ----------------
-function Invoke-MinJs([string]$inPath, [string]$outPath) {
+# 平时走单进程批处理：产物全部登记进来，最后一次性交给 tools\packer\minify.js。
+# 改造前每份产物各起一个 node、各自重新加载 terser/esbuild，整轮组包 55 s 几乎全花在加载上（现在 8 s）。
+$minJobs = New-Object System.Collections.Generic.List[object]
+
+function Add-MinJob([string]$kind, [string]$srcPath, [string]$dstPath) {
+    $minJobs.Add([pscustomobject]@{ kind = $kind; srcPath = $srcPath; dstPath = $dstPath }) | Out-Null
+}
+
+# 单份 CLI：只给降级路径用（批量压不动时退回逐个压；两边产物逐字节相同，重复压只是慢）
+function Invoke-MinJsCli([string]$inPath, [string]$outPath) {
     $args = @($terserBin, $inPath) + $cfg.terserArgs + @('-o', $outPath)
     $p = Start-Process -FilePath $nodeExe -ArgumentList $args -NoNewWindow -Wait -PassThru -RedirectStandardError "$outPath.err"
     $err = if (Test-Path -LiteralPath "$outPath.err") { (Read-Text "$outPath.err").Trim() } else { '' }
@@ -219,7 +228,7 @@ function Invoke-MinJs([string]$inPath, [string]$outPath) {
     }
 }
 
-function Invoke-MinCss([string]$inPath, [string]$outPath) {
+function Invoke-MinCssCli([string]$inPath, [string]$outPath) {
     $args = @($esbuildBin, $inPath) + $cfg.esbuildArgs + @("--outfile=$outPath")
     $p = Start-Process -FilePath $nodeExe -ArgumentList $args -NoNewWindow -Wait -PassThru -RedirectStandardError "$outPath.err"
     $err = if (Test-Path -LiteralPath "$outPath.err") { (Read-Text "$outPath.err").Trim() } else { '' }
@@ -227,6 +236,72 @@ function Invoke-MinCss([string]$inPath, [string]$outPath) {
     if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $outPath)) {
         Say "  [降级] esbuild 失败：$inPath`n         $err" 'DarkYellow'
         Copy-Item -LiteralPath $inPath -Destination $outPath -Force
+    }
+}
+
+# 从 bin 脚本路径推出模块目录：<...>\node_modules\terser\bin\terser → <...>\node_modules\terser
+# 认不出来就返回空，批处理会自动降级（不猜路径、不写死安装位置）
+function Get-PackModuleDir([string]$binPath, [string]$name) {
+    if (-not $binPath) { return $null }
+    $p = $binPath
+    if (-not [System.IO.Path]::IsPathRooted($p)) { $p = Join-Path $root $p }
+    $binDir = Split-Path -Parent $p
+    if ((Split-Path -Leaf $binDir) -ne 'bin') { return $null }
+    $dir = Split-Path -Parent $binDir
+    if ((Split-Path -Leaf $dir) -ne $name) { return $null }
+    if (-not (Test-Path -LiteralPath (Join-Path $dir 'package.json'))) { return $null }
+    return $dir
+}
+
+function Invoke-MinJobs {
+    if ($minJobs.Count -eq 0) { return }
+
+    if (-not $canMin) {
+        foreach ($j in $minJobs) { Copy-Item -LiteralPath $j.srcPath -Destination $j.dstPath -Force }
+        return
+    }
+
+    $minJs = Join-Path $root 'tools\packer\minify.js'
+    $terserModule = Get-PackModuleDir $terserBin 'terser'
+    $esbuildModule = Get-PackModuleDir $esbuildBin 'esbuild'
+    $tasksPath = Join-Path $env:TEMP ("yrui-min-{0}.json" -f $PID)
+    $resultPath = "$tasksPath.result.json"
+    $errPath = "$tasksPath.stderr.txt"
+
+    $job = [ordered]@{
+        terserOptions  = $cfg.terserOptions
+        esbuildOptions = $cfg.esbuildOptions
+        items          = @($minJobs | ForEach-Object {
+                [ordered]@{ src = $_.srcPath; dst = $_.dstPath; kind = $_.kind }
+            })
+    }
+    Write-Text $tasksPath (ConvertTo-Json -InputObject $job -Depth 8)
+
+    $code = 2
+    $err = ''
+    if ((Test-Path -LiteralPath $minJs) -and $terserModule -and $esbuildModule) {
+        $p = Start-Process -FilePath $nodeExe `
+            -ArgumentList @($minJs, $terserModule, $esbuildModule, $tasksPath, $resultPath) `
+            -NoNewWindow -Wait -PassThru -RedirectStandardError $errPath
+        $code = $p.ExitCode
+        if (Test-Path -LiteralPath $errPath) { $err = (Read-Text $errPath).Trim() }
+    }
+
+    foreach ($f in @($tasksPath, $resultPath, $errPath)) {
+        Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+    }
+
+    if ($code -eq 0) {
+        Say ("  压缩 {0} 份（单进程批处理）" -f $minJobs.Count) 'DarkGray'
+        return
+    }
+
+    # 降级：整批退回逐份 CLI。批处理与 CLI 用的是同一套选项，产物逐字节相同，重复压只是慢
+    Say ("  [降级] 批量压缩未成功（exit {0}），退回逐份 CLI" -f $code) 'DarkYellow'
+    if ($err) { Say "         $err" 'DarkYellow' }
+    foreach ($j in $minJobs) {
+        if ($j.kind -eq 'css') { Invoke-MinCssCli $j.srcPath $j.dstPath }
+        else { Invoke-MinJsCli $j.srcPath $j.dstPath }
     }
 }
 
@@ -303,6 +378,8 @@ $manifestPacks = New-Object System.Collections.Generic.List[object]
 $allChunkIds = New-Object System.Collections.Generic.List[string]
 $gateFail = $false
 $budgetFail = New-Object System.Collections.Generic.List[string]
+# 逐包上下文：拼接阶段只登记，压缩与测量统一放到所有产物登记完之后做（见"统一压缩"）
+$packCtxs = New-Object System.Collections.Generic.List[object]
 
 foreach ($pf in $packFiles) {
     $pack = Read-Text $pf.FullName | ConvertFrom-Json
@@ -349,73 +426,118 @@ foreach ($pf in $packFiles) {
     $minJsPath = Join-Path $distDir $minJs
     $minCssPath = Join-Path $distDir $minCss
 
-    if ($canMin) {
-        Invoke-MinJs (Join-Path $distDir $outJs) $minJsPath
-        if ($hasCss) { Invoke-MinCss (Join-Path $distDir $outCss) $minCssPath }
-    } else {
-        Copy-Item -LiteralPath (Join-Path $distDir $outJs) -Destination $minJsPath -Force
-        if ($hasCss) { Copy-Item -LiteralPath (Join-Path $distDir $outCss) -Destination $minCssPath -Force }
-    }
+    # 只登记、不在此刻压：所有产物登记完之后统一走一次批处理（见后文"统一压缩"）。
+    # 测量与记账跟着后置——否则"压一份测一份"又把批处理拆回单份调用，等于白改。
+    Add-MinJob 'js' (Join-Path $distDir $outJs) $minJsPath
+    if ($hasCss) { Add-MinJob 'css' (Join-Path $distDir $outCss) $minCssPath }
 
-    $jsGz = Get-GzipKB $minJsPath
-    $cssGz = if ($hasCss) { Get-GzipKB $minCssPath } else { 0 }
+    $packCtxs.Add([pscustomobject]@{
+            pack      = $pack
+            order     = $order
+            skipped   = $skipped
+            hasCss    = $hasCss
+            minJs     = $minJs
+            minCss    = $minCss
+            minJsPath = $minJsPath
+            minCssPath = $minCssPath
+        }) | Out-Null
+}
+
+# ---------------- 分片 ----------------
+$manifestChunks = New-Object System.Collections.Generic.List[object]
+$chunkCtxs = New-Object System.Collections.Generic.List[object]
+if (-not $NoChunks) {
+    foreach ($id in $allChunkIds) {
+        $jsOut = "yrui.ctl.$id.min.js"
+        $jsPath = Join-Path $distDir $jsOut
+        $cssOut = $null
+        $cssPath = $null
+        if ($srcCss.ContainsKey($id)) {
+            $cssOut = "yrui.ctl.$id.min.css"
+            $cssPath = Join-Path $distDir $cssOut
+        }
+
+        Add-MinJob 'js' $srcJs[$id] $jsPath
+        if ($cssPath) { Add-MinJob 'css' $srcCss[$id] $cssPath }
+
+        $chunkCtxs.Add([pscustomobject]@{
+                id = $id; jsOut = $jsOut; jsPath = $jsPath
+                cssOut = $cssOut; cssPath = $cssPath; head = (Get-Header $id)
+            }) | Out-Null
+    }
+    Say "  分片 $($allChunkIds.Count) 个（yrui.ctl.*.min.js / .min.css）" 'DarkGray'
+}
+
+# ---------------- 展示主题 ios：独立产物 ----------------
+# ios 不属于任何入口包（生产包不带它），但客户也可能拿它做生产项目，
+# 所以照样压一份放进 dist，供 setPalette('ios') 按需取用；体积只报告、不判门禁。
+$iosSrc = Join-Path $root 'src\skin\skin.ios.css'
+$iosMin = Join-Path $distDir 'skin.ios.min.css'
+if (Test-Path -LiteralPath $iosSrc) { Add-MinJob 'css' $iosSrc $iosMin }
+
+# ---------------- 装饰动效 anim：独立可选产物 ----------------
+# 定案（组包规范 12.3）：P2 动效独立成 yrui.anim.min.css，不进任何入口包、
+# 不计入 manifest 的主体积统计，单列卡 15 KB gzip。业务调 UI.anim(true) 才注入，
+# 首屏一个字节都不该见——所以它既不能进 packs\*.json，也不能算进 300 KB。
+$animSrc = Join-Path $root 'src\skin\anim.css'
+$animMin = Join-Path $distDir 'yrui.anim.min.css'
+if (Test-Path -LiteralPath $animSrc) { Add-MinJob 'css' $animSrc $animMin }
+
+# ---------------- 统一压缩 ----------------
+# 到这里所有产物都登记完了：一次 node 进程压完全部（入口包 + 分片 + 展示主题 + 装饰动效）。
+Invoke-MinJobs
+
+# 分片头统一换成 banner，必须在压缩之后——源码里的 JSDoc 已被 terser 剥掉，压之前写会被一起压掉
+foreach ($c in $chunkCtxs) {
+    Write-Text $c.jsPath (((Get-Banner $c.jsOut) + "`n") + (Read-Text $c.jsPath))
+    if ($c.cssPath) { Write-Text $c.cssPath (((Get-Banner $c.cssOut) + "`n") + (Read-Text $c.cssPath)) }
+}
+
+# ---------------- 入口包测量与记账 ----------------
+foreach ($x in $packCtxs) {
+    $pack = $x.pack
+    $jsGz = Get-GzipKB $x.minJsPath
+    $cssGz = if ($x.hasCss) { Get-GzipKB $x.minCssPath } else { 0 }
     $totalGz = [math]::Round($jsGz + $cssGz, 2)
     $budget = if ($pack.budgetKB) { [double]$pack.budgetKB } else { 300 }
     $pass = $totalGz -le $budget
     if (-not $pass) { $gateFail = $true }
 
     $manifestPacks.Add([ordered]@{
-        id             = $pack.id
-        title          = $pack.title
-        js             = $minJs
-        css            = if ($hasCss) { $minCss } else { $null }
-        ver            = Get-Hash8 $minJsPath
-        jsMinKB        = Get-BytesKB $minJsPath
-        cssMinKB       = if ($hasCss) { Get-BytesKB $minCssPath } else { 0 }
-        jsGzipKB       = $jsGz
-        cssGzipKB      = $cssGz
-        totalGzipKB    = $totalGz
-        totalBrotliKB  = Get-BrotliKB $minJsPath
-        budgetKB       = $budget
-        pass           = $pass
-        controls       = @($order)
-        skipped        = $skipped.ToArray()
-    }) | Out-Null
+            id            = $pack.id
+            title         = $pack.title
+            js            = $x.minJs
+            css           = if ($x.hasCss) { $x.minCss } else { $null }
+            ver           = Get-Hash8 $x.minJsPath
+            jsMinKB       = Get-BytesKB $x.minJsPath
+            cssMinKB      = if ($x.hasCss) { Get-BytesKB $x.minCssPath } else { 0 }
+            jsGzipKB      = $jsGz
+            cssGzipKB     = $cssGz
+            totalGzipKB   = $totalGz
+            totalBrotliKB = Get-BrotliKB $x.minJsPath
+            budgetKB      = $budget
+            pass          = $pass
+            controls      = @($x.order)
+            skipped       = $x.skipped.ToArray()
+        }) | Out-Null
 
     $flag = if ($pass) { '通过' } else { '超预算' }
     $color = if ($pass) { 'Green' } else { 'Red' }
     Say ("  {0,-6} {1,7:N2} KB gzip / 预算 {2,5} KB　{3}" -f $pack.id, $totalGz, $budget, $flag) $color
 }
 
-# ---------------- 分片 ----------------
-$manifestChunks = New-Object System.Collections.Generic.List[object]
+# ---------------- 分片测量与记账 ----------------
 if (-not $NoChunks) {
-    foreach ($id in $allChunkIds) {
-        $jsOut = "yrui.ctl.$id.min.js"
-        $jsPath = Join-Path $distDir $jsOut
-        $srcPath = $srcJs[$id]
-        if ($canMin) { Invoke-MinJs $srcPath $jsPath } else { Copy-Item -LiteralPath $srcPath -Destination $jsPath -Force }
-        # 分片头统一换成 banner，源码里原有 JSDoc 已被 terser 剥掉
-        $head = (Get-Banner $jsOut) + "`n"
-        Write-Text $jsPath ($head + (Read-Text $jsPath))
-
-        $h = Get-Header $id
-        $cssOut = $null
-        $cssPath = $null
-        if ($srcCss.ContainsKey($id)) {
-            $cssOut = "yrui.ctl.$id.min.css"
-            $cssPath = Join-Path $distDir $cssOut
-            if ($canMin) { Invoke-MinCss $srcCss[$id] $cssPath } else { Copy-Item -LiteralPath $srcCss[$id] -Destination $cssPath -Force }
-            Write-Text $cssPath (((Get-Banner $cssOut) + "`n") + (Read-Text $cssPath))
-        }
-
-        $jsMinKB = Get-BytesKB $jsPath
+    foreach ($c in $chunkCtxs) {
+        $id = $c.id
+        $h = $c.head
+        $jsMinKB = Get-BytesKB $c.jsPath
         if ($h.budgetJs -and $jsMinKB -gt $h.budgetJs) {
             $budgetFail.Add("$id JS $jsMinKB KB > 预算 $($h.budgetJs) KB")
         }
         $cssMinKB = 0
-        if ($cssPath) {
-            $cssMinKB = Get-BytesKB $cssPath
+        if ($c.cssPath) {
+            $cssMinKB = Get-BytesKB $c.cssPath
             if ($h.budgetCss -and $cssMinKB -gt $h.budgetCss) {
                 $budgetFail.Add("$id CSS $cssMinKB KB > 预算 $($h.budgetCss) KB")
             }
@@ -431,34 +553,24 @@ if (-not $NoChunks) {
         }
 
         $manifestChunks.Add([ordered]@{
-            id         = $id
-            js         = $jsOut
-            css        = $cssOut
-            ver        = Get-Hash8 $jsPath
-            cssVer     = if ($cssPath) { Get-Hash8 $cssPath } else { $null }
-            minKB      = $jsMinKB
-            cssMinKB   = $cssMinKB
-            gzipKB     = Get-GzipKB $jsPath
-            cssGzipKB  = if ($cssPath) { Get-GzipKB $cssPath } else { 0 }
-            budgetJs   = $h.budgetJs
-            budgetCss  = $h.budgetCss
-        }) | Out-Null
+                id        = $id
+                js        = $c.jsOut
+                css       = $c.cssOut
+                ver       = Get-Hash8 $c.jsPath
+                cssVer    = if ($c.cssPath) { Get-Hash8 $c.cssPath } else { $null }
+                minKB     = $jsMinKB
+                cssMinKB  = $cssMinKB
+                gzipKB    = Get-GzipKB $c.jsPath
+                cssGzipKB = if ($c.cssPath) { Get-GzipKB $c.cssPath } else { 0 }
+                budgetJs  = $h.budgetJs
+                budgetCss = $h.budgetCss
+            }) | Out-Null
     }
-    Say "  分片 $($manifestChunks.Count) 个（yrui.ctl.*.min.js / .min.css）" 'DarkGray'
 }
 
-# ---------------- 展示主题 ios：独立产物 ----------------
-# ios 不属于任何入口包（生产包不带它），但客户也可能拿它做生产项目，
-# 所以照样压一份放进 dist，供 setPalette('ios') 按需取用；体积只报告、不判门禁。
-$iosSrc = Join-Path $root 'src\skin\skin.ios.css'
-$iosMin = Join-Path $distDir 'skin.ios.min.css'
+# ---------------- 展示主题与装饰动效：测量 ----------------
 $iosInfo = $null
 if (Test-Path -LiteralPath $iosSrc) {
-    if ($toolsReady) {
-        Invoke-MinCss $iosSrc $iosMin
-    } else {
-        Copy-Item -LiteralPath $iosSrc -Destination $iosMin -Force
-    }
     $iosBytes = (Get-Item -LiteralPath $iosMin).Length
     $iosInfo = [ordered]@{
         file     = 'skin.ios.min.css'
@@ -467,22 +579,11 @@ if (Test-Path -LiteralPath $iosSrc) {
         budgeted = $false
         note     = '展示主题，独立文件按需加载，不计入任何入口包预算'
     }
-    Say "  展示主题 skin.ios.min.css $($iosInfo.minKB) KB（不计预算）" 'DarkGray'
+    Say "  展示主题 skin.ios.min.css $($iosInfo.minKB) KB / gzip $($iosInfo.gzipKB) KB（不计预算）" 'DarkGray'
 }
 
-# ---------------- 装饰动效 anim：独立可选产物 ----------------
-# 定案（组包规范 12.3）：P2 动效独立成 yrui.anim.min.css，不进任何入口包、
-# 不计入 manifest 的主体积统计，单列卡 15 KB gzip。业务调 UI.anim(true) 才注入，
-# 首屏一个字节都不该见——所以它既不能进 packs\*.json，也不能算进 300 KB。
-$animSrc = Join-Path $root 'src\skin\anim.css'
-$animMin = Join-Path $distDir 'yrui.anim.min.css'
 $animInfo = $null
 if (Test-Path -LiteralPath $animSrc) {
-    if ($toolsReady) {
-        Invoke-MinCss $animSrc $animMin
-    } else {
-        Copy-Item -LiteralPath $animSrc -Destination $animMin -Force
-    }
     $animBytes = (Get-Item -LiteralPath $animMin).Length
     $animGzip = Get-GzipKB $animMin
     $animInfo = [ordered]@{

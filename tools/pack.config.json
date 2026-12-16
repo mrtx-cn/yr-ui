@@ -21,6 +21,18 @@
   ],
   "terserArgs": ["-c", "toplevel", "--mangle", "--comments", "/^!/"],
   "esbuildArgs": ["--minify", "--legal-comments=none"],
+  "$commentMinify": "上面两组是**降级路径**用的命令行参数（一批里只要有一份失败，或压缩器载入不了，就退回逐份 CLI）。平时走 tools\\packer\\minify.js 的单进程批处理，参数取下面两组 API 选项——两边必须语义一致：terserArgs 的 -c toplevel / --mangle / --comments /^!/ 对应 compress.toplevel / mangle / format.comments，esbuildArgs 的两个开关对应 minify / legalComments。改了一边记得改另一边。",
+  "terserOptions": {
+    "compress": { "toplevel": true },
+    "mangle": true,
+    "format": { "comments": "^!" }
+  },
+  "esbuildOptions": {
+    "loader": "css",
+    "minify": true,
+    "legalComments": "none"
+  },
+  "$commentTerserComments": "format.comments 在 JSON 里只能写字符串，minify.js 会把它转成正则；写成 \"^!\" 等价于 CLI 的 /^!/（保留 /*! 开头的 banner）。",
   "chunkWarnKB": 40,
   "chunkWarnOverrides": {
     "grid": 56
