@@ -424,6 +424,29 @@ powershell -File tools\nw-pack.ps1                 # 正式打
 
 版本号、产品名、公司名、版权都从 `editor\package.json` 与脚本参数取，不写死在代码里；换一版改一处即可。
 
+### 两个必须一起改的地方
+
+打包按**文件名白名单**复制 `editor\*.js`，新增一个脚本忘了登记，现象是"点了按钮完全没反应"、也不报错。清单在 `$appFiles`，加文件时同时改这里和 `editor\canvas.html` 的 `<script src>`。现在包里还有一份整目录搬过去的 `editor\vendor\`（Ace），它不在白名单里、是 `Copy-Item -Recurse` 单独搬的。
+
+查包对不对别靠猜，直接看条目：
+
+```powershell
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::OpenRead('E:\2027\YRUI\editor\build\package.nw').Entries |
+  Where-Object { $_.FullName -like '*vendor*' -or $_.Name -eq 'code-panel.js' } | Select-Object FullName, Length
+```
+
+## 代码抽屉与 `editor\vendor\`（第三方怎么进仓库）
+
+编辑器底部那条代码抽屉用 Ace（`ace-builds@1.45.2`，BSD-3-Clause），放在 `editor\vendor\ace\`，不进 `src\`、不算运行时预算——它是本地辅助工具，唯一的上限是别让仓库无谓变大。四条约定：
+
+1. **是第三方就走登记通道**：`editor\vendor\SOURCES.md` 逐文件记版本 / 许可 / 用途 / 字节 / sha256，`check-license.ps1` 的 `Test-VendorRoot()` 对根 `vendor\` 与 `editor\vendor\` 各跑一遍，白名单 `MIT|ISC|0BSD|BSD|Apache-2.0|CC0|OFL`、黑名单 `GPL/AGPL/LGPL`，字节与 sha256 对不上就红。
+2. **三条门禁都要排除它**，理由各不相同：风格与许可的 `excludeDirs` 加 `editor\vendor`（min 单行几十万字符会爆行长、BSD 文件头会报"出现 BSD"）；`check-global.config.json` 的 `scan.exclude` 加它（`ace.js` 自带 CDN 兜底地址，会把 G1「零外部请求」咬红——那是编辑器自己的资产，不是页面在发请求）。
+3. **Ace 用静态 `<script>` 引入**，不要动态插。nw 的 `chrome-extension://` 下 `createElement('script')` 既不 `onload` 也不 `onerror`，抽屉展开后一片空白、控制台干净得像没事。
+4. **换版本要连 sha256 一起改**，`SOURCES.md` 里那六个格子是一体的。
+
+抽屉本身的三条守则（敲字不重画 / 语法错不覆盖 / 撤销不打架）写在 `editor\code-panel.js` 文件头，改之前先读。
+
 ## 真 Gecko 门禁（`gecko-gate.ps1`）
 
 框架要对齐 APP 的 GeckoView 152 壳，光在 Edge 上绿不算数，得让真 Gecko 跑一遍同一份样式表与组件脚本。

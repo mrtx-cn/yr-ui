@@ -96,17 +96,23 @@ else {
     if ($fail.Count -eq 0) { Say '  [OK]   LICENSE 主体与年份正确' 'Green' }
 }
 
-# ---------- 2/3. vendor\SOURCES.md 登记与校验 ----------
-$vendorDir = Join-Path $root 'vendor'
-$sourcesPath = Join-Path $vendorDir 'SOURCES.md'
+# ---------- 2/3. 第三方登记校验（vendor\ 与 editor\vendor\） ----------
+# 两处同一套规矩：逐文件在各自目录的 SOURCES.md 里登记版本、许可、字节数、sha256；
+# 许可只认白名单，GPL 系一律不许进仓。以后再加一处，往 $vendorRoots 里加个名字即可。
+function Test-VendorRoot([string]$vRel) {
+    $vendorDir = Join-Path $root $vRel
+    $sourcesPath = Join-Path $vendorDir 'SOURCES.md'
+    $before = $fail.Count
 
-if (-not (Test-Path -LiteralPath $vendorDir)) {
-    $info.Add('vendor\ 不存在，跳过第三方校验')
-}
-elseif (-not (Test-Path -LiteralPath $sourcesPath)) {
-    $fail.Add('vendor\SOURCES.md 不存在（第三方文件必须登记版本、许可、sha256）')
-}
-else {
+    if (-not (Test-Path -LiteralPath $vendorDir)) {
+        $info.Add("$vRel\ 不存在，跳过第三方校验")
+        return
+    }
+    if (-not (Test-Path -LiteralPath $sourcesPath)) {
+        $fail.Add("$vRel\SOURCES.md 不存在（第三方文件必须登记版本、许可、sha256）")
+        return
+    }
+
     # 解析表格行： | `相对路径` | 版本 | 许可 | 用途 | 字节 | `sha256` |
     $registered = @{}
     $blacklist = @('GPL', 'AGPL', 'LGPL')
@@ -122,11 +128,11 @@ else {
         foreach ($bad in $blacklist) {
             # 只拦黑名单本身，Apache/BSD/MIT 等白名单不误伤
             if ($lic -match "\b$bad\b" -and $lic -notmatch 'LGPL.*例外') {
-                $fail.Add("vendor\$rel 的许可为 $lic，属黑名单，禁止入仓")
+                $fail.Add("$vRel\$rel 的许可为 $lic，属黑名单，禁止入仓")
             }
         }
         if ($lic -notmatch 'MIT|ISC|0BSD|BSD|Apache-2\.0|CC0|OFL') {
-            $fail.Add("vendor\$rel 的许可 '$lic' 不在白名单（MIT/ISC/0BSD/BSD/Apache-2.0/CC0/OFL）")
+            $fail.Add("$vRel\$rel 的许可 '$lic' 不在白名单（MIT/ISC/0BSD/BSD/Apache-2.0/CC0/OFL）")
         }
 
         $byteText = $cells[4] -replace '[, ]', ''
@@ -138,22 +144,27 @@ else {
     foreach ($f in $files) {
         $rel = $f.FullName.Substring($vendorDir.Length + 1)
         if (-not $registered.ContainsKey($rel)) {
-            $fail.Add("vendor\$rel 未在 SOURCES.md 登记")
+            $fail.Add("$vRel\$rel 未在 SOURCES.md 登记")
             continue
         }
         $rec = $registered[$rel]
         $actualBytes = $f.Length.ToString()
         if ($rec.Bytes -ne $actualBytes) {
-            $fail.Add("vendor\$rel 字节数不符：登记 $($rec.Bytes)，实际 $actualBytes")
+            $fail.Add("$vRel\$rel 字节数不符：登记 $($rec.Bytes)，实际 $actualBytes")
         }
         $actualHash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
         if ($rec.Hash -ne $actualHash) {
-            $fail.Add("vendor\$rel sha256 不符：登记 $($rec.Hash.Substring(0,12))…，实际 $($actualHash.Substring(0,12))…")
+            $fail.Add("$vRel\$rel sha256 不符：登记 $($rec.Hash.Substring(0,12))…，实际 $($actualHash.Substring(0,12))…")
         }
     }
-    if ($fail.Count -eq 0) {
-        Say ("  [OK]   vendor\ 共 {0} 个文件，登记与 sha256 全部一致" -f $files.Count) 'Green'
+    if ($fail.Count -eq $before) {
+        Say ("  [OK]   {0}\ 共 {1} 个文件，登记与 sha256 全部一致" -f $vRel, $files.Count) 'Green'
     }
+}
+
+$vendorRoots = @('vendor', 'editor\vendor')
+foreach ($vRel in $vendorRoots) {
+    Test-VendorRoot $vRel
 }
 
 # ---------- 4. 源码文件头（许可口径见第 0 节，这里只做解释） ----------

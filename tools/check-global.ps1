@@ -55,11 +55,25 @@ foreach ($kind in @('js', 'css')) {
 function Get-ScanFiles([string]$kind) {
     $ext = if ($kind -eq 'js') { '*.js' } else { '*.css' }
     $out = @()
+    # 第三方目录按 scan.exclude 跳过：Ace 里那些 CDN 兜底地址不是我们发的请求，
+    # 它自己的来源与指纹登记在 editor\vendor\SOURCES.md，另有许可门禁逐字节核对
+    $excl = @($cfg.scan.exclude) | Where-Object { $_ } |
+        ForEach-Object { ([string]$_).Replace('/', '\').TrimEnd('\') }
     foreach ($d in @($cfg.scan.$kind)) {
         if (-not $d) { continue }
         $dirPath = Join-Path $root ([string]$d)
         if (-not (Test-Path -LiteralPath $dirPath)) { continue }
-        $out += @(Get-ChildItem -LiteralPath $dirPath -Recurse -File -Filter $ext)
+        $out += @(Get-ChildItem -LiteralPath $dirPath -Recurse -File -Filter $ext | Where-Object {
+                $rel = $_.FullName.Substring($root.Length + 1).Replace('/', '\')
+                $skip = $false
+                foreach ($e in $excl) {
+                    if ($rel.StartsWith($e + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                        $skip = $true
+                        break
+                    }
+                }
+                -not $skip
+            })
     }
     return $out
 }
