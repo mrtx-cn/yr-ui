@@ -37,7 +37,7 @@
   "chunkWarnOverrides": {
     "grid": 56
   },
-  "$commentChunkWarn": "单片告警线：超过就提示拆控件。chunkWarnOverrides 用来给个别天生就大的控件单独定线（grid 一整套表格 52.18 KB，是否拆分成基础/扩展两片属架构决定，定了再改这里），键是控件 id、值是 KB。",
+  "$commentChunkWarn": "单片告警线：超过就提示拆控件。chunkWarnOverrides 用来给个别天生就大的控件单独定线（grid 是基础格那一整套表格，已按「基础格 + 报表扩展片」拆过：`grid` 54.03、`gridreport` 5.48；56 这条线留给基础格继续长），键是控件 id、值是 KB。",
   "chunkFailOnBudget": true,
   "gzipLevel": "Optimal",
   "encoding": "utf8",

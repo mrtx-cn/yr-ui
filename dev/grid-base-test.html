@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 基础格（不载入报表扩展）</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  h1 {
+    margin: 0 0 var(--yr-space-2);
+    font-size: var(--yr-font-size-title);
+  }
+  p {
+    margin: 0 0 var(--yr-space-3);
+    color: var(--yr-color-fg-weak);
+  }
+  #c, #c2 {
+    height: calc(var(--yr-space-6) * 7);
+    margin-bottom: var(--yr-space-3);
+  }
+  #chk {
+    margin-top: var(--yr-space-4);
+    font-family: var(--yr-font-family-mono);
+  }
+</style>
+</head>
+<body>
+<h1>基础格 · 不载入 gridreport</h1>
+<p>这一页故意只引 <code>grid.js</code>，不引 <code>gridreport.js</code>：证明拆包之后基础格自己站得住——
+  建表、排序、分页、筛选、取值、选区都不靠报表片，报表片没载入时也不会留下半截空壳。</p>
+<div id="c"></div>
+<div id="c2"></div>
+<div id="c3"></div>
+<div id="chk">跑判据中…</div>
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/table/grid.js"></script>
+<script>
+window.onerror = function (m, s, l, c) {
+    document.getElementById('chk').textContent = '脚本错误：' + m + ' @' + l + ':' + c;
+  };
+
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var rows = [];
+
+  function one(name, fn, want) {
+    var got = '';
+    var ok = false;
+    try {
+      got = String(fn());
+      ok = got === String(want);
+    } catch (e) {
+      got = '抛出：' + (e && e.message);
+    }
+    rows.push([name, ok, ok ? '' : '期望 ' + want + '，实际 ' + got]);
+  }
+
+  var data = [
+    { id: 1, name: '密封圈 A', qty: 10, amount: 100 },
+    { id: 2, name: '密封圈 B', qty: 20, amount: 200 },
+    { id: 3, name: '钢圈', qty: 30, amount: 300 },
+    { id: 4, name: '轴套', qty: 40, amount: 400 },
+    { id: 5, name: '垫片', qty: 50, amount: 500 }
+  ];
+  var cols = [
+    { field: 'name', title: '名称' },
+    { field: 'qty', title: '数量', type: 'num', bottomCalc: 'sum' },
+    { field: 'amount', title: '金额', type: 'num' }
+  ];
+
+  var g = new UI.grid('#c', { columns: cols, rowKey: 'id', rowHeight: 32, data: data });
+  var g2 = new UI.grid('#c2', {
+    columns: cols, rowKey: 'id', rowHeight: 32, data: data, paging: { size: 2 }
+  });
+  // 报表片没载入时写 `groupBy` 不该炸，也不该冒出组头
+  var g3 = new UI.grid('#c3', {
+    columns: cols, rowKey: 'id', rowHeight: 32, data: data, groupBy: 'name'
+  });
+
+  window.__t = { g: g, g2: g2, g3: g3 };
+
+  one('只引 grid.js：报表片的方法压根不存在', function () {
+    return typeof UI.grid + '/' + typeof UI.grid.prototype.exportCsv + '/' +
+      typeof UI.grid.prototype.toggleGroup;
+  }, 'function/undefined/undefined');
+
+  one('基础格照常建表：五行（含行号列共四列）', function () {
+    return document.querySelectorAll('#c .yr-grid__row').length + '/' +
+      document.querySelectorAll('#c .yr-grid__td').length;
+  }, '5/20');
+
+  one('渲染序列就是数据序列，一行不多、一行不少', function () {
+    return g.disp.length + '/' + g.flat.length + '/' + (g.disp.length === g.flat.length);
+  }, '5/5/true');
+
+  one('位置表跟 index 对上：第 4 行落在 3', function () {
+    return g._dispAt.get(g.flat[3]) + '/' + g._dispAt.get(g.flat[0]);
+  }, '3/0');
+
+  one('排序后渲染序列跟着数据走', function () {
+    g.sort('qty', 'desc');
+    return g.disp[0].row.name + '/' + g.disp.length;
+  }, '垫片/5');
+
+  one('分页只渲染当页，getRows 也是当页', function () {
+    g.sort('qty', 'asc');
+    return g2.disp.length + '/' + g2.getRows().length;
+  }, '2/2');
+
+  one('翻到最后一页，渲染序列跟着缩', function () {
+    g2.setPage(3);
+    var n = g2.disp.length;
+    g2.setPage(1);
+    return n;
+  }, '1');
+
+  one('筛选把渲染序列收窄，清掉又回来', function () {
+    g.search('圈');
+    var a = g.disp.length;
+    g.search('');
+    return a + '/' + g.disp.length;
+  }, '3/5');
+
+  one('没载入报表片：写 groupBy 不炸，也不出组头', function () {
+    return g3.disp.length + '/' + document.querySelectorAll('#c .yr-grid__row.is-group').length;
+  }, '5/0');
+
+  one('没载入报表片：表尾汇总条不占位置（留容器但收起来）', function () {
+    var bf = g.bfootEl;
+    return (!!bf) + '/' + (bf ? bf.hidden : 'null');
+  }, 'true/true');
+
+  one('选区、取值照常：满格选区、取到整页数据', function () {
+    g.setSelectable('cells');
+    g.selectAllCells();
+    var r = g.getRange();
+    var n = g.getRangeData().length;
+    g.clearRange();
+    g.setSelectable('none');
+    return [r.c1, r.c2, n].join(',');
+  }, '0,2,5');
+
+  var box = document.getElementById('chk');
+  var bad = rows.filter(function (r) {
+    return !r[1];
+  });
+  box.textContent = '';
+  var head = document.createElement('div');
+  head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+  box.appendChild(head);
+  rows.forEach(function (r) {
+    var line = document.createElement('div');
+    line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+    box.appendChild(line);
+  });
+}());
+</script>
+</body>
+</html>

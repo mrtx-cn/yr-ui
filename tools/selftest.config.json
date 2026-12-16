@@ -30,6 +30,13 @@
       "why": "虚拟滚动、固定列、分组表头、排序、编辑、选区"
     },
     {
+      "name": "基础格 grid-base",
+      "page": "dev/grid-base-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "拆包后的自立性：这一页只引 grid.js、不引 gridreport.js——建表/排序/分页/筛选/选区都要能用，报表片的方法应为 undefined、写 groupBy 不炸、表尾汇总条留容器但收起来"
+    },
+    {
       "name": "表单 form",
       "page": "dev/form-test.html",
       "query": "selftest=1",
