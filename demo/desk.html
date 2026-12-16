@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 桌面演示 — 窗口内容 / 吸附 / 布局快照</title>
+<script>
+  // 主题在样式表之前定，避免先亮后暗闪一下（与 dev\ 各页同一套做法）
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/shell/taskbar.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/table/pagebar.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<style>
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+  }
+  /* 顶部一条说明栏：演示页不需要菜单，把能做的动作直接摆出来 */
+  #bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--yr-space-2);
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border-bottom: 1px solid var(--yr-color-line);
+    background: var(--yr-color-surface);
+  }
+  #bar b {
+    font-size: var(--yr-font-size-lg);
+    font-weight: 600;
+  }
+  #bar .hint {
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  #bar .sp {
+    flex: 1 1 auto;
+  }
+  #bar button {
+    height: var(--yr-size-ctl-h-sm);
+    padding: 0 var(--yr-space-3);
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    color: var(--yr-color-fg);
+    font-family: inherit;
+    font-size: var(--yr-font-size-sm);
+    cursor: pointer;
+  }
+  #bar button:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+  /* 桌面：窗口由 shell 挂上来，这里只负责底 */
+  #desk {
+    position: relative;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: hidden;
+    background: var(--yr-color-bg);
+    background:
+      radial-gradient(120% 90% at 15% 0%,
+        color-mix(in srgb, var(--yr-color-accent) 10%, var(--yr-color-bg)),
+        var(--yr-color-bg) 62%);
+  }
+  #foot {
+    flex: none;
+  }
+  /* 窗口里那张表要撑满，窗口自己滚动 */
+  .demo-grid {
+    block-size: 100%;
+    min-block-size: 220px;
+  }
+  /* ?selftest=1 时把检查结果摊在右上角 */
+  #chk {
+    position: fixed;
+    inset-block-start: 52px;
+    inset-inline-end: 8px;
+    z-index: 400;
+    max-inline-size: 320px;
+    padding: 8px 10px;
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-surface);
+    box-shadow: var(--yr-shadow-3);
+    font-size: 12px;
+    line-height: 1.6;
+    display: none;
+  }
+  #chk.is-on {
+    display: block;
+  }
+  #chk b {
+    display: block;
+    margin-block-end: 4px;
+  }
+  #chk .ok::before {
+    content: '✓ ';
+    color: var(--yr-color-ok);
+  }
+  #chk .no::before {
+    content: '✗ ';
+    color: var(--yr-color-danger);
+  }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <b>YRUI 桌面</b>
+  <span class="hint">拖窗口到边缘松手即吸附，拖已吸附的窗会还原；布局可存可取</span>
+  <span class="sp"></span>
+  <button id="bLeft" type="button">左半屏</button>
+  <button id="bRight" type="button">右半屏</button>
+  <button id="bUnsnap" type="button">还原</button>
+  <button id="bSave" type="button">存布局</button>
+  <button id="bLoad" type="button">恢复布局</button>
+</div>
+
+<main id="desk"></main>
+<footer id="foot"></footer>
+<div id="chk"></div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/table/pagebar.js"></script>
+<script src="../src/table/grid.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script src="../src/shell/taskbar.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var qs = new URLSearchParams(location.search);
+  var STORE_KEY = 'demo';
+
+  // 起不来时别只在控制台说：消息摊到右上角，双击打开的人也看得见（?selftest=1 时同样位置报错）
+  window.addEventListener('error', function (ev) {
+    var box = document.getElementById('chk');
+    if (!box) { return; }
+    box.className = 'is-on';
+    var line = document.createElement('div');
+    line.className = 'no';
+    line.textContent = '脚本出错：' + (ev.message || '') + ' @' + (ev.filename || '').split('/').pop() + ':' + ev.lineno;
+    box.appendChild(line);
+  });
+
+  // page 形态的窗户内容：本页控件，共享内核、不分帧。
+  // 不含 type 的节点是纯分组；含子节点又带 type 的解释器会告警，所以分组一律不带 type。
+  var PAGES = {
+    'w-page': {
+      children: [
+        {
+          children: [
+            { id: 'd-name', type: 'input', props: { placeholder: '客户名称' } },
+            { id: 'd-tel', type: 'input', props: { placeholder: '联系电话' } }
+          ]
+        },
+        {
+          children: [
+            { id: 'd-memo', type: 'input', props: { placeholder: '备注：窗口里是本页的控件，不是 iframe' } }
+          ]
+        }
+      ]
+    }
+  };
+
+  var ROWS = [
+    { id: 1, name: '密封圈 A', qty: 10, amount: 100 },
+    { id: 2, name: '密封圈 B', qty: 20, amount: 200 },
+    { id: 3, name: '钢圈', qty: 30, amount: 300 },
+    { id: 4, name: '轴套', qty: 40, amount: 400 },
+    { id: 5, name: '垫片', qty: 50, amount: 500 }
+  ];
+
+  UI.ready(function () {
+    var desk = document.getElementById('desk');
+    // 判据跑在无头窄视口（约 754 宽）里，会判成手机档——手机档本来就不给多窗与吸附。
+    // 所以只在 ?selftest=1 时把分档线压到 560；正常打开走默认 768，行为不受影响。
+    var shellOpts = { w: 560, h: 380, x: 40, y: 32 };
+    if (qs.get('selftest') === '1') {
+      shellOpts.mobileBreakpoint = 560;
+    }
+    var sh = new UI.shell(desk, shellOpts);
+    var bar = new UI.taskbar('#foot', { shell: sh });
+
+    // node 形态：表格由业务自己造好，窗口只负责摆与关
+    var wrap = document.createElement('div');
+    wrap.className = 'demo-grid';
+    var grid = new UI.grid(wrap, {
+      columns: [
+        { field: 'name', title: '名称' },
+        { field: 'qty', title: '数量', type: 'num', bottomCalc: 'sum' },
+        { field: 'amount', title: '金额', type: 'num' }
+      ],
+      rowKey: 'id',
+      rowHeight: 32,
+      data: ROWS
+    });
+
+    var NODES = { 'w-grid': wrap };
+
+    /**
+     * 按 id 开一个窗口：page / node / url 三种形态各一扇，形态由给什么决定。
+     * @param {string} id 窗口 id
+     * @returns {Object} 窗口对象
+     */
+    function openOne(id) {
+      var base = { id: id, w: 520, h: 340 };
+      if (id === 'w-page') {
+        base.title = '客户编辑（page 形态）';
+        base.page = PAGES[id];
+        base.x = 40;
+        base.y = 32;
+      } else if (id === 'w-grid') {
+        base.title = '订单明细（node 形态）';
+        base.node = NODES[id];
+        base.w = 600;
+        base.h = 320;
+        base.x = 120;
+        base.y = 96;
+      } else {
+        base.title = '示例站（url 形态）';
+        base.url = 'index.html';
+        base.w = 560;
+        base.h = 360;
+        base.x = 200;
+        base.y = 150;
+      }
+      return sh.open(base);
+    }
+
+    ['w-page', 'w-grid', 'w-url'].forEach(openOne);
+
+    // ---- 工具栏：吸附与快照，都是 shell 的公开 API ----
+    document.getElementById('bLeft').addEventListener('click', function () {
+      sh.snap('w-page', 'left');
+    });
+    document.getElementById('bRight').addEventListener('click', function () {
+      sh.snap('w-grid', 'right');
+    });
+    document.getElementById('bUnsnap').addEventListener('click', function () {
+      sh.list().forEach(function (id) {
+        if (sh.get(id).snap) { sh.unsnap(id); }
+      });
+    });
+    document.getElementById('bSave').addEventListener('click', function () {
+      // persist 只存几何与状态；page / node 的内容不在快照里，所以恢复时要再给 pages / nodes
+      sh.persist(STORE_KEY);
+    });
+    document.getElementById('bLoad').addEventListener('click', function () {
+      sh.closeAll();
+      sh.resume(STORE_KEY, { pages: PAGES, nodes: NODES });
+    });
+
+    window.__desk = { shell: sh, bar: bar, grid: grid, pages: PAGES, nodes: NODES };
+
+    if (qs.get('selftest') === '1') {
+      setTimeout(function () {
+        runChecks(sh, bar);
+      }, 400);
+    }
+  });
+
+  /**
+   * 现场体检：只用公开 API 与 DOM，不看私有字段。每项单独包 try，一项炸了不影响后面的项。
+   * @param {Object} sh shell 实例
+   * @param {Object} bar 任务栏实例
+   * @returns {void}
+   */
+  function runChecks(sh, bar) {
+    var rows = [];
+    var box = document.getElementById('chk');
+    var winEl = function (id) {
+      var w = sh.get(id);
+      return w ? w.el : null;
+    };
+    var one = function (name, fn, want) {
+      var got;
+      var ok = false;
+      try {
+        got = fn();
+        ok = String(got) === String(want);
+      } catch (e) {
+        got = '抛出：' + (e && e.message);
+      }
+      rows.push([name, ok, ok ? '' : got + ' / 期望 ' + want]);
+    };
+
+    one('默认开三扇窗', function () {
+      return sh.list().length;
+    }, 3);
+    one('page 窗带 data-kind=page', function () {
+      return winEl('w-page').getAttribute('data-kind');
+    }, 'page');
+    one('page 窗里的输入框是本页控件', function () {
+      return winEl('w-page').querySelectorAll('.yr-input__el').length;
+    }, 3);
+    one('page 窗关闭时能销毁内容（先看句柄在）', function () {
+      return !!sh.get('w-page').pageHandle;
+    }, true);
+    one('node 窗挂的就是那个节点本身', function () {
+      return sh.get('w-grid').node === window.__desk.nodes['w-grid'];
+    }, true);
+    one('node 窗里表格渲染出行', function () {
+      return winEl('w-grid').querySelectorAll('.yr-grid__row').length >= 1;
+    }, true);
+    one('url 窗建了 iframe', function () {
+      return winEl('w-url').querySelectorAll('iframe').length;
+    }, 1);
+    one('任务栏按钮数 = 窗口数', function () {
+      return document.querySelectorAll('#foot [data-id]').length;
+    }, 3);
+
+    one('snap 返回 true', function () {
+      return sh.snap('w-page', 'left');
+    }, true);
+    one('左吸附落成 snap=left', function () {
+      return sh.get('w-page').snap;
+    }, 'left');
+    one('吸附窗占宿主一半宽', function () {
+      var host = document.getElementById('desk').getBoundingClientRect().width;
+      var box2 = winEl('w-page').getBoundingClientRect();
+      return Math.abs(box2.width - Math.round(host / 2)) <= 2;
+    }, true);
+    one('还原后不再是吸附态', function () {
+      sh.unsnap('w-page');
+      return sh.get('w-page').snap;
+    }, null);
+
+    one('存布局返回 true', function () {
+      return sh.persist(STORE_KEY);
+    }, true);
+    one('快照记了三个窗口', function () {
+      return sh.snapshot().wins.length;
+    }, 3);
+    one('关掉再按快照恢复，窗口数回来', function () {
+      var snap = sh.snapshot();
+      sh.closeAll();
+      sh.restoreSnapshot(snap, { pages: window.__desk.pages, nodes: window.__desk.nodes });
+      return sh.list().length;
+    }, 3);
+
+    // 框架与各控件登记的自检项一起跑
+    var st = UI.selfTest();
+    st.items.forEach(function (it) {
+      rows.push(['框架自检 · ' + it.name, it.ok, it.error || '']);
+    });
+
+    function paint() {
+      var bad = rows.filter(function (r) {
+        return !r[1];
+      });
+      box.className = 'is-on';
+      box.textContent = '';
+      var head = document.createElement('b');
+      head.textContent = (bad.length ? bad.length + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项';
+    box.appendChild(head);
+      rows.forEach(function (r) {
+        var line = document.createElement('div');
+        line.className = r[1] ? 'ok' : 'no';
+        line.textContent = r[0] + (r[1] ? '' : '：' + r[2]);
+        box.appendChild(line);
+      });
+    }
+
+    paint();
+
+    // page 窗的内容是异步建的（UI.page 返回 Promise），同步数永远是 0：等一拍再数一遍再重绘
+    setTimeout(function () {
+      one('恢复后 page 窗内容又建起来了', function () {
+        return winEl('w-page').querySelectorAll('.yr-input__el').length;
+      }, 3);
+      paint();
+    }, 300);
+  }
+})();
+</script>
+</body>
+</html>
