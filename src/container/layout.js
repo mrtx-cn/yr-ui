@@ -37,7 +37,8 @@
       throw new Error('[YRUI] layout 找不到宿主元素');
     }
     this.o = Object.assign({ direction: 'h', panes: [], breakpoint: 720, gutter: 6 }, opts || {});
-    this._seq = ++SEQ;
+    // 序号只在第一次构造时取：`UI.renew` 用同一实例重走构造，复用才不会让内部 id 跳号
+    this._seq = this._seq || ++SEQ;
     this._drag = null;
     this.panes = [];
     this.mount();

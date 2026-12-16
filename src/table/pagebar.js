@@ -37,7 +37,8 @@
     if (!this.o.sizes || !this.o.sizes.length) {
       this.o.sizes = [10, 20, 50, 100];
     }
-    this._seq = ++SEQ;
+    // 序号只在第一次构造时取：`UI.renew` 用同一实例重走构造，复用才不会让内部 id 跳号
+    this._seq = this._seq || ++SEQ;
     this.mount();
     this.render();
   }

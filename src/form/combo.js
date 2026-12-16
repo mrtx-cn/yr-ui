@@ -57,7 +57,9 @@
     this.value = this._init;
     this.items = (this.o.items || []).map(normItem);
     this._all = this.items.slice();
-    this._seq = ++SEQ;
+    // 序号只在第一次构造时取：`UI.renew` 会拿同一实例再走一遍构造，
+    // 这里不复用的话，每次改属性内部 id 都往后跳一号，`label for=` 与外部的引用全断
+    this._seq = this._seq || ++SEQ;
     this._open = false;
     this._cursor = -1;
     this._timer = 0;

@@ -38,7 +38,8 @@
       throw new Error('[YRUI] tree 找不到宿主元素');
     }
     this.o = Object.assign({ data: [], check: 'none', draggable: false }, opts || {});
-    this._seq = ++SEQ;
+    // 序号只在第一次构造时取：`UI.renew` 用同一实例重走构造，复用才不会让内部 id 跳号
+    this._seq = this._seq || ++SEQ;
     this._drag = null;
     this.data = this._norm(this.o.data);
     this.mount();
