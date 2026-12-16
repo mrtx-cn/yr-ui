@@ -206,6 +206,8 @@ Split loading (desktop, on demand):
 await YR.UI.require('grid');   // pulls grid JS + grid CSS, deps first
 ```
 
+**Want to see it running**: `demo\index.html` — 6 form controls, 6 container controls and 2 table controls on one clickable page. It links `src\` directly, so a fresh clone opens it by double-click, no build step.
+
 ## Browser baseline
 
 Evergreen only: Chromium 100+, Firefox 100+, Safari 15.4+. **Internet Explorer is not supported at all** — no polyfills, no conditional comments, no legacy branch. This is a deliberate trade: it buys the smaller bundle.
@@ -222,7 +224,9 @@ JSON only. No XML support. Tests and demos run against static JSON files under `
 
 ```
 docs\            specification (Chinese) — read this first
+demo\            clickable demo page: forms, containers, table — links src\, no build
 src\             framework source: core\, skin\, shell\ (one folder per control)
+editor\          the drag-and-drop editor (nw.js shell), source ships with the repo
 api\             generated API metadata + the API site (generated, do not hand-edit)
 i18n\            stop words and synonym tables used to build the search index
 dev\             zero-request self-test pages, opened in any browser
@@ -232,6 +236,7 @@ packs\           pack manifests
 tools\           build / check scripts, and the packer page
 vendor\          third-party reference files (NOT shipped), see vendor\SOURCES.md
 ref\             reference demos kept for comparison
+dist\            build output from tools\pack.ps1 (not committed)
 ```
 
 ## Documentation

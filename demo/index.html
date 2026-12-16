@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 演示 — 表单、容器、表格</title>
+<script>
+  // 主题在样式表之前定，避免先亮后暗闪一下（与 dev\ 各页同一套做法）
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/form/combo.css">
+<link rel="stylesheet" href="../src/form/date.css">
+<link rel="stylesheet" href="../src/form/upload.css">
+<link rel="stylesheet" href="../src/form/editor.css">
+<link rel="stylesheet" href="../src/container/dialog.css">
+<link rel="stylesheet" href="../src/container/tabs.css">
+<link rel="stylesheet" href="../src/container/layout.css">
+<link rel="stylesheet" href="../src/container/tree.css">
+<link rel="stylesheet" href="../src/container/menu.css">
+<link rel="stylesheet" href="../src/container/tip.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<link rel="stylesheet" href="../src/table/pagebar.css">
+<style>
+  /* 这一页是给人的示例页，不是框架产物，样式写死没关系 */
+  body {
+    margin: 0;
+    padding: var(--yr-space-6);
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    color: var(--yr-color-fg);
+    background: var(--yr-color-bg);
+  }
+  .wrap {
+    max-inline-size: 1080px;
+    margin-inline: auto;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--yr-space-3);
+    margin-block-end: var(--yr-space-6);
+  }
+  header h1 {
+    font-size: var(--yr-font-size-lg);
+    margin: 0;
+  }
+  header .dim {
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  header .grow {
+    flex: 1 1 auto;
+  }
+  section {
+    margin-block-end: var(--yr-space-6);
+    padding-block-end: var(--yr-space-5);
+    border-block-end: 1px solid var(--yr-color-line);
+  }
+  section h2 {
+    font-size: var(--yr-font-size-base);
+    margin-block: 0 var(--yr-space-1);
+  }
+  section .say {
+    margin-block: 0 var(--yr-space-4);
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--yr-space-4) var(--yr-space-5);
+  }
+  .cell > span {
+    display: block;
+    margin-block-end: var(--yr-space-1);
+    font-size: var(--yr-font-size-sm);
+    color: var(--yr-color-fg-weak);
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  #c-lay {
+    block-size: 320px;
+  }
+  #c-grid {
+    block-size: 320px;
+  }
+  .mini {
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border-radius: var(--yr-radius-sm);
+    font-size: var(--yr-font-size-sm);
+  }
+  .mini.is-cur {
+    background: var(--yr-color-brand-weak);
+    color: var(--yr-color-brand-strong);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--yr-space-3);
+  }
+  #err {
+    display: none;
+    margin-block-end: var(--yr-space-4);
+    padding: var(--yr-space-3);
+    border-radius: var(--yr-radius-md);
+    background: var(--yr-color-danger-weak);
+    color: var(--yr-color-danger);
+    font-size: var(--yr-font-size-sm);
+  }
+  #say {
+    min-block-size: 1.4em;
+    color: var(--yr-color-brand-strong);
+    font-size: var(--yr-font-size-sm);
+  }
+  footer {
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  footer a {
+    color: var(--yr-color-brand);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>YRUI 演示</h1>
+    <span class="dim">直接引 <code>src\</code>，clone 下来双击就能开，不需要构建</span>
+    <span class="grow"></span>
+    <button type="button" id="b-theme" class="yr-btn yr-btn--sm">切主题</button>
+  </header>
+
+  <div id="err"></div>
+
+  <!-- 一、表单 -->
+  <section>
+    <h2>一、表单（6 个控件）</h2>
+    <p class="say">
+      每个控件都是 <code>new UI.xxx(宿主, 选项)</code>；宿主可以是选择器、元素或 documentFragment。
+    </p>
+    <div class="grid">
+      <label class="cell">
+        <span>input — 单行输入，带字数上限</span>
+        <div id="c-text"></div>
+      </label>
+      <label class="cell">
+        <span>input — 只读 / 禁用</span>
+        <div id="c-off"></div>
+      </label>
+      <label class="cell">
+        <span>check — 多选（第三项禁用）</span>
+        <div id="c-check"></div>
+      </label>
+      <label class="cell">
+        <span>check — 开关</span>
+        <div id="c-switch"></div>
+      </label>
+      <label class="cell">
+        <span>combo — 可筛选下拉</span>
+        <div id="c-combo"></div>
+      </label>
+      <label class="cell">
+        <span>date — 日期区间</span>
+        <div id="c-range"></div>
+      </label>
+      <div class="cell wide">
+        <span>upload — 限类型限大小，可多选</span>
+        <div id="c-up"></div>
+      </div>
+      <div class="cell wide">
+        <span>editor — 富文本，粘贴内容按白名单净化</span>
+        <div id="c-edit"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 二、容器 -->
+  <section>
+    <h2>二、容器（6 个控件）</h2>
+    <p class="say">
+      标签页可关闭可拖排序；三栏布局的分隔条能拖、窄到 560px 自动改上下堆叠。
+    </p>
+    <div id="c-tabs"></div>
+    <div class="row" style="margin-block: var(--yr-space-4)">
+      <button type="button" class="yr-btn yr-btn--sm" id="b-dialog">打开对话框</button>
+      <button type="button" class="yr-btn yr-btn--sm" id="b-menu">弹右键菜单</button>
+      <button type="button" class="yr-btn yr-btn--sm" id="b-tip">浮层提示</button>
+      <button type="button" class="yr-btn yr-btn--sm" id="b-toast">提示条</button>
+      <span id="c-menu-zone">（这一块也可以右键）</span>
+    </div>
+    <div id="c-lay"></div>
+    <div class="grid" style="margin-block-start: var(--yr-space-4)">
+      <div class="cell">
+        <span>tree — 多选、可拖、异步取子节点</span>
+        <div id="c-tree"></div>
+      </div>
+      <div class="cell">
+        <span>tip — 悬停说明</span>
+        <div><span id="c-tip" class="yr-btn yr-btn--sm">指着我看</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 三、表格 -->
+  <section>
+    <h2>三、表格（2 个控件）</h2>
+    <p class="say">
+      一万行也只渲染可视区那几十个节点；左侧编号列冻结，数量列可点单元格直接改。
+    </p>
+    <div id="c-grid"></div>
+    <div id="c-page" style="margin-block-start: var(--yr-space-3)"></div>
+  </section>
+
+  <p id="say"></p>
+
+  <footer>
+    桌面壳（窗口 + 任务栏 + 图标分区）见 <a href="../dev/win-demo.html">dev\win-demo.html</a>；
+    全部 API 见 <a href="../api/api.html">api\api.html</a>；
+    拖拽编辑器见 <a href="../editor/canvas.html">editor\canvas.html</a>。
+  </footer>
+
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/form/check.js"></script>
+<script src="../src/form/combo.js"></script>
+<script src="../src/form/date.js"></script>
+<script src="../src/form/upload.js"></script>
+<script src="../src/form/editor.js"></script>
+<script src="../src/container/dialog.js"></script>
+<script src="../src/container/tabs.js"></script>
+<script src="../src/container/layout.js"></script>
+<script src="../src/container/tree.js"></script>
+<script src="../src/container/menu.js"></script>
+<script src="../src/container/tip.js"></script>
+<script src="../src/table/grid.js"></script>
+<script src="../src/table/pagebar.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    // 演示页把错误摆在页面上，别让人对着白屏猜
+    window.addEventListener('error', function (e) {
+      var box = document.getElementById('err');
+      box.style.display = 'block';
+      box.textContent = '页面脚本出错：' + (e.message || '未知') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0);
+    });
+
+    var UI = window.YR.UI;
+
+    UI.ready(function () {
+      var say = function (t) {
+        document.getElementById('say').textContent = t;
+      };
+
+      document.getElementById('b-theme').addEventListener('click', function () {
+        var cur = document.documentElement.dataset.yrTheme === 'dark' ? 'light' : 'dark';
+        UI.skin.setTheme(cur);
+        say('主题切到：' + cur);
+      });
+
+      /* ---------- 表单 ---------- */
+      new UI.input('#c-text', { placeholder: '随便填点什么', maxlength: 40 });
+      new UI.input('#c-off', { value: '只读态', disabled: true });
+      new UI.check('#c-check', {
+        mode: 'checkbox',
+        name: 'dept',
+        value: ['a'],
+        options: [
+          { value: 'a', label: '销售部' },
+          { value: 'b', label: '仓储部' },
+          { value: 'c', label: '财务部', disabled: true }
+        ]
+      });
+      new UI.check('#c-switch', {
+        mode: 'switch',
+        value: true,
+        options: [{ value: 1, label: '自动打印小票' }]
+      });
+      new UI.combo('#c-combo', {
+        filter: true,
+        placeholder: '选仓库',
+        items: [
+          { v: 'a1', text: '宜昌一号仓' },
+          { v: 'a2', text: '宜昌二号仓' },
+          { v: 'b1', text: '武汉中心仓' },
+          { v: 'b2', text: '武汉江北仓（停用）', disabled: true }
+        ]
+      });
+      new UI.date('#c-range', { mode: 'range', value: '2026-12-01', value2: '2026-12-16' });
+      new UI.upload('#c-up', { maxSize: 20 * 1024, accept: '.txt,.md', tip: '把文本文件拖进来' });
+      new UI.editor('#c-edit', { height: 96, placeholder: '支持加粗、列表、链接；粘贴进来的内容按白名单净化' });
+
+      /* ---------- 容器 ---------- */
+      var tabs = new UI.tabs('#c-tabs', {
+        closable: true,
+        items: [
+          { id: 'o', title: '出库单', content: '出库单列表放这里。' },
+          { id: 'i', title: '入库单', content: '入库单列表放这里。' },
+          { id: 'r', title: '报表', content: '报表放这里。' }
+        ]
+      });
+      tabs.host.addEventListener('yr:change', function (e) {
+        say('标签切到：' + e.detail.id);
+      });
+
+      var dlg = new UI.dialog({
+        title: '新建出库单',
+        content: '对话框里的内容可以是一个元素，也可以是字符串。',
+        width: 460,
+        buttons: [
+          { text: '取消', value: 'cancel' },
+          { text: '保存', type: 'primary', value: 'save' }
+        ],
+        onClose: function (v) {
+          say('对话框关闭：value=' + v);
+        }
+      });
+      document.getElementById('b-dialog').addEventListener('click', function () {
+        dlg.open();
+      });
+
+      var menu = new UI.menu({
+        items: [
+          { id: 'open', text: '打开' },
+          { id: 'edit', text: '编辑' },
+          { divider: true },
+          { id: 'del', text: '删除' }
+        ]
+      });
+      menu.on('select', function (e) {
+        say('菜单点了：' + e.detail.id);
+      });
+      menu.attach('#b-menu');
+      menu.attach('#c-menu-zone');
+
+      var tip = new UI.tip('#c-tip', { text: '这是一段说明文字，delay 设 0 表示立刻显示', delay: 0 });
+      document.getElementById('b-tip').addEventListener('click', function () {
+        tip.show();
+        say('浮层提示已显示');
+      });
+      document.getElementById('b-toast').addEventListener('click', function () {
+        UI.tip.toast('保存成功，已同步到仓库', { type: 'ok' });
+        say('提示条：成功');
+      });
+
+      var listOf = function (rows, cur) {
+        var box = document.createElement('div');
+        rows.forEach(function (txt, i) {
+          var d = document.createElement('div');
+          d.className = 'mini' + (cur && i === 0 ? ' is-cur' : '');
+          d.textContent = txt;
+          box.appendChild(d);
+        });
+        return box;
+      };
+
+      var main = document.createElement('div');
+      main.className = 'mini';
+      main.textContent = '正文区域：左右两条分隔条都能拖，标题栏右侧的「−」把面板折成窄轨。';
+
+      new UI.layout('#c-lay', {
+        breakpoint: 560,
+        panes: [
+          { id: 'nav', title: '目录', size: 180, collapsible: true, content: listOf(['出库单', '入库单', '盘点单'], true) },
+          { id: 'main', title: '正文', fill: true, content: main },
+          { id: 'side', title: '属性', size: 200, collapsible: true, content: listOf(['单号 A1001', '状态 待审核']) }
+        ]
+      });
+
+      var tree = new UI.tree('#c-tree', {
+        check: 'multi',
+        draggable: true,
+        data: [
+          {
+            id: 'w1', text: '一号库', open: true, children: [
+              { id: 'a1', text: 'A-01 货架' },
+              { id: 'a2', text: 'A-02 货架' }
+            ]
+          },
+          { id: 'w2', text: '二号库（展开时异步取子节点）', leaf: false }
+        ],
+        loadChildren: function (n) {
+          return new Promise(function (res) {
+            setTimeout(function () {
+              res([{ id: n.id + '-1', text: '一号位' }, { id: n.id + '-2', text: '二号位' }]);
+            }, 60);
+          });
+        }
+      });
+      tree.on('select', function (e) {
+        say('树选中：' + e.detail.id);
+      });
+
+      /* ---------- 表格 ---------- */
+      var STATUS = ['已审核', '待审核', '已作废'];
+      var rows = [];
+      for (var i = 1; i <= 40; i++) {
+        rows.push({
+          code: 'A' + (1000 + i),
+          name: '出库单 ' + i,
+          qty: (i % 7) * 3 + 1,
+          price: ((i * 137) % 9000) / 10,
+          status: STATUS[i % 3]
+        });
+      }
+
+      new UI.grid('#c-grid', {
+        rowKey: 'code',
+        height: 320,
+        columns: [
+          { field: 'code', title: '编号', width: 120, frozen: 'left' },
+          { field: 'name', title: '名称', minWidth: 200, editor: 'text' },
+          { field: 'qty', title: '数量', width: 90, type: 'num', align: 'right', editor: 'number' },
+          {
+            field: 'price',
+            title: '金额',
+            width: 110,
+            type: 'num',
+            align: 'right',
+            formatter: function (v) {
+              return '¥ ' + Number(v || 0).toFixed(2);
+            }
+          },
+          {
+            field: 'status',
+            title: '状态',
+            width: 110,
+            editor: 'select',
+            options: STATUS.map(function (s) {
+              return { value: s, text: s };
+            })
+          }
+        ],
+        data: rows
+      });
+
+      new UI.pagebar('#c-page', { total: 1280, size: 20 });
+    });
+  })();
+</script>
+</body>
+</html>

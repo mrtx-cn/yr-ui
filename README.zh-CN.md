@@ -195,6 +195,8 @@ YRUI 不是重写，是从一个已经在跑的多窗口桌面壳里抽离出来
 await YR.UI.require('grid');   // 自动带依赖，先到 CSS 再挂 JS
 ```
 
+**想直接看效果**：`demo\index.html`——表单 6 个、容器 6 个、表格 2 个控件的可点示例，直接引 `src\`，clone 下来双击就开，不需要先构建。
+
 ## 浏览器基线
 
 只支持常青浏览器：Chromium 100+、Firefox 100+、Safari 15.4+。**IE 全系不支持**，不写 polyfill、不写兼容分支。这是刻意的取舍：用它换体积。
@@ -211,7 +213,9 @@ await YR.UI.require('grid');   // 自动带依赖，先到 CSS 再挂 JS
 
 ```
 docs\            规范文档（中文），先看这里
+demo\            可点的示例页：表单、容器、表格，直接引 src\，双击即开
 src\             框架源码：core\ skin\ shell\ 每个控件一个目录
+editor\          自研拖拽编辑器（nw.js 壳），源码随仓库分发
 api\             生成的 API 元数据 + API 文档站（生成物，不许手改）
 i18n\            构建搜索索引用的停用词与同义词表
 dev\             零请求自检页，任意浏览器直接打开
@@ -221,6 +225,7 @@ packs\           组包清单
 tools\           构建/自检脚本 + 打包器页面
 vendor\          第三方参照文件（不进产物），见 vendor\SOURCES.md
 ref\             对照用参考页
+dist\            组包产物（tools\pack.ps1 生成，不入库）
 ```
 
 ## 文档索引
