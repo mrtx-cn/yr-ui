@@ -1,0 +1,66 @@
+diff --git a/.github/workflows/gates.yml b/.github/workflows/gates.yml
+index 2644ab7..d95e810 100644
+--- a/.github/workflows/gates.yml
++++ b/.github/workflows/gates.yml
+@@ -4,8 +4,8 @@
+ # 这里只跑"纯脚本 + 无头"的部分；性能门禁（tools\bench.ps1）不串进来——
+ # 无头采集一轮十几秒且受 runner 机型影响，发版前在固定机器上单独跑。
+ #
+-# 不进 CI 的还有：六档尺寸回归（docs\测试与数据.md 第七节），它要 Playwright 的
+-# Firefox 引擎才贴近 GeckoView 真实表现，等移动形态定稿后单独做工作流。
++# 六档尺寸回归（docs\测试与数据.md 5.3）单独一个 job：它要真 Gecko（marionette），
++# 跟门禁不是一条命——门禁红了要立刻修，量尺红了可能是形态改了、得先确认基线。
+ 
+ name: gates
+ 
+@@ -59,3 +59,50 @@ jobs:
+           path: dist/
+           if-no-files-found: ignore
+           retention-days: 7
++
++  six:
++    name: 六档尺寸回归
++    runs-on: windows-latest
++    timeout-minutes: 15
++
++    steps:
++      - name: 取代码
++        uses: actions/checkout@v4
++
++      - name: 找 Firefox
++        # 量尺只认真 Gecko：Chromium 量出来的列数不算数（壳是 GeckoView）。
++        # 路径不写死在脚本里，这里探到哪就通过环境变量递过去。
++        shell: pwsh
++        run: |
++          $cand = @(
++            "$env:ProgramFiles\Mozilla Firefox\firefox.exe",
++            "${env:ProgramFiles(x86)}\Mozilla Firefox\firefox.exe"
++          )
++          $hit = $cand | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
++          if (-not $hit) {
++            $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe'
++            if (Test-Path $k) { $hit = (Get-ItemProperty $k).'(default)' }
++          }
++          if (-not $hit) { Write-Error 'runner 上没有 Firefox，六档量尺跑不了'; exit 1 }
++          Write-Host "Firefox: $hit"
++          "YRUI_FIREFOX=$hit" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
++
++      - name: 量六档并跟基线比对
++        shell: pwsh
++        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\six-baseline.ps1
++
++      - name: 基线还没定稿时只量不比
++        # 基线是 pending 时上面的比对会以 2 退出（"先 -Record 回填"），
++        # 这里只把量到的数字存档，方便人看形态有没有漂
++        if: failure()
++        shell: pwsh
++        run: node tools\six-baseline.js --json | Out-File -FilePath six-measured.json -Encoding utf8
++
++      - name: 存量尺结果
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: six-measured
++          path: six-measured.json
++          if-no-files-found: ignore
++          retention-days: 7
