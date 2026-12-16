@@ -141,16 +141,24 @@ foreach ($relRoot in $controlRoots) {
 }
 
 $overall = 'unknown'
+$mixedWhy = 'LICENSE 与源码头口径不一致'
 if ($state.License -eq 'mit' -and $state.Comm -eq 0 -and $state.Other.Count -eq 0) { $overall = 'mit' }
 elseif ($state.License -eq 'commercial' -and $state.Mit -eq 0 -and $state.Other.Count -eq 0) {
     $overall = 'commercial'
 }
 elseif ($state.Files.Count -gt 0) { $overall = 'mixed' }
 
+# 商业态还必须带 NOTICE：漏了它，仓库里只剩一句"见 LICENSE"，
+# 第三方组件与编辑器的边界没人交代，老客户也看不到"之前版本仍 MIT"那句
+if ($overall -eq 'commercial' -and -not (Test-Path -LiteralPath $noticePath)) {
+    $overall = 'mixed'
+    $mixedWhy = 'LICENSE 已切商业态，但缺 NOTICE'
+}
+
 $stateName = @{
     mit        = 'MIT 态（尚未闭源）'
     commercial = '商业态（已闭源）'
-    mixed      = '半改状态（LICENSE 与源码头口径不一致）'
+    mixed      = '半改状态'
     unknown    = '无法判定（LICENSE 首行既不是 MIT 也不是商业标题）'
 }
 
@@ -163,9 +171,9 @@ function Show-State {
         $state.Files.Count, $state.Mit, $state.Comm, $state.Other.Count, $sample)
     Say ("  NOTICE：{0}" -f $(if (Test-Path -LiteralPath $noticePath) { '存在' } else { '不存在' }))
     $color = if ($overall -eq 'mixed' -or $overall -eq 'unknown') { 'Red' } else { 'Green' }
-    Say ("  结论：{0}" -f $stateName[$overall]) $color
+    Say ("  结论：{0}{1}" -f $stateName[$overall], $(if ($overall -eq 'mixed') { "（$mixedWhy）" } else { '' })) $color
     if ($overall -eq 'mixed') {
-        Say '  半改是最危险的状态：LICENSE 说一套、源码头说另一套，门禁和客户都无从判断。' 'Yellow'
+        Say '  半改是最危险的状态：对外口径对不齐，门禁和客户都无从判断。' 'Yellow'
         Say '  先把差异补齐（继续 -Apply，或 -Restore 回到上一态），别在这个状态下发版。' 'Yellow'
     }
 }
