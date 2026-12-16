@@ -241,6 +241,7 @@ All specs are in Chinese, under `docs\`:
 | File | Contents |
 |---|---|
 | `项目目标.md` | goals, hard constraints, milestones |
+| `进展与下一步.md` | current status, pending work, open decisions |
 | `组包规范.md` | packaging, entry bundles, chunk loading, size gate |
 | `控件清单与规格.md` | all 21 controls with API, events, deps, size budget |
 | `皮肤与令牌.md` | design tokens, themes, RTL readiness |
@@ -253,6 +254,14 @@ All specs are in Chinese, under `docs\`:
 | `编辑器适配约定.md` | contract for visual editors |
 | `API文档与查询.md` | generated API docs |
 | `开源准备.md` | open-source checklist |
+| `许可合规与浏览器基线.md` | license boundaries, browser and engine baseline |
+| `许可与闭源.md` | where MIT ends and the editor license begins, closed-source options |
+| `版权与署名.md` | copyright holder, attribution, file headers |
+| `测试与数据.md` | self-test pages, test data conventions |
+| `参考资料与来源.md` | source projects, read-only reference inventory |
+| `项目命名纪要.md` | naming, how things are called, paths |
+| `压缩工具选型.md` | minifier selection (terser / esbuild), measured |
+| `前端库参考.md` | what we took or dropped from F7 and Tabulator |
 
 ## License
 
