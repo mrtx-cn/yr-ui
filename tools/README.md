@@ -21,7 +21,7 @@
 | `touch-check.js` / `marionette.js` | 上一条的驱动 + 共用 marionette 客户端（`launch` / `sleep` / `pickFirefox`，六档与触屏共用一份，别再各写一套） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 编辑器端到端 → 体积，九环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入）。node 位置按 `pack.config.json` 的 `nodeCandidates` 找，找不到就把第八环标成"跳过"而不是假装跑过 | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 编辑器端到端 → 体积 → 类型声明，十环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入）。node 位置按 `pack.config.json` 的 `nodeCandidates` 找、tsc 按 `tscCandidates` 找，找不到就把对应那环标成"跳过"（明着打出来，不静默放过） | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-dts.ps1` | 验 `api\yr-ui.d.ts` 能不能用：`tsc --noEmit --strict` 编声明自身，再编 `tools\dts-usage.ts`（照文档写法的真实用法）。找不到 tsc 返回 2（"没验"≠"验不过"） | **已实现** |
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
@@ -39,7 +39,7 @@
 ## 用法
 
 ```powershell
-# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 可读性 + 全球化 + 组包 + 编辑器端到端 + 体积，九环全过才算绿
+# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 可读性 + 全球化 + 组包 + 编辑器端到端 + 体积 + 类型声明，十环全过才算绿
 powershell -File tools\check-all.ps1
 
 # 只查最小包（调样式时最常用）
@@ -703,13 +703,13 @@ powershell -File tools\close-source.ps1 -Restore -Yes   从最近一次备份还
 `main` 的 push / PR / 手动触发，跑在 `windows-latest`：
 
 ```
-npm install --no-save terser esbuild   →  check-all.ps1（九环）
+npm install --no-save terser esbuild   →  check-all.ps1（十环）
                                        →  make-fixtures.ps1 -Check
                                        →  gen-api.ps1 -Check
                                        →  dist\ 作为 artifact 存 7 天
 ```
 
-九环进 CI 是白捡的：工作流里调的就是 `check-all.ps1`，默认口径一变，CI 跟着变，不用改工作流（也就绕开了"工作流只能用网页端改"这个坑）。代价是 runner 上多跑两条静态门禁、外加两条 node 判据，各 2 s 上下。
+十环进 CI 是白捡的：工作流里调的就是 `check-all.ps1`，默认口径一变，CI 跟着变，不用改工作流（也就绕开了"工作流只能用网页端改"这个坑）。代价是 runner 上多跑两条静态门禁、外加两条 node 判据，各 2 s 上下。
 
 压缩器装在仓库根 `node_modules`，正好是 `pack.config.json` 里的相对候选，所以 CI 不必改配置。**`node` 那一项写成裸命令名**（`Get-Command` 按 PATH 找）：runner 上 Node 的位置与开发机不同，写死绝对路径等于把组包绑死在一台机器上。
 
@@ -717,11 +717,12 @@ npm install --no-save terser esbuild   →  check-all.ps1（九环）
 
 ## 待办
 
-- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（九环全绿才允许提交）
+- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（十环全绿才允许提交）
 - [x] 现代性门禁 `check-modern.ps1`：IE 痕迹 / 多余前缀 / 特性版本对照壳内核，规则与版本表在 `check-modern.config.json`
-- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常九环不该为它变慢，发版前单独跑
+- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常十环不该为它变慢，发版前单独跑
 - [x] `check-style.ps1` 的 JS09/JS10 从"只提示"升级成语义校验（插值过 `esc()` / 键前缀白名单自动放行，JS11–JS13 补齐 `insertAdjacentHTML`/`outerHTML`/`srcdoc` 三个同类落点），白名单落在 `check-style.config.json`
 - [x] 可读性门禁 `check-a11y.ps1` + `dev\skin-preview.html`（令牌肉眼版），清出一处真硬伤：暗色主按钮文字只有 2.82:1
 - [x] 可读性与全球化并进默认（六环 → 八环），并顺手把全球化门禁从 6.2 s 压到 2.0 s
 - [x] **编辑器端到端进默认（2026-12-16）**：`publish-e2e.js` 与 `sync-e2e.js` 串成第八环，八环 → 九环
+- [x] **类型声明进默认（2026-12-16）**：`check-dts.ps1` 作第十环，九环 → 十环。`tsc` 是外部工具，找不到时这一环记"跳过"（退出码 2），不算失败但会明着打出来
 - [x] **组包提速（2026-12-16 已做）**：原来 50 份产物各起一次 terser/esbuild，整轮组包 55 s；改成 `packer\minify.js` 单进程批处理后 **8 s**，八环整轮 80 s → 24 s。做法与坑见下文"组包提速：单进程批处理"

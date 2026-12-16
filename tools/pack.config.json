@@ -7,7 +7,14 @@
     "C:\\Program Files\\nodejs\\node.exe",
     "node"
   ],
-  "$commentNode": "路径可写绝对路径；只写命令名（如 node）时按 PATH 查找 —— CI 上 Node 装在别处，别把组包绑死在一台机器上。",
+  "$commentTsc": "类型声明门禁（tools\\check-dts.ps1）用的 TypeScript 编译器清单。本库不引构建链、不进依赖，这里只说「去哪找外部 tsc」；清单里一个都找不到就把这一环标成跳过，不算失败。装法：npm i typescript@5 --prefix %LOCALAPPDATA%\\yrui-ts（别装进 %TEMP%，系统清理会删——压缩器 2026-12-15 就栽过一次）。只写命令名（如 tsc.cmd）时按 PATH 查。",
+  "tscCandidates": [
+    "%LOCALAPPDATA%\\yrui-ts\\node_modules\\.bin\\tsc.cmd",
+    "%TEMP%\\yrui-ts\\node_modules\\.bin\\tsc.cmd",
+    "%APPDATA%\\npm\\tsc.cmd",
+    "C:\\Program Files\\nodejs\\tsc.cmd",
+    "tsc.cmd"
+  ],  "$commentNode": "路径可写绝对路径；只写命令名（如 node）时按 PATH 查找 —— CI 上 Node 装在别处，别把组包绑死在一台机器上。",
   "$commentMin": "压缩器的位置也全在这里。%TEMP% 那份会被系统清掉（2026-12-15 就丢了一次，组包直接降级成\"只拼接不压缩\"、体积环全红），所以再挂一份 %LOCALAPPDATA%\\yrui-minbench，装法：在该目录 npm install --no-save terser esbuild。",
   "terserCandidates": [
     "%LOCALAPPDATA%\\yrui-minbench\\node_modules\\terser\\bin\\terser",

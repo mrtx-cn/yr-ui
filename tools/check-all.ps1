@@ -9,10 +9,15 @@
 #   7. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
 #   8. 编辑器端到端 tools\publish-e2e.js + tools\sync-e2e.js（发布链 + 文件↔画布同步链，需要 node）
 #   9. 体积门禁  tools\check-size.ps1
+#  10. 类型声明门禁 tools\check-dts.ps1（api\yr-ui.d.ts 拿 tsc --strict 编两道，需要外部 tsc）
+#      第十环的特殊约定：找不到 tsc 时 check-dts 返回 2，这里记成"跳过"而不是失败——
+#      本库不引构建链，TypeScript 是外部工具，没装的机器不该红。但跳过会**明着打出来**，
+#      不是静默放过：静默跳过等于假装跑过了。tsc 在哪找见 tools\pack.config.json 的 tscCandidates。
 # 5、6 两环 2026-12-16 起进默认：都是纯静态、不开浏览器，此前挂在 -All 下，
 # 默认不跑等于平时没人跑（"挪到可选就等于没有"）。这两环实测各 1.7–1.9 s，
 # 相对整轮可以忽略。九环总耗时实测约 30 s：组包 8 s（单进程批处理，改造前逐份起进程是 55 s）、
 # 编辑器端到端约 5 s（sync-e2e 里几处等轮询），其余七环里每环约 1.2 s 是 PowerShell 5.1 的启动开销。
+# 第十环（类型声明）另加约 3 s：tsc 编两遍，各 1–1.5 s。
 # 想快就先单独跑自己刚改的那一环，提交前再整轮跑一遍。
 # 可选环（默认不跑，要起浏览器，CI 上没有意义）：
 #   -WithTouch  + 触屏门禁（touch-check，要起无头 Firefox 造一台"假手机"）
@@ -96,7 +101,7 @@ function Resolve-NodeExe {
 $nodeExe = Resolve-NodeExe
 
 $script:lastCode = 0
-function Step([string]$name, [scriptblock]$work) {
+function Step([string]$name, [scriptblock]$work, [switch]$SkipOn2) {
     Write-Host ''
     Write-Host ("=== $name ===") -ForegroundColor Cyan
     $code = 0
@@ -110,7 +115,10 @@ function Step([string]$name, [scriptblock]$work) {
         $code = 1
     }
     $script:lastCode = $code
-    $steps.Add([pscustomobject]@{ Name = $name; Code = $code })
+    # 退出码 2 的约定只给"外部工具没装"用（目前是第十环的 tsc）：记成跳过，不算失败
+    $skip = ($SkipOn2 -and $code -eq 2)
+    if ($skip) { $code = 0 }
+    $steps.Add([pscustomobject]@{ Name = $name; Code = $code; Skipped = $skip })
 }
 
 $styleScript = Join-Path $root 'tools\check-style.ps1'
@@ -123,6 +131,7 @@ $a11yScript = Join-Path $root 'tools\check-a11y.ps1'
 $globalScript = Join-Path $root 'tools\check-global.ps1'
 $touchScript = Join-Path $root 'tools\touch-check.ps1'
 $benchScript = Join-Path $root 'tools\bench.ps1'
+$dtsScript = Join-Path $root 'tools\check-dts.ps1'
 
 Step '风格门禁' { & $psExe -NoProfile -File $styleScript }
 Step '许可门禁' { & $psExe -NoProfile -File $licenseScript }
@@ -161,12 +170,18 @@ else {
     }
 }
 Step '体积门禁' { & $psExe -NoProfile -File $sizeScript }
+# 类型声明：d.ts 是生成物，生成出来不等于能用。tsc 从 tools\pack.config.json 的
+# tscCandidates 找；找不到就跳过（退出码 2），跳过会在汇总里单独标出来。
+Step '类型声明门禁' { & $psExe -NoProfile -File $dtsScript } -SkipOn2
 
 Write-Host ''
 Write-Host ('-' * 62) -ForegroundColor DarkGray
 $bad = @($steps | Where-Object { $_.Code -ne 0 })
 foreach ($s in $steps) {
-    if ($s.Code -eq 0) {
+    if ($s.Skipped) {
+        Write-Host ("  跳过  {0}（没装 tsc，见 pack.config.json 的 tscCandidates）" -f $s.Name) -ForegroundColor DarkYellow
+    }
+    elseif ($s.Code -eq 0) {
         Write-Host ("  通过  {0}" -f $s.Name) -ForegroundColor Green
     }
     else {
