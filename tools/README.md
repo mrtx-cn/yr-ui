@@ -319,7 +319,7 @@ powershell -File tools\selftest.ps1 -List      # 只列清单与判定规则，�
   ✓ 分批加载 require     10 项  dev/require-test.html
   ✓ Gecko 门禁         10 项  dev/gecko-gate.html
   ✓ 打包器              23 项  tools/packer/packer.html
-页面自检全绿：23 页、736 项断言。
+页面自检全绿：23 页、739 项断言。
 ```
 
 三个实现取舍：
