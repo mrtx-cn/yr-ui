@@ -21,7 +21,7 @@
 | `touch-check.js` / `marionette.js` | 上一条的驱动 + 共用 marionette 客户端（`launch` / `sleep` / `pickFirefox`，六档与触屏共用一份，别再各写一套） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 体积，八环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入） | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 编辑器端到端 → 体积，九环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入）。node 位置按 `pack.config.json` 的 `nodeCandidates` 找，找不到就把第八环标成"跳过"而不是假装跑过 | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
 | `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
@@ -38,13 +38,13 @@
 ## 用法
 
 ```powershell
-# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 可读性 + 全球化 + 组包 + 体积，八环全过才算绿
+# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 可读性 + 全球化 + 组包 + 编辑器端到端 + 体积，九环全过才算绿
 powershell -File tools\check-all.ps1
 
 # 只查最小包（调样式时最常用）
 powershell -File tools\check-all.ps1 -Only desk
 
-# 九环：再加性能门禁（要起无头浏览器比基线，机器在忙时会抖，日常不必开）
+# 十环：再加性能门禁（要起无头浏览器比基线，机器在忙时会抖，日常不必开）
 powershell -File tools\check-all.ps1 -WithBench
 
 # 再加触屏门禁（真 Gecko 造一台假手机，验按压态；要起 Firefox）
@@ -362,9 +362,40 @@ node tools\publish-e2e.js -v     # 额外打印产物清单
 
 三条不越界的做法：**先写新的再删旧的**（反过来会先删除、后写失败，交付目录直接空）、**只删清单登记过的路径**（发布目录常被指到人家自己的 `wwwroot`，清单外的文件一个都不碰）、**删不掉就留着**（多一份旧文件不影响本次交付，绝不能让发布整体失败）。
 
-**不串 `check-all`**：它依赖 node，而八环里除组包外都不碰 node；且它只在改 `editor\` 时才可能红。与 `bench`、`touch-check` 同一类——想跑的时候跑。
+**已串进 `check-all` 第八环**（2026-12-16 起，与 `sync-e2e.js` 同环）：早先不串的理由是"它依赖 node，八环里除组包外都不碰 node"，但 node 的位置本来就是配置项（`pack.config.json` 的 `nodeCandidates`），组包已经在用它，没有"多一个写死路径"的问题；而这条链一红就代表编辑器发不出站，只靠"想跑的时候跑"等于让它红着过夜。脚本放在组包之后——它要看 `editor\build\` 里装了什么。
 
 **vm 垫片的坑**：脚本跑在 vm 自己的 realm 里，它的 `Error` 跟外面的不是同一个构造器，所以判据不能写 `e instanceof Error`（永远 false，等于这条判据白写），要看 `e && e.message`。
+
+## 文件 ↔ 画布同步（`sync-e2e.js`）
+
+```powershell
+node tools\sync-e2e.js        # 9 项，全过 exit 0
+node tools\sync-e2e.js -v     # 额外打印临时目录与逐项名称
+```
+
+需求是用户的一句话："点了保存文件要更新；在外面改了文件，界面要跟着刷新。"这两句听上去是两件事，落到代码里其实是同一件事的两个方向，收在**"当前工程文件"**这一个概念上：保存不再是"每次都弹另存为、存完就忘"，而是记住那个路径，之后按保存就写回它；同时盯着这个路径，外面改了就重画布。
+
+**为什么不用 `fs.watch`**：Rider、VS Code 这类编辑器保存一次是"写临时文件 → rename 覆盖"，监听句柄挂在旧 inode 上，第一次能收到，之后**再也不响**——这种失效不报错，只是悄悄不刷新，比一眼就红的错更难查。改成 `statSync` 取 `mtime + size` 轮询（默认 800 ms）：原子保存、删了重建、换成别的工具写，只要文件真的变了就逃不掉；代价是最多 800 ms 的延迟。
+
+**怎么防止自己写的把自己刷一遍**：轮询发现自己刚写进去的那份，就吸收掉这一次。原来用"写入后 2 个间隔内不回放"的时间窗，有两个洞——用户存完立刻在外面改会被当成自己写的（漏检），慢写盘落在窗口外又会自己刷一遍（误判）。现在记的是**上次写进去的正文**，逐字比对，比时间窗准；而且这个记录在"回调过一次外部改动"后立刻作废，否则"在外面把文件改回上次保存的原样"会被误吃（画布停在中间那一版上）。
+
+**冲突怎么办**：画布上有没保存的改动时不自动覆盖，摆一条提示让用户选「载入磁盘版 / 保留画布」；磁盘那份解析失败（语法错、缺 `root`）时**一个节点都不动**，只在状态栏报原因。工程被一份坏 JSON 冲掉，比晚刷新几秒糟得多。
+
+| 判据 | 咬什么 |
+| --- | --- |
+| 写盘 | 按路径直写，落盘内容与传入**逐字**一致，当前文件跟着换 |
+| 读回 | 按路径读回原文，并认成当前文件 |
+| 防回环 | 自己写了两次，轮询一次都不许回调 |
+| 外部改动 | 回调**恰好一次**，内容是新的那份，路径对 |
+| 原子保存 | 写 `.tmp` 再 `rename` 也要检出（`fs.watch` 在这条路上会静默失效） |
+| 文件消失 | 中途删掉不许抛、不许误报；写回来能重新检出 |
+| 停表 | `unwatch()` 之后外部再改，一次都不许回调 |
+| 同内容回流 | 外部把文件改回上次保存的原样，也要刷新（吸附只吃一次） |
+| 读不到 | `openAt` 给 `null` 而不是抛（路径写错不该把编辑器拖崩） |
+
+判据用 node + vm 加载 `editor\` 里真实的 `main.js`，`fs` 是真的，落盘目录是 `%TEMP%\yrui-sync-e2e`，轮询压到 120 ms 加速，跑完删掉。**不为它单独起 nw.js**：同步这条链里没有一行 nw API，能测的部分全在壳之外。
+
+**vm 里没有计时器**：`vm.runInNewContext` 的新 context 只有 JS 内置对象，`setInterval` / `clearInterval` 是宿主提供的，必须显式递进去（`publish-e2e.js` 用不到所以没暴露，这一条是新踩的）。
 
 ## 编辑器打包（`nw-pack.ps1`）
 
@@ -635,13 +666,13 @@ powershell -File tools\close-source.ps1 -Restore -Yes   从最近一次备份还
 `main` 的 push / PR / 手动触发，跑在 `windows-latest`：
 
 ```
-npm install --no-save terser esbuild   →  check-all.ps1（八环）
+npm install --no-save terser esbuild   →  check-all.ps1（九环）
                                        →  make-fixtures.ps1 -Check
                                        →  gen-api.ps1 -Check
                                        →  dist\ 作为 artifact 存 7 天
 ```
 
-八环进 CI 是白捡的：工作流里调的就是 `check-all.ps1`，默认口径一变，CI 跟着变，不用改工作流（也就绕开了"工作流只能用网页端改"这个坑）。代价是 runner 上多跑两条静态门禁，各 2 s 上下。
+九环进 CI 是白捡的：工作流里调的就是 `check-all.ps1`，默认口径一变，CI 跟着变，不用改工作流（也就绕开了"工作流只能用网页端改"这个坑）。代价是 runner 上多跑两条静态门禁、外加两条 node 判据，各 2 s 上下。
 
 压缩器装在仓库根 `node_modules`，正好是 `pack.config.json` 里的相对候选，所以 CI 不必改配置。**`node` 那一项写成裸命令名**（`Get-Command` 按 PATH 找）：runner 上 Node 的位置与开发机不同，写死绝对路径等于把组包绑死在一台机器上。
 
@@ -649,10 +680,11 @@ npm install --no-save terser esbuild   →  check-all.ps1（八环）
 
 ## 待办
 
-- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（八环全绿才允许提交）
+- [x] 把上面几个脚本串成一个 `tools\check-all.ps1`（九环全绿才允许提交）
 - [x] 现代性门禁 `check-modern.ps1`：IE 痕迹 / 多余前缀 / 特性版本对照壳内核，规则与版本表在 `check-modern.config.json`
-- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常八环不该为它变慢，发版前单独跑
+- [ ] 性能门禁目前只接在 `bench.ps1` 里**手动/CI 调用**，还没串进 `check-all.ps1`：无头采集一轮要十几秒，日常九环不该为它变慢，发版前单独跑
 - [x] `check-style.ps1` 的 JS09/JS10 从"只提示"升级成语义校验（插值过 `esc()` / 键前缀白名单自动放行，JS11–JS13 补齐 `insertAdjacentHTML`/`outerHTML`/`srcdoc` 三个同类落点），白名单落在 `check-style.config.json`
 - [x] 可读性门禁 `check-a11y.ps1` + `dev\skin-preview.html`（令牌肉眼版），清出一处真硬伤：暗色主按钮文字只有 2.82:1
 - [x] 可读性与全球化并进默认（六环 → 八环），并顺手把全球化门禁从 6.2 s 压到 2.0 s
+- [x] **编辑器端到端进默认（2026-12-16）**：`publish-e2e.js` 与 `sync-e2e.js` 串成第八环，八环 → 九环
 - [x] **组包提速（2026-12-16 已做）**：原来 50 份产物各起一次 terser/esbuild，整轮组包 55 s；改成 `packer\minify.js` 单进程批处理后 **8 s**，八环整轮 80 s → 24 s。做法与坑见下文"组包提速：单进程批处理"

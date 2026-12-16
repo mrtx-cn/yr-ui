@@ -7,11 +7,12 @@
 #   5. 可读性门禁 tools\check-a11y.ps1（WCAG 对比度，纯静态）
 #   6. 全球化门禁 tools\check-global.ps1（零外部请求 / 相对路径 / 无状态 / UTC，纯静态）
 #   7. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
-#   8. 体积门禁  tools\check-size.ps1
+#   8. 编辑器端到端 tools\publish-e2e.js + tools\sync-e2e.js（发布链 + 文件↔画布同步链，需要 node）
+#   9. 体积门禁  tools\check-size.ps1
 # 5、6 两环 2026-12-16 起进默认：都是纯静态、不开浏览器，此前挂在 -All 下，
 # 默认不跑等于平时没人跑（"挪到可选就等于没有"）。这两环实测各 1.7–1.9 s，
-# 相对整轮可以忽略。八环总耗时实测约 24 s：组包 8 s（单进程批处理，改造前逐份起进程是 55 s），
-# 其余七环里每环约 1.2 s 是 PowerShell 5.1 的启动开销。
+# 相对整轮可以忽略。九环总耗时实测约 30 s：组包 8 s（单进程批处理，改造前逐份起进程是 55 s）、
+# 编辑器端到端约 5 s（sync-e2e 里几处等轮询），其余七环里每环约 1.2 s 是 PowerShell 5.1 的启动开销。
 # 想快就先单独跑自己刚改的那一环，提交前再整轮跑一遍。
 # 可选环（默认不跑，要起浏览器，CI 上没有意义）：
 #   -WithTouch  + 触屏门禁（touch-check，要起无头 Firefox 造一台"假手机"）
@@ -65,6 +66,35 @@ function Resolve-PsExe {
 }
 $psExe = Resolve-PsExe
 
+# node 的位置同样不写死：先看环境变量 YRUI_NODE，再按 tools\pack.config.json 的
+# nodeCandidates 找（组包用的就是这份清单，别在第二个地方各写一遍）。找不到就跳过
+# 需要 node 的那一环，并在汇总里标出来——静默跳过等于假装跑过了。
+function Resolve-NodeExe {
+    $list = New-Object System.Collections.Generic.List[string]
+    if ($env:YRUI_NODE) { $list.Add($env:YRUI_NODE) }
+    $cfgPath = Join-Path $root 'tools\pack.config.json'
+    if (Test-Path -LiteralPath $cfgPath) {
+        try {
+            $c = [System.IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            foreach ($n in @($c.nodeCandidates)) { if ($n) { $list.Add([string]$n) } }
+        }
+        catch {
+            # 配置读坏了不该让自检起不来：下面还有 PATH 兜底
+        }
+    }
+    $list.Add('node')
+    foreach ($c in $list) {
+        $x = [Environment]::ExpandEnvironmentVariables($c)
+        if (Test-Path -LiteralPath $x) { return (Resolve-Path -LiteralPath $x).Path }
+        if (-not $x.Contains('\') -and -not $x.Contains('/')) {
+            $g = Get-Command $x -ErrorAction SilentlyContinue
+            if ($g) { return $g.Source }
+        }
+    }
+    return $null
+}
+$nodeExe = Resolve-NodeExe
+
 $script:lastCode = 0
 function Step([string]$name, [scriptblock]$work) {
     Write-Host ''
@@ -113,6 +143,22 @@ if ($WithTouch) {
 }
 if ($WithBench) {
     Step '性能门禁' { & $psExe -NoProfile -File $benchScript }
+}
+# 编辑器端到端：发布链与"文件↔画布"同步链。两条都是 node 脚本、真 fs、不开浏览器，
+# 所以能进默认八环。组包在前——publish-e2e 要看 editor\build 里装了什么。
+if ($nodeExe) {
+    Step '编辑器端到端' {
+        & $nodeExe (Join-Path $root 'tools\publish-e2e.js')
+        if ($LASTEXITCODE -ne 0) { throw '发布链未通过（tools\publish-e2e.js）' }
+        & $nodeExe (Join-Path $root 'tools\sync-e2e.js')
+        if ($LASTEXITCODE -ne 0) { throw '同步链未通过（tools\sync-e2e.js）' }
+    }
+}
+else {
+    Step '编辑器端到端（跳过）' {
+        $hint = '  [--] 没找到 node：设 YRUI_NODE，或往 tools\pack.config.json 的 nodeCandidates 里补一条'
+        Write-Host $hint -ForegroundColor DarkYellow
+    }
 }
 Step '体积门禁' { & $psExe -NoProfile -File $sizeScript }
 
