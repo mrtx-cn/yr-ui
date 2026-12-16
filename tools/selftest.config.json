@@ -191,6 +191,13 @@
       "why": "E5：单文件自包含、资源按序内联、schema 内联且 </script> 掐不断、标题转义、linked 模式只写相对路径"
     },
     {
+      "name": "窗口承载",
+      "page": "dev/win-test.html",
+      "query": "",
+      "ok": "全部通过 / 共 (\\d+) 项",
+      "why": "shell 三种内容形态（page 共享内核 / node 挂业务节点 / url 建帧）、吸附分屏与还原、布局快照的存取与缺料跳过"
+    },
+    {
       "name": "打包器",
       "page": "tools/packer/packer.html",
       "query": "selftest=1",

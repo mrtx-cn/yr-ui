@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI · 窗口承载（内页 / 吸附 / 快照）</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  h1 {
+    margin: 0 0 var(--yr-space-2);
+    font-size: var(--yr-font-size-title);
+  }
+  p {
+    margin: 0 0 var(--yr-space-3);
+    color: var(--yr-color-fg-weak);
+  }
+  #desk {
+    position: relative;
+    inline-size: 1000px;
+    block-size: 600px;
+    overflow: hidden;
+    background: var(--yr-color-bg);
+    border: 1px solid var(--yr-color-line);
+  }
+  #chk {
+    margin-top: var(--yr-space-4);
+    font-family: var(--yr-font-family-mono);
+  }
+</style>
+</head>
+<body>
+<h1>窗口承载 · 内页 / 吸附 / 快照</h1>
+<p>验三件 RIA 形态的能力：窗口里装本页的 YRUI 页（<code>page</code>，不建 iframe）、
+拖到边上吸附半屏（<code>snap</code>）、布局能存能读（<code>snapshot</code> / <code>restoreSnapshot</code>）。
+断言全在 <code>#desk</code> 这个固定 1000×600 的宿主上做，不依赖窗口尺寸。</p>
+<div id="desk"></div>
+<div id="chk">跑判据中…</div>
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script>
+window.onerror = function (m, s, l, c) {
+  document.getElementById('chk').textContent = '脚本错误：' + m + ' @' + l + ':' + c;
+};
+
+(function () {
+  'use strict';
+
+  var UI = window.YR.UI;
+  var rows = [];
+  var tasks = [];
+  var desk = document.getElementById('desk');
+  var sh = new UI.shell(desk, { w: 600, h: 400, x: 20, y: 20 });
+  // 事件流水账：页内顺序一多，光看"没等到"看不出是哪一步断的
+  // 载荷在 e.detail 里 —— { target, type, data }，业务数据在 detail.data
+  var EV = [];
+  sh.on('pageready', function (e) {
+    var d = (e.detail && e.detail.data) || {};
+    EV.push('pageready:' + d.id);
+  });
+  sh.on('error', function (e) {
+    var d = (e.detail && e.detail.data) || {};
+    EV.push('error:' + d.id + ':' + d.reason);
+  });
+
+  var W = desk.clientWidth;
+  var H = desk.clientHeight;
+
+  // 一页两格：一格控件、一格纯分组，验 schema 两种节点都落得下去
+  var PAGE = {
+    children: [
+      { id: 'f1', type: 'input', props: { placeholder: '客户名' } },
+      { children: [{ id: 'f2', type: 'input', props: { placeholder: '备注' } }] }
+    ]
+  };
+
+  function one(name, fn, want) {
+    var got = '';
+    var ok = false;
+    try {
+      got = String(fn());
+      ok = got === String(want);
+    } catch (e) {
+      got = '抛出：' + (e && e.message);
+    }
+    rows.push([name, ok, got + (ok ? '' : ' / 期望 ' + want)]);
+  }
+
+  function task(name, fn) {
+    tasks.push({ name: name, fn: fn });
+  }
+
+  function winEl(id) {
+    return desk.querySelector('.yr-win[data-win-id="' + id + '"]');
+  }
+
+  // ---------------------------------------------------------------- 一、内页
+
+  var pg = sh.open({ id: 'pg', title: '内页', page: PAGE, w: 500, h: 360 });
+
+  one('page 形态不建 iframe', function () {
+    return winEl('pg').querySelectorAll('iframe').length;
+  }, 0);
+  one('page 窗建成即不是加载态', function () {
+    return winEl('pg').classList.contains('is-loading');
+  }, false);
+  one('page 窗带 data-kind=page', function () {
+    return winEl('pg').getAttribute('data-kind');
+  }, 'page');
+  one('正文里有专门的 page 盒子', function () {
+    return winEl('pg').querySelectorAll('.yr-win__page').length;
+  }, 1);
+
+  var nd = document.createElement('div');
+  nd.id = 'own-node';
+  nd.textContent = '业务自己的节点';
+  var nw = sh.open({ id: 'nd', title: '节点', node: nd });
+
+  one('node 形态挂的就是那个节点本身', function () {
+    return nd.parentNode === nw.body;
+  }, true);
+  one('node 窗带 data-kind=node', function () {
+    return winEl('nd').getAttribute('data-kind');
+  }, 'node');
+
+  var urlWin = sh.open({ id: 'url', title: '地址', url: 'about:blank', w: 480, h: 320, x: 40, y: 40 });
+  one('url 形态仍然建 iframe', function () {
+    return winEl('url').querySelectorAll('iframe').length;
+  }, 1);
+
+  one('同 id 再开只激活、不重建', function () {
+    var before = desk.querySelectorAll('.yr-win').length;
+    sh.open({ id: 'pg', title: '内页' });
+    return desk.querySelectorAll('.yr-win').length === before && sh.active() === 'pg';
+  }, true);
+
+  task('新开 page 窗，渲染完就发 pageready，节点数与 schema 对得上', function () {
+    var got = null;
+    var off = sh.on('pageready', function (e) {
+      var d = (e.detail && e.detail.data) || {};
+      if (d.id === 'pg2') {
+        got = d;
+      }
+    });
+    var w = sh.open({ id: 'pg2', title: '第二页', page: PAGE });
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        off();
+        if (!got) {
+          var box = w.pageBox;
+          reject(new Error('没发事件；EV=' + (EV.join('|') || '无')
+            + '；handle=' + (w.pageHandle ? '有' : '无')
+            + '；class=' + (w.el && w.el.className)
+            + '；子节点=' + (box ? box.childElementCount : '没有 pageBox')));
+          return;
+        }
+        var box2 = w.pageBox;
+        var inputs = box2.querySelectorAll('.yr-input').length;
+        var groups = box2.querySelectorAll('.yr-node--group').length;
+        // 根节点 + f1 + 分组 + f2 = 4 条；2 个输入框、2 个分组（根也是一个分组）
+        if (got.nodes.length !== 4 || inputs !== 2 || groups !== 2) {
+          reject(new Error('nodes=' + got.nodes.length + ' 输入框=' + inputs + ' 分组=' + groups));
+          return;
+        }
+        sh.close('pg2');
+        resolve();
+      }, 120);
+    });
+  });
+  one('事件载荷是 {target,type,data}，业务数据在 detail.data', function () {
+    var got = null;
+    var off = sh.on('probe', function (e) {
+      got = e.detail;
+    });
+    UI.emit(sh.host, 'probe', { target: sh, type: 'probe', data: { id: 'x' } }, false);
+    off();
+    return !!got && got.target === sh && got.type === 'probe' && got.data.id === 'x';
+  }, true);
+
+  // ---------------------------------------------------------------- 二、吸附
+
+  var sw = sh.open({ id: 'sn', title: '吸附', page: PAGE, w: 500, h: 360, x: 60, y: 60 });
+  var origX = sw.x;
+  var origY = sw.y;
+  var origW = sw.w;
+  var origH = sw.h;
+
+  one('side 不认识时 snap 返回 false', function () {
+    return sh.snap('sn', 'diagonal');
+  }, false);
+  one('snap left：贴左、半宽、全高', function () {
+    sh.snap('sn', 'left');
+    return sw.x === 0 && sw.y === 0 && sw.w === Math.round(W / 2) && sw.h === H;
+  }, true);
+  one('snap right：右边缘对齐', function () {
+    sh.snap('sn', 'right');
+    return sw.x + sw.w === W && sw.y === 0 && sw.h === H;
+  }, true);
+  one('snap top：贴顶、半高、全宽', function () {
+    sh.snap('sn', 'top');
+    return sw.x === 0 && sw.y === 0 && sw.w === W && sw.h === Math.round(H / 2);
+  }, true);
+  one('snap bottom：下边缘对齐', function () {
+    sh.snap('sn', 'bottom');
+    return sw.y + sw.h === H && sw.x === 0 && sw.w === W;
+  }, true);
+  one('吸附后 state / 类 / data-snap 三处一致', function () {
+    return sw.state + '/' + winEl('sn').classList.contains('is-snap') + '/' + winEl('sn').getAttribute('data-snap');
+  }, 'snap/true/bottom');
+  one('换边不重记 prev：unsnap 回到最初那个矩形', function () {
+    sh.snap('sn', 'left');
+    sh.unsnap('sn');
+    return sw.x === origX && sw.y === origY && sw.w === origW && sw.h === origH;
+  }, true);
+  one('unsnap 之后三处标记都清干净', function () {
+    return sw.state + '/' + winEl('sn').classList.contains('is-snap') + '/' + winEl('sn').hasAttribute('data-snap');
+  }, 'normal/false/false');
+  one('吸附态最大化再还原，还回吸附态', function () {
+    sh.snap('sn', 'left');
+    sh.maximize('sn');
+    sh.unmaximize('sn');
+    return sw.state + '/' + winEl('sn').getAttribute('data-snap');
+  }, 'snap/left');
+
+  one('平铺不碰吸附窗', function () {
+    var before = sw.w;
+    sh.tile();
+    return sw.w === before && sw.state === 'snap';
+  }, true);
+  one('层叠不碰吸附窗', function () {
+    var before = sw.x;
+    sh.cascade();
+    return sw.x === before && sw.state === 'snap';
+  }, true);
+  one('拖到左边（落点贴边）自动吸附', function () {
+    sh.unsnap('sn');
+    // 直接喂一个落点贴左的手势结果，等价于"拖到边上松手"
+    sh._gestureCommit({ win: sw, kind: 'move', x: 3, y: 120, dx: 0, dy: 0 });
+    return sw.state + '/' + sw.snap;
+  }, 'snap/left');
+
+  // ---------------------------------------------------------------- 三、快照
+
+  sh.snap('url', 'right');
+  sh.minimize('nd');
+  var snap0 = sh.snapshot();
+
+  one('快照 v=1、窗口数与当前一致', function () {
+    return snap0.v + '/' + snap0.wins.length + '/' + sh.list().length;
+  }, '1/4/4');
+  one('快照顺序就是开窗顺序', function () {
+    return snap0.order.join(',');
+  }, 'pg,nd,url,sn');
+  one('快照里记了当前活动窗', function () {
+    return snap0.active;
+  }, 'url');
+  one('page 窗不把 schema 塞进快照', function () {
+    var w = snap0.wins.filter(function (o) {
+      return o.id === 'pg';
+    })[0];
+    return w.kind + '/' + ('url' in w) + '/' + ('page' in w) + '/' + ('pageDef' in w);
+  }, 'page/false/false/false');
+  one('url 窗把地址记下来', function () {
+    var w = snap0.wins.filter(function (o) {
+      return o.id === 'url';
+    })[0];
+    return w.url;
+  }, 'about:blank');
+  one('最小化的窗在快照里记成 normal', function () {
+    var w = snap0.wins.filter(function (o) {
+      return o.id === 'nd';
+    })[0];
+    return w.state;
+  }, 'normal');
+  one('吸附窗在快照里记了边', function () {
+    var w = snap0.wins.filter(function (o) {
+      return o.id === 'url';
+    })[0];
+    return w.state + '/' + w.snap;
+  }, 'snap/right');
+
+  one('restoreSnapshot 缺 schema 的 page 窗进 skipped，不硬建空窗', function () {
+    sh.closeAll();
+    var r = sh.restoreSnapshot(snap0, {});
+    var back = sh.list().join(',');
+    return r.skipped.join(',') + '｜' + back;
+  }, 'pg,nd,sn｜url');
+  one('restoreSnapshot 用快照几何开回 url 窗', function () {
+    return sh.get('url').state + '/' + sh.get('url').snap;
+  }, 'snap/right');
+  one('restoreSnapshot 保留了活动窗', function () {
+    return sh.active();
+  }, 'url');
+  one('restoreSnapshot 给了 schema 就能把 page 窗还回来', function () {
+    var r = sh.restoreSnapshot(snap0, { pages: { pg: PAGE } });
+    return r.opened.indexOf('pg') >= 0 && sh.list().indexOf('pg') >= 0;
+  }, true);
+
+  one('restoreSnapshot 收到不是自己产的快照会抛', function () {
+    try {
+      sh.restoreSnapshot({ v: 2, wins: [] });
+      return '没抛';
+    } catch (e) {
+      return e.message.indexOf('v:1') >= 0 ? '抛了' : e.message;
+    }
+  }, '抛了');
+
+  one('persist 写进本地存储', function () {
+    return sh.persist('t1') && !!localStorage.getItem('yrui.shell.t1');
+  }, true);
+  one('resume 读回来窗口数一致', function () {
+    sh.closeAll();
+    var r = sh.resume('t1', { pages: { pg: PAGE }, nodes: { nd: nd } });
+    return (r ? r.opened.length : 0) + '/' + sh.list().length;
+  }, '2/2');
+  one('resume 碰到坏数据返回 null，不抛', function () {
+    localStorage.setItem('yrui.shell.bad', '{oops');
+    var r = sh.resume('bad');
+    localStorage.removeItem('yrui.shell.bad');
+    return r;
+  }, null);
+  one('resume 没存过也返回 null', function () {
+    return sh.resume('never-saved');
+  }, null);
+
+  task('关掉 page 窗，里面的控件实例跟着注销', function () {
+    var el = winEl('pg').querySelector('[data-yr-id="f1"]');
+    if (!UI.instanceOf(el)) {
+      return Promise.reject(new Error('关之前实例就没了'));
+    }
+    sh.close('pg');
+    return Promise.resolve().then(function () {
+      if (UI.instanceOf(el)) {
+        throw new Error('关之后实例还在 INSTANCES 里');
+      }
+    });
+  });
+
+  task('node 窗关掉时节点不留在文档里，但内容还在（属于业务）', function () {
+    sh.close('nd');
+    return Promise.resolve().then(function () {
+      if (document.contains(nd)) {
+        throw new Error('节点还留在文档里');
+      }
+      if (!nd.textContent) {
+        throw new Error('节点内容被清了');
+      }
+    });
+  });
+
+  task('容器改尺寸后吸附窗跟着重算半宽', function () {
+    sh.snap('sn', 'left');
+    desk.style.inlineSize = '800px';
+    // 真机上这一步由 ResizeObserver 替我们做；headless 没有渲染帧，直接调判据要测的那个落点
+    sh._applyRect(sw);
+    var want = Math.round(desk.clientWidth / 2);
+    var got = sw.w;
+    desk.style.inlineSize = '1000px';
+    sh._applyRect(sw);
+    if (got !== want) {
+      throw new Error('w=' + got + ' 期望 ' + want);
+    }
+  });
+
+  // ---------------------------------------------------------------- 收尾
+
+  function render() {
+    var box = document.getElementById('chk');
+    var bad = rows.filter(function (r) {
+      return !r[1];
+    });
+    box.textContent = '';
+    var head = document.createElement('div');
+    head.textContent = (bad.length ? '有 ' + bad.length + ' 项不过' : '全部通过')
+      + ' / 共 ' + rows.length + ' 项';
+    box.appendChild(head);
+    rows.forEach(function (r) {
+      var line = document.createElement('div');
+      line.textContent = (r[1] ? '✓ ' : '✗ ') + r[0] + (r[1] ? '' : '：' + r[2]);
+      box.appendChild(line);
+    });
+  }
+
+  function run(i) {
+    if (i >= tasks.length) {
+      render();
+      return;
+    }
+    var t = tasks[i];
+    var p;
+    try {
+      p = t.fn();
+    } catch (e) {
+      rows.push([t.name, false, '同步抛错：' + (e && e.message)]);
+      run(i + 1);
+      return;
+    }
+    // 每项自己带闸：挂住的断言不许把整页拖死，超时按不过算
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) {
+        return;
+      }
+      done = true;
+      rows.push([t.name, false, '超时（2s 没等到结果）']);
+      run(i + 1);
+    }, 2000);
+    Promise.resolve(p).then(function () {
+      rows.push([t.name, true, '']);
+    }, function (e) {
+      rows.push([t.name, false, (e && e.message) || String(e)]);
+    }).then(function () {
+      if (done) {
+        return;
+      }
+      done = true;
+      clearTimeout(timer);
+      run(i + 1);
+    });
+  }
+
+  run(0);
+}());
+</script>
+</body>
+</html>

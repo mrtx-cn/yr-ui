@@ -143,6 +143,24 @@
   background: var(--yr-color-surface);
 }
 
+/* page 形态的正文盒子：铺满窗口，内容自己滚。
+   不用 100% 高度而是绝对定位铺满，是因为里面的控件（表格之类）靠宿主高度算可视行，
+   父级一旦是 auto 高度它就退化成 0。 */
+.yr-win__page {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: var(--yr-space-3);
+  background: var(--yr-color-surface);
+}
+
+/* 吸附态铺满半边，圆角露出来就成了四个豁口，去掉；
+   投影也减到一层贴地，两扇窗紧挨着时中间那条阴影会显成一条黑缝 */
+.yr-win.is-snap {
+  border-radius: 0;
+  box-shadow: var(--yr-shadow-1);
+}
+
 .yr-win.is-loading .yr-win__body::after {
   content: "";
   position: absolute;

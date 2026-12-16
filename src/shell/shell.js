@@ -17,18 +17,47 @@
   var MIN_H = 200;
   var CASCADE_STEP = 28;
   var MOBILE_BP = 768;
+  var SNAP_EDGE = 16;
   var HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+  var SIDES = ['left', 'right', 'top', 'bottom'];
+  var STORE_PREFIX = 'yrui.shell.';
   var PLAIN_POS = { position: 'absolute', left: '0', top: '0' };
 
   /**
-   * 窗口管理器。一个宿主元素里管多个窗口，窗口内容一律走 iframe 隔离。
+   * 吸附矩形。左右取半宽、上下取半高，铺满那一侧不带缝。
+   * `_applyRect` 与 `snap` 共用一份：容器改尺寸时，吸附中的窗口要跟着变。
+   * @param {string} side `left` / `right` / `top` / `bottom`
+   * @param {number} W 宿主宽
+   * @param {number} H 宿主高
+   * @returns {{x:number,y:number,w:number,h:number}}
+   */
+  function snapBox(side, W, H) {
+    if (side === 'left') {
+      return { x: 0, y: 0, w: Math.round(W / 2), h: H };
+    }
+    if (side === 'right') {
+      var rw = Math.round(W / 2);
+      return { x: W - rw, y: 0, w: rw, h: H };
+    }
+    if (side === 'top') {
+      return { x: 0, y: 0, w: W, h: Math.round(H / 2) };
+    }
+    var bh = Math.round(H / 2);
+    return { x: 0, y: H - bh, w: W, h: bh };
+  }
+
+  /**
+   * 窗口管理器。一个宿主元素里管多个窗口，窗口内容三种形态：
+   * `url` 走 iframe 隔离（老页面、整站复用）、`page` 走 `UI.page()` 共享内核
+   * （RIA 形态：窗口里装的是本页的 YRUI 页，不分帧）、`node` 直接挂现成节点。
    * 构造即 mount，符合"控件清单与规格 3.1"的约定。
    * @constructor
    * @param {Element|string} host 宿主元素或其选择器
-   * @param {Object} [opts] 默认值：url / w / h / x / y / minW / minH / mobileBreakpoint
+   * @param {Object} [opts] 默认值：url / w / h / x / y / minW / minH / mobileBreakpoint / snapEdge
    * @example
    * var shell = new YR.UI.shell('#desktop', { w: 900, h: 600 });
    * shell.open({ id: 'order', title: '订单', url: 'order.html' });
+   * shell.open({ id: 'q', title: '查询', page: { children: [{ type: 'input' }] } });
    */
   function Shell(host, opts) {
     if (!(this instanceof Shell)) {
@@ -47,7 +76,8 @@
       minW: MIN_W,
       minH: MIN_H,
       mobileBreakpoint: MOBILE_BP,
-      cascadeStep: CASCADE_STEP
+      cascadeStep: CASCADE_STEP,
+      snapEdge: SNAP_EDGE
     }, opts || {});
     this._wins = new Map();
     this._order = [];
@@ -134,7 +164,8 @@
         if (w !== lastW || h !== lastH) {
           self._order.forEach(function (id) {
             var win = self._wins.get(id);
-            if (win && win.state === 'normal') {
+            // 吸附窗的半屏是算出来的，容器一变尺寸就得重算，所以它也要跟着排
+            if (win && (win.state === 'normal' || win.state === 'snap')) {
               self._applyRect(win);
             }
           });
@@ -279,10 +310,13 @@
 
   /**
    * 开窗。同 id 已存在则直接激活，不重复建。
-   * @param {{id:string, title?:string, url?:string, w?:number, h?:number, x?:number, y?:number}} cfg 配置
+   * 内容三种形态，优先级 `page` > `node` > `url`；同时给多个只认第一个并告警。
+   * @param {Object} cfg 配置
+   *   字段 id / title / url / page / node / w / h / x / y；page 给 schema，node 给元素，不填则建空窗
    * @returns {Object|null} 窗口对象；被 beforeopen 取消时返回 null
    * @example
    * shell.open({ id: 'grid', title: '订单表', url: 'grid.html', w: 1000 });
+   * shell.open({ id: 'q', title: '查询', page: { children: [{ type: 'input' }] } });
    */
   Shell.prototype.open = function (cfg) {
     if (!cfg || !cfg.id) {
@@ -297,17 +331,30 @@
       return null;
     }
 
+    var kind = cfg.page ? 'page' : (cfg.node ? 'node' : 'url');
+    if (kind !== 'url' && cfg.url) {
+      UI.ext('log@1')('warn', 'shell.open 同时给了 ' + kind + ' 与 url，按 ' + kind + ' 处理，url 忽略', cfg.node || null);
+    }
+
     var n = this._seq++;
     var win = {
       id: String(cfg.id),
       title: cfg.title === undefined ? String(cfg.id) : String(cfg.title),
-      url: cfg.url === undefined ? this.opts.url : cfg.url,
+      kind: kind,
+      // page 形态的 schema 留在窗口对象上：快照只记 id，restore 时要业务再给回来
+      pageDef: cfg.page || null,
+      node: cfg.node || null,
+      pageHandle: null,
+      pageBox: null,
+      url: kind === 'url' ? (cfg.url === undefined ? this.opts.url : cfg.url) : '',
+      from: cfg.from || null,
       w: cfg.w || this.opts.w,
       h: cfg.h || this.opts.h,
       x: typeof cfg.x === 'number' ? cfg.x : this.opts.x,
       y: typeof cfg.y === 'number' ? cfg.y : this.opts.y,
       state: 'normal',
       prev: null,
+      snap: null,
       rect: null,
       el: null,
       iframe: null
@@ -485,7 +532,7 @@
     if (!emit(this, 'beforemaximize', { id: id, win: win }, true)) {
       return;
     }
-    win.prev = { x: win.x, y: win.y, w: win.w, h: win.h };
+    win.prev = { x: win.x, y: win.y, w: win.w, h: win.h, state: win.state };
     win.state = 'max';
     win.el.classList.add('is-max');
     win.el.style.left = '';
@@ -497,7 +544,7 @@
   };
 
   /**
-   * 取消最大化。
+   * 取消最大化。吸附态最大化的，还回吸附态（类与 data-snap 都留着）。
    * @param {string} id 窗口 id
    * @returns {void}
    */
@@ -506,7 +553,7 @@
     if (!win || win.state !== 'max') {
       return;
     }
-    win.state = 'normal';
+    win.state = (win.prev && win.prev.state === 'snap') ? 'snap' : 'normal';
     win.el.classList.remove('is-max');
     if (win.prev) {
       win.x = win.prev.x;
@@ -517,6 +564,74 @@
     this._applyRect(win);
     emit(this, 'unmaximize', { id: id, win: win });
     this.activate(id);
+  };
+
+  /**
+   * 吸附到宿主某一侧。左/右取半宽、上/下取半高，铺满那一侧不带缝。
+   * 已经在吸附态换边时不再重记 `prev`，否则"回到原位"会变成"回到上一个吸附位"。
+   * @param {string} id 窗口 id
+   * @param {string} side `left` / `right` / `top` / `bottom`
+   * @returns {boolean} 是否真的吸附了
+   */
+  Shell.prototype.snap = function (id, side) {
+    var win = this._wins.get(id);
+    if (!win || this._mobile || win.state === 'max') {
+      return false;
+    }
+    if (SIDES.indexOf(side) < 0) {
+      UI.ext('log@1')('warn', 'shell.snap 的 side 只认 left/right/top/bottom，收到：' + side, win.el);
+      return false;
+    }
+    var W = this.host.clientWidth || 0;
+    var H = this.host.clientHeight || 0;
+    // 容器没尺寸时算出来的半屏是 0 或负数，不如不吸
+    if (W <= 0 || H <= 0) {
+      return false;
+    }
+    if (!emit(this, 'beforesnap', { id: id, win: win, side: side }, true)) {
+      return false;
+    }
+    if (win.state !== 'snap') {
+      win.prev = { x: win.x, y: win.y, w: win.w, h: win.h, state: win.state };
+    }
+    var box = snapBox(side, W, H);
+    win.x = box.x;
+    win.y = box.y;
+    win.w = box.w;
+    win.h = box.h;
+    win.state = 'snap';
+    win.snap = side;
+    win.el.classList.add('is-snap');
+    win.el.setAttribute('data-snap', side);
+    this._applyRect(win);
+    emit(this, 'snap', { id: id, win: win, side: side });
+    this.activate(id);
+    return true;
+  };
+
+  /**
+   * 取消吸附，回到吸附前的矩形。
+   * @param {string} id 窗口 id
+   * @returns {boolean} 是否真的还原了
+   */
+  Shell.prototype.unsnap = function (id) {
+    var win = this._wins.get(id);
+    if (!win || win.state !== 'snap') {
+      return false;
+    }
+    win.state = 'normal';
+    win.snap = null;
+    win.el.classList.remove('is-snap');
+    win.el.removeAttribute('data-snap');
+    if (win.prev) {
+      win.x = win.prev.x;
+      win.y = win.prev.y;
+      win.w = win.prev.w;
+      win.h = win.prev.h;
+    }
+    this._applyRect(win);
+    emit(this, 'unsnap', { id: id, win: win });
+    return true;
   };
 
   // ---------------------------------------------------------------------
@@ -537,7 +652,7 @@
     var self = this;
     this._order.forEach(function (id, i) {
       var win = self._wins.get(id);
-      if (win.state === 'max') {
+      if (win.state === 'max' || win.state === 'snap') {
         return;
       }
       win.x = off + step * i;
@@ -573,7 +688,7 @@
     var self = this;
     ids.forEach(function (id, i) {
       var win = self._wins.get(id);
-      if (win.state === 'max') {
+      if (win.state === 'max' || win.state === 'snap') {
         return;
       }
       var c = i % cols;
@@ -591,7 +706,8 @@
   // ---------------------------------------------------------------------
 
   /**
-   * 造窗口 DOM：shell > .yr-win > (.yr-win__bar + .yr-win__body > iframe)。
+   * 造窗口 DOM：shell > .yr-win > (.yr-win__bar + .yr-win__body > 内容)。
+   * 内容按 `win.kind` 三选一，见 `_mountFrame` / `_mountPage` / `_mountNode`。
    * 只有三层，比 XUI 的 window 浅一半（见控件清单 5.1 的自评）。
    * @param {Object} win 窗口对象
    * @returns {void}
@@ -602,18 +718,13 @@
       UI.el('span', { class: 'yr-win__title', text: win.title }),
       UI.el('div', { class: 'yr-win__btns' }, this._buttons(win))
     ]);
-    var iframe = UI.el('iframe', {
-      class: 'yr-win__frame',
-      title: win.title,
-      src: win.url,
-      'data-win': win.id
-    });
-    var body = UI.el('div', { class: 'yr-win__body', 'aria-busy': 'true' }, iframe);
+    var body = UI.el('div', { class: 'yr-win__body', 'aria-busy': win.kind === 'url' ? 'true' : 'false' });
     var el = UI.el('div', {
-      class: 'yr-win is-loading',
+      class: 'yr-win' + (win.kind === 'url' ? ' is-loading' : ''),
       role: 'dialog',
       'aria-label': win.title,
       'data-win-id': win.id,
+      'data-kind': win.kind,
       style: PLAIN_POS
     }, [bar, body]);
 
@@ -622,22 +733,11 @@
     }
 
     win.el = el;
-    win.iframe = iframe;
+    win.iframe = null;
     win.bar = bar;
     win.body = body;
 
-    iframe.addEventListener('load', function () {
-      el.classList.remove('is-loading');
-      body.setAttribute('aria-busy', 'false');
-      emit(self, 'load', { id: win.id, win: win });
-    });
-    iframe.addEventListener('error', function () {
-      el.classList.remove('is-loading');
-      el.classList.add('is-error');
-      emit(self, 'error', { id: win.id, win: win, reason: 'iframe 加载失败：' + win.url });
-    });
-
-    // 标题栏：拖拽 + 双击最大化
+    // 标题栏：拖拽 + 双击最大化（换内容形态不影响这两条）
     UI.on(bar, 'pointerdown', function (ev) {
       if (ev.target.closest('.yr-win__btns')) {
         return;
@@ -659,13 +759,88 @@
     // 八个缩放柄
     var handles = el.querySelectorAll('.yr-win__rz');
     for (var h = 0; h < handles.length; h++) {
-      (function (node, dir) {
+      (function (node) {
         UI.on(node, 'pointerdown', function (ev) {
           self.activate(win.id);
-          self._gestureStart(win, ev, 'resize', dir, node);
+          self._gestureStart(win, ev, 'resize', node.getAttribute('data-dir'), node);
         });
-      })(handles[h], handles[h].getAttribute('data-dir'));
+      })(handles[h]);
     }
+
+    if (win.kind === 'page') {
+      this._mountPage(win);
+    } else if (win.kind === 'node') {
+      this._mountNode(win);
+    } else {
+      this._mountFrame(win);
+    }
+  };
+
+  /**
+   * iframe 形态：独立文档、独立内核、整站复用。`load` 之后才摘加载态。
+   * @param {Object} win 窗口对象
+   * @returns {void}
+   */
+  Shell.prototype._mountFrame = function (win) {
+    var self = this;
+    var iframe = UI.el('iframe', {
+      class: 'yr-win__frame',
+      title: win.title,
+      src: win.url,
+      'data-win': win.id
+    });
+    win.body.appendChild(iframe);
+    win.iframe = iframe;
+
+    iframe.addEventListener('load', function () {
+      win.el.classList.remove('is-loading');
+      win.body.setAttribute('aria-busy', 'false');
+      emit(self, 'load', { id: win.id, win: win });
+    });
+    iframe.addEventListener('error', function () {
+      win.el.classList.remove('is-loading');
+      win.el.classList.add('is-error');
+      emit(self, 'error', { id: win.id, win: win, reason: 'iframe 加载失败：' + win.url });
+    });
+  };
+
+  /**
+   * page 形态：共享内核，不建帧。`UI.page()` 是异步的（缺的控件要按需拉分片），
+   * 所以建成即 ready、渲染完再发 `pageready`；渲染失败也把加载态摘掉，
+   * 否则窗口永远卡在半截——这条是 form 那批踩过的同一个坑。
+   * @param {Object} win 窗口对象
+   * @returns {void}
+   */
+  Shell.prototype._mountPage = function (win) {
+    var self = this;
+    var box = UI.el('div', { class: 'yr-win__page' });
+    win.body.appendChild(box);
+    win.pageBox = box;
+    UI.page(win.pageDef, box).then(function (handle) {
+      // 渲染是异步的，回来时窗口可能已经关了：句柄当场销毁，别在死宿主上留实例
+      if (!self._wins.has(win.id)) {
+        handle.destroy();
+        return;
+      }
+      win.pageHandle = handle;
+      win.el.classList.remove('is-loading');
+      win.body.setAttribute('aria-busy', 'false');
+      emit(self, 'pageready', { id: win.id, win: win, nodes: handle.nodes });
+    }).catch(function (err) {
+      win.el.classList.remove('is-loading');
+      win.el.classList.add('is-error');
+      emit(self, 'error', { id: win.id, win: win, reason: (err && err.message) || String(err) });
+    });
+  };
+
+  /**
+   * node 形态：业务自己造好的节点，原样挂进来。关闭时不摘（节点属于业务，
+   * 可能还要挂去别处）；要连节点一起销毁就自己接 `beforeclose` 处理。
+   * @param {Object} win 窗口对象
+   * @returns {void}
+   */
+  Shell.prototype._mountNode = function (win) {
+    win.body.appendChild(win.node);
   };
 
   /**
@@ -753,6 +928,14 @@
     // 实际渲染值记到 win.rect，等容器尺寸到位再补排。
     var W = this.host.clientWidth || 0;
     var H = this.host.clientHeight || 0;
+    // 吸附态的半屏是算出来的，容器一改尺寸就得重算，否则窗口停在旧的半边
+    if (win.state === 'snap' && win.snap && W > 0 && H > 0) {
+      var sb = snapBox(win.snap, W, H);
+      win.x = sb.x;
+      win.y = sb.y;
+      win.w = sb.w;
+      win.h = sb.h;
+    }
     var minW = this.opts.minW;
     var minH = this.opts.minH;
     var ew = Math.min(Math.max(win.w, minW), Math.max(minW, W || minW));
@@ -787,6 +970,11 @@
       return;
     }
     ev.preventDefault();
+    // 吸附窗一拖就散：先还原成原尺寸再按手势走（Windows 的肌肉记忆）。
+    // 不还原的话，落点会被 `_applyRect` 里的吸附重算拉回半边，窗口拖不动。
+    if (win.state === 'snap') {
+      this.unsnap(win.id);
+    }
     var self = this;
     var g = {
       win: win,
@@ -886,6 +1074,37 @@
   };
 
   /**
+   * 落点贴着宿主哪条边。左右优先于上下（同一角上先认左右，符合"拖到左半边"的直觉）。
+   * @param {Object} win 窗口对象
+   * @returns {string|null} `left` / `right` / `top` / `bottom`，不贴边返回 null
+   */
+  Shell.prototype._edgeSide = function (win) {
+    if (this._mobile || !win.rect) {
+      return null;
+    }
+    var W = this.host.clientWidth || 0;
+    var H = this.host.clientHeight || 0;
+    if (W <= 0 || H <= 0) {
+      return null;
+    }
+    var e = typeof this.opts.snapEdge === 'number' ? this.opts.snapEdge : SNAP_EDGE;
+    var r = win.rect;
+    if (r.x <= e) {
+      return 'left';
+    }
+    if (r.x + r.w >= W - e) {
+      return 'right';
+    }
+    if (r.y <= e) {
+      return 'top';
+    }
+    if (r.y + r.h >= H - e) {
+      return 'bottom';
+    }
+    return null;
+  };
+
+  /**
    * 手势落定：状态与 DOM 各写一次，然后发事件。
    * @param {Object} g 手势状态
    * @returns {void}
@@ -897,6 +1116,12 @@
       win.x = g.x + g.dx;
       win.y = g.y + g.dy;
       this._applyRect(win);
+      // 拖到宿主边上就吸附（Windows 的肌肉记忆）。判据只看落点，不看拖动路径——
+      // 中途划过边缘不该吸，松手时贴着边才算。
+      var side = this._edgeSide(win);
+      if (side && this.snap(win.id, side)) {
+        return;
+      }
       emit(this, 'move', { id: win.id, win: win, x: win.x, y: win.y });
       return;
     }
@@ -926,6 +1151,15 @@
     if (win.iframe) {
       // 先置空 src 再摘节点，否则 iframe 里的定时器会拖到下一次 GC
       win.iframe.src = 'about:blank';
+    }
+    // page 形态里的控件是本页的实例，必须走 page 句柄的 destroy 才会摘监听、清 INSTANCES
+    if (win.pageHandle) {
+      try {
+        win.pageHandle.destroy();
+      } catch (err) {
+        UI.ext('log@1')('error', 'shell 关窗时销毁 page 内容失败：' + id, err);
+      }
+      win.pageHandle = null;
     }
     if (win.el) {
       UI.offAll(win.el);
@@ -981,6 +1215,160 @@
     return this._order.slice();
   };
 
+  // ---------------------------------------------------------------------
+  // 十、布局快照
+  // 只记"摆在哪、多大、什么状态、谁在前"，不记内容——page 形态的 schema 与 node
+  // 形态的节点都在业务手里，序列化不了。所以 restore 时要业务把内容还回来（`pages` / `nodes`），
+  // 还不了的那些进 `skipped`，不硬建一扇空窗。
+  // ---------------------------------------------------------------------
+
+  /**
+   * 取当前布局快照。可以直接 `JSON.stringify` 存起来。
+   * @returns {{v:number, active:string|null, order:Array<string>, wins:Array<Object>}}
+   */
+  Shell.prototype.snapshot = function () {
+    var self = this;
+    var wins = [];
+    this._order.forEach(function (id) {
+      var w = self._wins.get(id);
+      var one = {
+        id: w.id,
+        title: w.title,
+        kind: w.kind,
+        x: w.x,
+        y: w.y,
+        w: w.w,
+        h: w.h,
+        // 最小化的窗口还原成它最小化之前的样子，否则恢复出来是一排收起的窗
+        state: w.state === 'min' ? (w.stateBefore || 'normal') : w.state,
+        snap: w.snap || null
+      };
+      if (w.kind === 'url') {
+        one.url = w.url;
+      }
+      wins.push(one);
+    });
+    return { v: 1, active: this.active(), order: this._order.slice(), wins: wins };
+  };
+
+  /**
+   * 按快照恢复布局。已开着的窗口只改几何不重建；新窗口按快照顺序开。
+   * 与「从最小化恢复」的 `restore(id)` 是两个方法，命名分开防歧义。
+   * @param {Object} snap `snapshot()` 的产物
+   * @param {{pages?:Object, nodes?:Object}} [opt] `pages[id]=schema`、`nodes[id]=元素`，page/node 形态必给
+   * @returns {{opened:Array<string>, skipped:Array<string>}} 开成的与被跳过的
+   */
+  Shell.prototype.restoreSnapshot = function (snap, opt) {
+    var o = opt || {};
+    var pages = o.pages || {};
+    var nodes = o.nodes || {};
+    if (!snap || snap.v !== 1 || !Array.isArray(snap.wins)) {
+      throw new Error('[YRUI] shell.restoreSnapshot 只认自己 snapshot() 出来的快照（v:1）');
+    }
+    var self = this;
+    var res = { opened: [], skipped: [] };
+    var byId = {};
+    snap.wins.forEach(function (one) {
+      byId[one.id] = one;
+    });
+    var ids = (snap.order && snap.order.length) ? snap.order : snap.wins.map(function (one) {
+      return one.id;
+    });
+    ids.forEach(function (id) {
+      var one = byId[id];
+      if (!one) {
+        return;
+      }
+      var exist = self._wins.get(id);
+      if (exist) {
+        exist.x = one.x;
+        exist.y = one.y;
+        exist.w = one.w;
+        exist.h = one.h;
+        exist.state = 'normal';
+        exist.snap = null;
+        exist.el.classList.remove('is-max', 'is-snap');
+        exist.el.removeAttribute('data-snap');
+        self._applyRect(exist);
+        res.opened.push(id);
+      } else {
+        var cfg = { id: one.id, title: one.title, x: one.x, y: one.y, w: one.w, h: one.h, from: 'snapshot' };
+        if (one.kind === 'page') {
+          if (!pages[id]) {
+            res.skipped.push(id);
+            return;
+          }
+          cfg.page = pages[id];
+        } else if (one.kind === 'node') {
+          if (!nodes[id]) {
+            res.skipped.push(id);
+            return;
+          }
+          cfg.node = nodes[id];
+        } else {
+          cfg.url = one.url;
+        }
+        if (!self.open(cfg)) {
+          res.skipped.push(id);
+          return;
+        }
+        res.opened.push(id);
+      }
+      // 状态最后套：最大化要记 prev（此时 prev 正好是快照里的矩形），吸附要按当前宿主尺寸算
+      if (one.state === 'max') {
+        self.maximize(id);
+      } else if (one.snap && SIDES.indexOf(one.snap) >= 0) {
+        self.snap(id, one.snap);
+      }
+    });
+    if (snap.active && this._wins.has(snap.active)) {
+      this.activate(snap.active);
+    }
+    emit(this, 'restore', { snap: snap, opened: res.opened, skipped: res.skipped });
+    return res;
+  };
+
+  /**
+   * 把快照写进本机存储。键前缀 `yrui.shell.`（与 `yrui.grid.` 同族，已在
+   * `tools\check-style.config.json` 登记）。隐私模式、配额满都返回 false，不抛。
+   * @param {string} key 业务给的分段名，例如 `main`
+   * @returns {boolean} 是否写进去了
+   */
+  Shell.prototype.persist = function (key) {
+    if (!key) {
+      return false;
+    }
+    try {
+      localStorage.setItem(STORE_PREFIX + key, JSON.stringify(this.snapshot())); // yr-style-ok JS09 前缀 yrui.shell. 已登记
+      return true;
+    } catch (err) {
+      UI.ext('log@1')('warn', 'shell 布局存不进去（隐私模式或配额满）：' + key, err);
+      return false;
+    }
+  };
+
+  /**
+   * 从本机存储读回布局。没存过、存坏了、内容对不上都返回 null，不抛。
+   * @param {string} key 与 `persist` 同一分段名
+   * @param {{pages?:Object, nodes?:Object}} [opt] 同 `restoreSnapshot`
+   * @returns {{opened:Array<string>, skipped:Array<string>}|null}
+   */
+  Shell.prototype.resume = function (key, opt) {
+    if (!key) {
+      return null;
+    }
+    try {
+      var raw = localStorage.getItem(STORE_PREFIX + key); // yr-style-ok JS09 前缀 yrui.shell. 已登记
+      if (!raw) {
+        return null;
+      }
+      return this.restoreSnapshot(JSON.parse(raw), opt);
+    } catch (err) {
+      UI.ext('log@1')('warn', 'shell 布局读不回来，按空桌面起：' + key, err);
+      return null;
+    }
+  };
+
   /**
    * 属性契约，给拖拽编辑器读（控件清单 3.2）。
    * @returns {Array<Object>} 属性清单
@@ -994,6 +1382,7 @@
       { name: 'y', type: 'number', required: false, desc: '默认上边距，-1 表示层叠定位' },
       { name: 'minW', type: 'number', required: false, desc: '最小宽，默认 320' },
       { name: 'minH', type: 'number', required: false, desc: '最小高，默认 200' },
+      { name: 'snapEdge', type: 'number', required: false, desc: '拖到距边多少像素内自动吸附，默认 16' },
       { name: 'mobileBreakpoint', type: 'number', required: false, desc: '手机档阈值，默认 768' },
       { name: 'cascadeStep', type: 'number', required: false, desc: '层叠步长，默认 28' },
       { name: 'windows', type: 'array', required: false, desc: '窗口清单（update 用）' }

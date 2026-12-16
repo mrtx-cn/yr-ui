@@ -406,7 +406,7 @@ declare namespace YR {
     }
     /** 窗口管理器。 */
     class Shell {
-      /** 窗口管理器。一个宿主元素里管多个窗口，窗口内容一律走 iframe 隔离。 构造即 mount，符合"控件清单与规格 3.1"的约定。 */
+      /** 窗口管理器。一个宿主元素里管多个窗口，窗口内容三种形态： `url` 走 iframe 隔离（老页面、整站复用）、`page` 走 `UI.page()` 共享内核 （RIA 形态：窗口里装的是本页的 YRUI 页，不分帧）、`node` 直接挂现成节点。 构造即 mount，符合"控件清单与规格 3.1"的约定。 */
       constructor(host: any, opts?: object);
       /** 订阅本控件事件。 */
       on(type: string, fn: (...args: any[]) => any): (...args: any[]) => any;
@@ -418,8 +418,8 @@ declare namespace YR {
       update(opts: object): Shell;
       /** 拆干净：关掉全部窗口、解绑全部监听、移除类名。连调两次不报错， 之后可再 mount() 复用同一实例（编辑器适配要这个）。 */
       destroy(): void;
-      /** 开窗。同 id 已存在则直接激活，不重复建。 */
-      open(cfg: any): any;
+      /** 开窗。同 id 已存在则直接激活，不重复建。 内容三种形态，优先级 `page` > `node` > `url`；同时给多个只认第一个并告警。 */
+      open(cfg: object): any;
       /** 关窗。先发 beforeclose，业务可拦（比如"有未保存内容"）。 */
       close(id: string): boolean;
       /** 全部关窗。任何一个被 beforeclose 拦下，它就留下，其余照关。 */
@@ -436,14 +436,26 @@ declare namespace YR {
       restore(id: string): void;
       /** 最大化。记住原矩形，unmaximize 原样还原。 */
       maximize(id: string): void;
-      /** 取消最大化。 */
+      /** 取消最大化。吸附态最大化的，还回吸附态（类与 data-snap 都留着）。 */
       unmaximize(id: string): void;
+      /** 吸附到宿主某一侧。左/右取半宽、上/下取半高，铺满那一侧不带缝。 已经在吸附态换边时不再重记 `prev`，否则"回到原位"会变成"回到上一个吸附位"。 */
+      snap(id: string, side: string): boolean;
+      /** 取消吸附，回到吸附前的矩形。 */
+      unsnap(id: string): boolean;
       /** 层叠：按开窗顺序斜向错开。手机档无意义，直接返回。 */
       cascade(start?: number): void;
       /** 平铺：列数取 n 的平方根上取整，窗口均分。手机档无意义。 */
       tile(): void;
       /** 按开窗顺序列出窗口 id。任务栏、分屏器都靠它排按钮，别去碰 _order。 */
       list(): string[];
+      /** 取当前布局快照。可以直接 `JSON.stringify` 存起来。 */
+      snapshot(): any;
+      /** 按快照恢复布局。已开着的窗口只改几何不重建；新窗口按快照顺序开。 与「从最小化恢复」的 `restore(id)` 是两个方法，命名分开防歧义。 */
+      restoreSnapshot(snap: object, opt?: any): any;
+      /** 把快照写进本机存储。键前缀 `yrui.shell.`（与 `yrui.grid.` 同族，已在 `tools\check-style.config.json` 登记）。隐私模式、配额满都返回 false，不抛。 */
+      persist(key: string): boolean;
+      /** 从本机存储读回布局。没存过、存坏了、内容对不上都返回 null，不抛。 */
+      resume(key: string, opt?: any): any;
       /** 属性契约，给拖拽编辑器读（控件清单 3.2）。 */
       static describe(): object[];
     }
