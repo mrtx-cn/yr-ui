@@ -343,6 +343,53 @@ if (Test-Path -LiteralPath $gitDir) {
     }
 }
 
+# ---------- 6. 公开面去敏 ----------
+#   `docs\` 与根目录的 md 随仓库开源（口径见 docs\开源准备.md 第一节），所以"作者本机的东西"
+#   不能留在里面。判据只咬三类零误报项：工程盘路径、计算机名、内网网段——
+#   规则与扫描范围都在 check-license.config.json 的 pubScan / pubForbid 里，脚本不写死。
+#   为什么要有这一节：2026-12-16 之前 15 份文档头部一律写着作者本机的仓库绝对路径，
+#   "将来把 docs 开源"这件事只要靠人记着改，就一定会漏。
+$pubScan = Get-CfgList 'pubScan' @('docs\*.md', '*.md')
+$pubRules = @()
+if ($licCfg -and $licCfg.PSObject.Properties['pubForbid'] -and $licCfg.pubForbid) {
+    foreach ($r in $licCfg.pubForbid) {
+        $pubRules += [pscustomobject]@{
+            id  = [string]$r.id
+            why = [string]$r.why
+            rx  = [regex]([string]$r.pattern)
+        }
+    }
+}
+$pubFiles = @()
+foreach ($pat in $pubScan) {
+    $pubFiles += @(Get-ChildItem -Path (Join-Path $root $pat) -File -ErrorAction SilentlyContinue)
+}
+$pubFiles = @($pubFiles | Sort-Object FullName -Unique)
+
+if ($pubRules.Count -eq 0) {
+    $info.Add('公开面去敏：配置里没有 pubForbid 规则，本节跳过')
+}
+elseif ($pubFiles.Count -eq 0) {
+    $info.Add('公开面去敏：pubScan 没匹配到文件，本节跳过')
+}
+else {
+    $pubHits = 0
+    foreach ($pf in $pubFiles) {
+        $prel = $pf.FullName.Substring($root.Length + 1)
+        $plines = [IO.File]::ReadAllText($pf.FullName, [Text.Encoding]::UTF8) -split "`r?`n"
+        for ($pi = 0; $pi -lt $plines.Count; $pi++) {
+            foreach ($pr in $pubRules) {
+                if (-not $pr.rx.IsMatch($plines[$pi])) { continue }
+                $pubHits++
+                $fail.Add("公开面 [$($pr.id)] $prel`:$($pi + 1) $($pr.why)　→ $($plines[$pi].Trim())")
+            }
+        }
+    }
+    if ($pubHits -eq 0) {
+        $info.Add("公开面去敏：$($pubFiles.Count) 份公开 md 零本机痕迹（$($pubRules.Count) 条判据）")
+    }
+}
+
 # ---------- 汇总 ----------
 Say ('-' * 62) 'DarkGray'
 foreach ($m in $info) { Say "  [--]   $m" 'DarkYellow' }

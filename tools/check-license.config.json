@@ -8,5 +8,24 @@
   "plainLicenseMustContain": "YRUI Editor",
   "plainLicenseForbid": ["MIT", "Apache", "BSD", "ISC"],
   "closedRoots": [],
+  "pubScan": ["docs\\*.md", "*.md"],
+  "pubForbid": [
+    {
+      "id": "PUB01",
+      "pattern": "(?<![A-Za-z])[Ee]:[\\\\/]",
+      "why": "作者本机的工程盘路径（E: 盘），公开文档里一律写「本仓库根」或工程代称"
+    },
+    {
+      "id": "PUB02",
+      "pattern": "\\b(?:DESKTOP|LAPTOP)-[A-Z0-9]{4,}\\b",
+      "why": "本机计算机名"
+    },
+    {
+      "id": "PUB03",
+      "pattern": "\\b(?:10\\.\\d{1,3}|192\\.168|172\\.(?:1[6-9]|2\\d|3[01]))\\.\\d{1,3}\\.\\d{1,3}\\b",
+      "why": "内网 IP 地址"
+    }
+  ],
+  "$commentPub": "pubScan 是随仓库开源、外人能看到的文本范围（docs\\ 与根目录的 md），pubForbid 是其中不许出现的本机痕迹。只咬三类零误报项：工程盘路径、计算机名、内网网段——C 盘/D 盘下的通用安装位置（C:\\Program Files、C:\\nodejs）是文档里讲『别写死绝对路径』的必要举例，不拦。规则写在这里而不是脚本里：换台机器、换个盘符只改配置。",
   "why": "controlRoots 是控件源码，必须有完整控件头（pack.ps1 -ExportControls 靠它解析）；plainRoots 是自研编辑器，不是控件、不进产物、没有体积预算，所以只要 /*! 头 + @license。编辑器源码**随仓库分发**（2026-12-16 口径：跟着 git 一起给用户用，免费、不单独售卖），因此不再算 closedRoots；但许可行必须写明 'YRUI Editor'（细则在 editor\\LICENSE.txt），出现 MIT/Apache/BSD/ISC 这类开源许可一律报错——编辑器不是 MIT 件，别让人误以为可以拆出来当独立产品再分发。closedRoots 留空但机制保留：将来真有不能公开的目录，填上名字即恢复『索引里不许有 + .gitignore 必须排除』两道闸。"
 }

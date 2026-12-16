@@ -552,6 +552,24 @@ powershell -File tools\close-source.ps1 -Restore -Yes   从最近一次备份还
 
 脚本不替人做的三件事，它会在结尾打出来：跑 `check-license.ps1` 与 `check-all.ps1` 确认新口径下是绿的、更新 README 顶部授权标注与版本文档、提交并打新 tag（tag 说明要写明"自本版本起 `src\` 不再按 MIT 授权"）。
 
+## 公开面去敏（`check-license.ps1` 第 6 节）
+
+`docs\` 与根目录的 md 随仓库开源，所以"作者本机的东西"不能留在里面。这一节咬三类**零误报**的痕迹，扫 `docs\*.md` 与根 `*.md`：
+
+| 判据 | 抓什么 | 改成什么 |
+| --- | --- | --- |
+| `PUB01` | 工程盘路径（`E:` 盘） | `本仓库根\…`，或外部参考件的工程代称（`V30 工程`、`CrossUI 参考仓库`） |
+| `PUB02` | 计算机名（`DESKTOP-XXXX`、`LAPTOP-XXXX`） | 删掉，或写"本机" |
+| `PUB03` | 内网 IP（`10.x`、`192.168.x`、`172.16–31.x`） | 写 `127.0.0.1` 或直接删（本文档里的 `tools\marionette.js` 就是回环，放行） |
+
+规则与扫描范围在 `check-license.config.json` 的 `pubScan` / `pubForbid` 里，不在脚本里——换台机器、换个盘符只改配置。
+
+**为什么只咬这三类**：`C:\Program Files`、`C:\nodejs`、`D:\nodejs` 是文档里讲"别写死绝对路径""别把 node 装到 D 盘"的必要举例，一刀切拦掉会让门禁变成"必然红，然后被绕过"。同理，`E:\out`、`D:\out` 这类模拟数据留在 `dev\` 里不扫。
+
+**正则的坑**：第一版 PUB01 写成 `[Ee]:[\\/]`，跑出来 70 项红——全是 `file://` 里的 `e:/`。改成 `(?<![A-Za-z])[Ee]:[\\/]`（前面不许是字母）才对。任何"匹配盘符"的正则都要先过这一关，否则满仓 `file://` 全中。
+
+验法与前几节一致：造一份 `docs\zz-probe-pub.md` 写上 `E:\…`、`DESKTOP-ABCD1234`、`192.168.1.10` 三个钩子，门禁必须一次报三条；删掉文件后回绿，耗时不变（2.3 s）。
+
 ## 启动器不写死（`check-all.ps1` / `check-license.ps1`）
 
 有些机器 PATH 里没有 `powershell`、`git` 这两个命令（本机就踩到过：`The term 'powershell' is not recognized`），所以：
