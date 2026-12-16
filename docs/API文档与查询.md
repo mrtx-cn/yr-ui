@@ -270,7 +270,7 @@ api\
 - [x] 源码改一个 `@param` 描述，重新生成后产物里是新文案（证明无手写残留）——重跑 `gen-api.ps1` 即变
 - [x] 公开 API 缺 `desc`，`gen-api.ps1 -Check` 退出码非 0（证明门禁有效）——实测报出 util / skin 两个内核模块缺说明并返回 1，补齐后转绿
 - [x] 事件从 `emit()` 里认出来（upload 认到 `reject` / `add` / `change` / `error` / `beforeupload` / `progress` / `abort` / `done` / `remove` 九个，带 payload 字段）
-- [x] `.d.ts` 已生成（543 行，按类归堆、扩展片方法并进基础类）；`tsc --noEmit` 本机无 TS 工具链，**未验**
+- [x] `.d.ts` 已生成（543 行，按类归堆、扩展片方法并进基础类），并**已过 `tsc --noEmit --strict`**（2026-12-16，TypeScript 5.9.3）：声明自身干净，`tools\dts-usage.ts` 照文档写法真编一遍也通过。复验：`powershell -File tools\check-dts.ps1 -TscPath <tsc 路径>`（找不到工具链时退出码 2，算"没验"不算"验不过"）
 
 文档站侧（2026-12-15 已验）：
 

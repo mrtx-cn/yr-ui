@@ -212,7 +212,10 @@ function Get-Signature($doc, $codeParams) {
 function Convert-Params($list) {
     $out = New-Object System.Collections.ArrayList
     foreach ($p in $list) {
+        # 第 4 位是可选项标记：JSDoc 的 `@param {T} [name]` 生成 `.d.ts` 时要变成
+        # `name?: T`，否则整库所有可选参数全成必填，用 TS 的人每个调用都得硬凑参数
         $one = @([string]$p.name, [string]$p.type, [string]$p.desc)
+        if ($p.optional) { $one += 1 }
         [void]$out.Add($one)
     }
     # 前置逗号阻止 PowerShell 返回时把数组拆开（空数组会退化成 null，JSON 就变成 p:null）
@@ -642,7 +645,10 @@ if ($Dts) {
             }
             $params = @()
             foreach ($p in $m.p) {
-                $params += ($p[0] + ': ' + (Get-TsType $p[1]))
+                # 可选参数带 `?`：JSDoc 里写的是 `[name]`，生成器在 Convert-Params 时
+                # 已经把标记落到数组第 4 位，这里只负责拼成 TS 语法
+                $opt = ($p.Count -gt 3 -and $p[3])
+                $params += ($p[0] + $(if ($opt) { '?: ' } else { ': ' }) + (Get-TsType $p[1]))
             }
             if ($m.k -eq 'ctor') {
                 [void]$dtsLines.Add('      constructor(' + ($params -join ', ') + ');')

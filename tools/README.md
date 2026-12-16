@@ -23,6 +23,7 @@
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
 | `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 编辑器端到端 → 体积，九环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入）。node 位置按 `pack.config.json` 的 `nodeCandidates` 找，找不到就把第八环标成"跳过"而不是假装跑过 | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
+| `check-dts.ps1` | 验 `api\yr-ui.d.ts` 能不能用：`tsc --noEmit --strict` 编声明自身，再编 `tools\dts-usage.ts`（照文档写法的真实用法）。找不到 tsc 返回 2（"没验"≠"验不过"） | **已实现** |
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
 | `bench.ps1` | 跑固定性能场景（`dev\perf-probe.html` 无头采），与入仓的 `bench-baseline.json` 按"相对 + 绝对"双容差比，劣化超容差失败 | **已实现** |
 | `make-fixtures.ps1` | 由 `testdata\**\*.json` 派生 `.json.js` 孪生与 `index.json`；`-Check` 只验是否同步（给 CI） | **已实现** |
@@ -195,6 +196,19 @@ powershell -File tools\gen-api.ps1 -Dts
 
 产物落地后自检：`api\api.html?selftest=1` 跑 16 项断言（`file://` 与 http 两条通路各 16/16）。改了切词或排序逻辑必须两边各跑一次，
 光跑 `file://` 不够——注水版已把 `MODS` 填满，走 `fetch` 的那条路才会暴露异步时序问题。
+`.d.ts` 光"生成出来了"不算数，得让 tsc 说它能用：
+
+```powershell
+npm i typescript@5 --prefix $env:TEMP\yrui-ts          # 临时装，不进仓库、不进构建链
+powershell -File tools\check-dts.ps1 -TscPath $env:TEMP\yrui-ts\node_modules\.bin\tsc.cmd
+```
+
+脚本跑两道：声明自身（`--strict`，不 `skipLibCheck`）、`tools\dts-usage.ts` 照文档写法真编一遍。
+**找不到 tsc 时退出码 2**——本库不引构建链，TypeScript 是外部工具，装不装由人决定，
+不能因为机器上没装就把门禁弄红。`dts-usage.ts` 里只放能编过的写法，故意写错的那种不放（免得永远红着）。
+
+2026-12-16 头一次真验，当场揪出两处：可选参数全成必填（`sort(field, dir, add)` 三个参数谁都躲不掉）、
+`Array<string>` 一律退成 `any[]`。都是生成器的问题，不是源码的。
 
 ## 截图（`shot.ps1`）
 

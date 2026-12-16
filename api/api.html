@@ -244,7 +244,8 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
         var tr = document.createElement('tr');
         var c1 = document.createElement('td');
         var code = document.createElement('code');
-        code.textContent = one[0];
+        // 第 4 位是可选项标记（JSDoc 里写成 [name]）：带个 ? 才看得出这个参数可以不给
+        code.textContent = one[0] + (one[3] ? '?' : '');
         c1.appendChild(code);
         var c2 = document.createElement('td');
         c2.textContent = one[1] || '';
