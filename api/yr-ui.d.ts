@@ -413,10 +413,12 @@ declare namespace YR {
       constructor(host: any, opts: object);
       /** 建骨架。 */
       mount(): void;
-      /** 取数（服务端）。`data.load(params)` 返回 `{rows, total}` 或数组。 */
+      /** 取数（服务端）。`data.load(params)` 返回 `{rows, total}` 或数组。 发三个事件：`dataLoading`（开跑）、`dataLoaded`（拿到行）、`dataLoadError`（失败）。 Tabulator 里这三个名字是一样的，旧代码平移过来监听到的东西不走样。 */
       reload(params?: object): any;
-      /** 整体换数据。 */
-      setData(rows: any[], total?: number): Grid;
+      /** 拼请求地址：`ajaxURL`（字符串或函数）+ `ajaxParams` + 远程分页参数。 `paginationDataSent` 改的是**参数名**（`{ page: 'p', size: 'n' }`），不是值； 不配就用 Tabulator 的 `page` / `size` / `sorters` / `filters`。 */
+      getAjaxUrl(p?: object): string;
+      /** 整体换数据。 三个入口共用一个方法（Tabulator 也是这么分的，旧代码平移不用改调用）： `setData()` 无参 = 按当前参数重载一次；`setData(url)` = 换数据源再重载； `setData(rows, total)` = 直接灌数组。 */
+      setData(rows?: any, total?: number): Grid;
       /** 取当前页数据（原样，未排序未过滤）。 */
       getData(): any[];
       /** 总条数。 */

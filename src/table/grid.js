@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date,menu
- * @size-budget 60 11.5
+ * @size-budget 63 11.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -343,6 +343,15 @@
       flex: true,
       storageKey: '',
       colMenu: true,
+      tooltips: true,
+      ajaxURL: '',
+      ajaxParams: null,
+      ajaxConfig: null,
+      ajaxResponse: null,
+      ajaxRequestFunc: null,
+      ajaxRequesting: null,
+      paginationDataSent: null,
+      paginationDataReceived: null,
       maxRender: 300,
       maxRows: 200000,
       history: 100
@@ -392,6 +401,16 @@
     this._applyPrefs();
     this.mount();
     this._bind();
+    // 声明式取数：给了 ajaxURL 就当"远程数据源"，内部包成 o.data.load 走同一套
+    // reload 管线（分页、排序、筛选都自动带过去），不另起第二条加载路径
+    if (this.o.ajaxURL && !(this.o.data && this.o.data.load)) {
+      var self = this;
+      this.o.data = Object.assign({}, this.o.data, {
+        load: function (p) {
+          return self._ajaxLoad(p);
+        }
+      });
+    }
     if (this.o.data && this.o.data.load) {
       this.reload();
     } else {
@@ -627,6 +646,13 @@
     if (col.title) {
       ht.title = col.title;
     }
+    // 列上给了 headerTooltip 就用它（字符串或函数），比"拿标题当提示"能多说一句
+    if (col.headerTooltip) {
+      var hTip = typeof col.headerTooltip === 'function' ? col.headerTooltip(col) : col.headerTooltip;
+      if (hTip) {
+        ht.title = String(hTip);
+      }
+    }
     box.appendChild(ht);
     cell.appendChild(box);
     if (col.sortable !== false && o.sortable) {
@@ -811,9 +837,30 @@
     });
     // 正文格是 `overflow:hidden + ellipsis`，溢出就看不见全文。这里按需补 title：
     // 悬停到某一格才量一次宽度，量到真被裁了才挂——一万行全量挂 title 属于白花内存。
+    // 列上给了 `tooltip` 函数（或字符串字段名）时以它为准，不看有没有被裁：
+    // 那种提示本来就是"额外说明"，不是"把被截断的字补全"。
     this.host.addEventListener('mouseover', function (e) {
       var tv = e.target.closest ? e.target.closest('.yr-grid__tv') : null;
-      if (!tv || tv.title || tv.scrollWidth <= tv.clientWidth) {
+      if (!tv) {
+        return;
+      }
+      var td = tv.closest ? tv.closest('.yr-grid__td') : null;
+      var col = td ? self._col(td.dataset.f) : null;
+      if (col && col.tooltip) {
+        var node0 = self.flat[Number(td.parentElement.dataset.i)];
+        var row0 = node0 ? node0.row : null;
+        var txt = typeof col.tooltip === 'function'
+          ? col.tooltip({ row: row0, field: col.field, value: row0 ? row0[col.field] : null, cell: tv })
+          : String(!row0 || row0[col.tooltip] == null ? '' : row0[col.tooltip]);
+        if (txt) {
+          tv.title = String(txt);
+        }
+        return;
+      }
+      if (tv.title || tv.scrollWidth <= tv.clientWidth) {
+        return;
+      }
+      if (!self.o.tooltips) {
         return;
       }
       tv.title = tv.textContent;
@@ -1226,8 +1273,14 @@
 
   /**
    * 取数（服务端）。`data.load(params)` 返回 `{rows, total}` 或数组。
+   *
+   * 发三个事件：`dataLoading`（开跑）、`dataLoaded`（拿到行）、`dataLoadError`（失败）。
+   * Tabulator 里这三个名字是一样的，旧代码平移过来监听到的东西不走样。
    * @param {Object} [params] 追加参数
    * @returns {Promise} 加载完成
+   * @fires Grid#dataLoading
+   * @fires Grid#dataLoaded
+   * @fires Grid#dataLoadError
    */
   Grid.prototype.reload = function (params) {
     var self = this;
@@ -1247,27 +1300,153 @@
       filters: Object.assign({}, this._filters),
       q: this._q
     }, params || {});
+    emit(this, 'dataLoading', { params: p });
     return Promise.resolve(src.load(p)).then(function (res) {
       self._st = 'ready';
       var list = Array.isArray(res) ? res : ((res && res.rows) || []);
       self.setData(list, Array.isArray(res) ? list.length : (res && res.total));
+      emit(self, 'dataLoaded', { rows: list, total: self._total, params: p });
       return self;
     }).catch(function (err) {
       self._st = 'error';
       self._err = err;
       self.render(true);
       emit(self, 'error', { error: err });
+      emit(self, 'dataLoadError', { error: err, params: p });
       return self;
     });
   };
 
   /**
+   * 拼请求地址：`ajaxURL`（字符串或函数）+ `ajaxParams` + 远程分页参数。
+   *
+   * `paginationDataSent` 改的是**参数名**（`{ page: 'p', size: 'n' }`），不是值；
+   * 不配就用 Tabulator 的 `page` / `size` / `sorters` / `filters`。
+   * @param {Object} [p] 取数参数（page / size / sort / filters / q）
+   * @returns {string} 完整地址
+   */
+  Grid.prototype.getAjaxUrl = function (p) {
+    var o = this.o;
+    var base = typeof o.ajaxURL === 'function' ? o.ajaxURL() : o.ajaxURL;
+    var q = Object.assign({}, o.ajaxParams || {});
+    var send = o.paginationDataSent || {};
+    var prm = p || { page: this._page, size: this._size, sort: this._sort, filters: this._filters, q: this._q };
+    if (prm.page) {
+      q[send.page || 'page'] = prm.page;
+    }
+    if (prm.size) {
+      q[send.size || 'size'] = prm.size;
+    }
+    if (prm.q) {
+      q[send.q || 'q'] = prm.q;
+    }
+    if (prm.sort && prm.sort.length) {
+      q[send.sorters || 'sorters'] = JSON.stringify(prm.sort);
+    }
+    var filt = Object.keys(prm.filters || {}).filter(function (k) {
+      return String(prm.filters[k] == null ? '' : prm.filters[k]).trim() !== '';
+    });
+    if (filt.length) {
+      q[send.filters || 'filters'] = JSON.stringify(prm.filters);
+    }
+    var pairs = Object.keys(q).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(q[k] == null ? '' : q[k]);
+    });
+    if (!pairs.length) {
+      return base;
+    }
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + pairs.join('&');
+  };
+
+  /**
+   * 一个请求周期的实现：`o.data.load` 的默认来源，返回 `{ rows, total }`。
+   *
+   * 三件事按顺序：拼地址 → 发请求（`ajaxRequestFunc` 优先，否则 `data.load@1`）→
+   * 解响应（`ajaxResponse` 优先，否则按 `paginationDataReceived` 取字段名）。
+   * GET 时参数走 query；其余方法走 body，免得后端两种都要写。
+   * @param {Object} p 取数参数
+   * @returns {Promise} `{ rows, total }`
+   */
+  Grid.prototype._ajaxLoad = function (p) {
+    var o = this.o;
+    var prm = p || {};
+    var cfgIn = Object.assign({}, o.ajaxConfig || {});
+    var method = String(cfgIn.method || 'GET').toUpperCase();
+    // 非 GET 时把分页/排序参数塞进 body，query 只留 ajaxParams 里显式的
+    var full = this.getAjaxUrl(prm);
+    var url = full;
+    var config = Object.assign({}, cfgIn);
+    if (method !== 'GET' && method !== 'HEAD') {
+      var qs = full.indexOf('?');
+      url = qs >= 0 ? full.slice(0, qs) : full;
+      var obj = {};
+      if (qs >= 0) {
+        full.slice(qs + 1).split('&').forEach(function (kv) {
+          var i = kv.indexOf('=');
+          var k = decodeURIComponent(i >= 0 ? kv.slice(0, i) : kv);
+          obj[k] = i >= 0 ? decodeURIComponent(kv.slice(i + 1)) : '';
+        });
+      }
+      config.body = Object.assign(obj, o.ajaxConfig && o.ajaxConfig.body ? o.ajaxConfig.body : {});
+    }
+    config.method = method;
+    if (o.ajaxRequesting) {
+      o.ajaxRequesting(url, prm);
+    }
+    var req = o.ajaxRequestFunc
+      ? Promise.resolve(o.ajaxRequestFunc(url, config, prm))
+      : UI.ext('data.load@1')(url, config);
+    return Promise.resolve(req).then(function (res) {
+      if (o.ajaxResponse) {
+        var r = o.ajaxResponse(url, prm, res);
+        return Array.isArray(r) ? { rows: r, total: r.length } : (r || { rows: [], total: 0 });
+      }
+      var recv = o.paginationDataReceived || {};
+      if (Array.isArray(res)) {
+        return { rows: res, total: res.length };
+      }
+      var list = res ? res[recv.data || 'data'] : [];
+      if (!Array.isArray(list) && res && Array.isArray(res.rows)) {
+        list = res.rows;
+      }
+      var total = res ? res[recv.total || 'total'] : 0;
+      // 后端只给"最后一页"时反推总数：Tabulator 的 last_page 口径
+      if (typeof total !== 'number' && res && typeof res[recv.lastPage || 'last_page'] === 'number') {
+        total = res[recv.lastPage || 'last_page'] * (prm.size || this._size || 20);
+      }
+      var rows = Array.isArray(list) ? list : [];
+      return { rows: rows, total: typeof total === 'number' ? total : rows.length };
+    });
+  };
+
+  /**
    * 整体换数据。
-   * @param {Array} rows 行数组
+   *
+   * 三个入口共用一个方法（Tabulator 也是这么分的，旧代码平移不用改调用）：
+   * `setData()` 无参 = 按当前参数重载一次；`setData(url)` = 换数据源再重载；
+   * `setData(rows, total)` = 直接灌数组。
+   * @param {Array|string} [rows] 行数组，或数据地址
    * @param {number} [total] 总条数（服务端分页用），不给按行数算
    * @returns {Grid} this
    */
   Grid.prototype.setData = function (rows, total) {
+    if (typeof rows === 'string') {
+      this.o.ajaxURL = rows;
+      if (!(this.o.data && this.o.data.load)) {
+        var self0 = this;
+        this.o.data = Object.assign({}, this.o.data, {
+          load: function (p) {
+            return self0._ajaxLoad(p);
+          }
+        });
+      }
+      this.reload();
+      return this;
+    }
+    if (rows === undefined && this.o.data && this.o.data.load) {
+      this.reload();
+      return this;
+    }
     this.rows = Array.isArray(rows) ? rows : [];
     // 换了一批数据，旧行对象已经不在表里，撤销改回去也没有意义
     this.clearHistory();
@@ -4120,7 +4299,22 @@
       { name: 'colLetter', type: 'boolean', required: false, desc: '表头列字母 A/B/C，默认关' },
       { name: 'dupKey', type: 'string', required: false, desc: '标重复的字段名，值出现多次就标红' },
       { name: 'storageKey', type: 'string', required: false, desc: '列偏好持久化键名（宽、序、藏），默认关' },
-      { name: 'colMenu', type: 'boolean', required: false, desc: '右键表头出列菜单，默认开；要 menu 控件' }
+      { name: 'colMenu', type: 'boolean', required: false, desc: '右键表头出列菜单，默认开；要 menu 控件' },
+      { name: 'tooltips', type: 'boolean', required: false, desc: '格子被截断时补悬浮提示（默认开）；列上可给 tooltip / headerTooltip 覆盖' },
+      { name: 'ajaxURL', type: 'string', required: false, desc: '数据地址（字符串或函数），给了就跑远程，内部等价于 data.load' },
+      { name: 'ajaxParams', type: 'object', required: false, desc: '固定查询参数，拼在地址后面' },
+      { name: 'ajaxConfig', type: 'object', required: false,
+        desc: '{method, headers, body, credentials}，非 GET 时参数走 body' },
+      { name: 'ajaxResponse', type: 'function', required: false,
+        desc: 'function(url, params, res)：自己把响应解成行数组或 {rows, total}' },
+      { name: 'ajaxRequestFunc', type: 'function', required: false,
+        desc: 'function(url, config, params)：换掉默认请求，返回 Promise' },
+      { name: 'ajaxRequesting', type: 'function', required: false,
+        desc: 'function(url, params)：发请求前的钩子' },
+      { name: 'paginationDataSent', type: 'object', required: false,
+        desc: '远程分页的参数名映射 {page, size, sorters, filters, q}' },
+      { name: 'paginationDataReceived', type: 'object', required: false,
+        desc: '远程分页的响应字段映射 {data, total, lastPage}' }
     ];
   };
 
@@ -4131,13 +4325,17 @@
     defs: {
       columns: [], height: '100%', rowHeight: 32, selectable: 'none', rowKey: '',
       paging: null, data: null, tree: null, filterRow: false, reorder: true,
-      rowDrag: false, rowNo: true, colLetter: false, dupKey: '', storageKey: '', colMenu: true
+      rowDrag: false, rowNo: true, colLetter: false, dupKey: '', storageKey: '', colMenu: true,
+      tooltips: true, ajaxURL: '', ajaxParams: null, ajaxConfig: null, ajaxResponse: null,
+      ajaxRequestFunc: null, ajaxRequesting: null, paginationDataSent: null, paginationDataReceived: null
     },
     events: [{ key: 'rowclick', label: '点行' }, { key: 'select', label: '选择改变' }, { key: 'sort', label: '排序' },
       { key: 'change', label: '数据改变' }, { key: 'load', label: '数据加载' }, { key: 'rowmove', label: '拖行' },
       { key: 'colmove', label: '列移位' }, { key: 'resize', label: '列宽改变' },
       { key: 'columnhide', label: '藏列' }, { key: 'columnshow', label: '放列' },
-      { key: 'colmenu', label: '表头右键（可拦）' }]
+      { key: 'colmenu', label: '表头右键（可拦）' },
+      { key: 'dataLoading', label: '开始取数' }, { key: 'dataLoaded', label: '取数完成' },
+      { key: 'dataLoadError', label: '取数失败' }]
   });
 
   UI.selfTest.extend('grid: 排序、选择、虚拟滚动', function () {

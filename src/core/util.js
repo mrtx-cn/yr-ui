@@ -403,8 +403,8 @@
     return key;
   });
 
-  UI._def('data.load@1', function (url) {
-    return UI._defLoad(url);
+  UI._def('data.load@1', function (url, opts) {
+    return UI._defLoad(url, opts);
   });
 
   UI._def('icon.get@1', function (name) {
@@ -429,12 +429,48 @@
    * @param {string} url 地址
    * @returns {Promise<Object>} 解析后的 JSON
    */
-  UI._defLoad = function (url) {
+  /**
+   * 默认取数实现：GET 一份 JSON。
+   *
+   * 第二参数是 `fetch` 的 init 子集（`method` / `headers` / `body` / `credentials` / `mode`），
+   * 给表格的 `ajaxURL` 用——后端要 POST、要带 token 头时，不用各自再写一份 XHR。
+   * `body` 给对象就按 JSON 提交并补 `Content-Type`；给字符串原样发。
+   * @param {string} url 地址
+   * @param {Object} [opts] 请求参数
+   * @returns {Promise<*>} 解析后的 JSON
+   */
+  UI._defLoad = function (url, opts) {
     if (global.location && global.location.protocol === 'file:') {
       return Promise.reject(new Error('[YRUI] file:// 下取不到 ' + url
         + '，请注入 __YRU_DATA__ 或替换 data.load@1'));
     }
-    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
+    var init = { headers: { Accept: 'application/json' } };
+    if (opts) {
+      if (opts.method) {
+        init.method = String(opts.method).toUpperCase();
+      }
+      if (opts.headers) {
+        init.headers = Object.assign(init.headers, opts.headers);
+      }
+      if (opts.body !== undefined && opts.body !== null) {
+        if (typeof opts.body === 'string') {
+          init.body = opts.body;
+        } else {
+          init.body = JSON.stringify(opts.body);
+          // 只在自己补了 Content-Type 时才加，业务传了就不动它
+          if (!init.headers['Content-Type'] && !init.headers['content-type']) {
+            init.headers['Content-Type'] = 'application/json';
+          }
+        }
+      }
+      if (opts.credentials) {
+        init.credentials = opts.credentials;
+      }
+      if (opts.mode) {
+        init.mode = opts.mode;
+      }
+    }
+    return fetch(url, init).then(function (res) {
       if (!res.ok) {
         var err = new Error('[YRUI] HTTP ' + res.status + '：' + url);
         err.status = res.status;

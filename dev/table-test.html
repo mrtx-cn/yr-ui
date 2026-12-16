@@ -81,6 +81,9 @@
   #c-remote {
     height: calc(var(--yr-space-6) * 10);
   }
+  #c-ajax {
+    height: calc(var(--yr-space-6) * 8);
+  }
   #c-fmt {
     height: calc(var(--yr-space-6) * 9);
   }
@@ -158,6 +161,12 @@
 
 <div class="box" id="b-remote">
   <div id="c-remote"></div>
+</div>
+
+<h2 id="h-ajax">声明式取数（ajaxURL · 参数名映射 · POST 走 body）</h2>
+
+<div class="box" id="b-ajax">
+  <div id="c-ajax"></div>
 </div>
 
 <h2 id="h-page">分页器（pagebar）</h2>
@@ -410,6 +419,47 @@
         say('翻页：第 ' + e.detail.page + ' 页，每页 ' + e.detail.size + ' 条');
       });
 
+      // 声明式取数：ajaxURL + 参数名映射 + 把请求换成桩（这里没有后端，桩按约定回数据）。
+      // 真项目里这一段只写 ajaxURL / ajaxConfig，其余交给 data.load@1（fetch）。
+      var ajaxSeen = { url: '', cfg: null, count: 0 };
+      var ga = new UI.grid('#c-ajax', {
+        columns: [
+          { field: 'code', title: '编号', width: 130, frozen: 'left' },
+          { field: 'name', title: '名称', minWidth: 160 },
+          { field: 'qty', title: '数量', width: 90, type: 'num', align: 'right' }
+        ],
+        rowHeight: 32,
+        paging: { size: 10 },
+        ajaxURL: '/api/goods',
+        ajaxParams: { tenant: 'mrtx' },
+        paginationDataSent: { page: 'p', size: 'n' },
+        paginationDataReceived: { data: 'list', total: 'count' },
+        ajaxRequesting: function (url) {
+          ajaxSeen.url = url;
+        },
+        ajaxRequestFunc: function (url, cfg, p) {
+          ajaxSeen.count += 1;
+          ajaxSeen.url = url;
+          ajaxSeen.cfg = cfg;
+          var all = [];
+          for (var i = 1; i <= 26; i++) {
+            all.push({ code: 'G-' + (i < 10 ? '0' + i : i), name: '货物 ' + i, qty: i * 2 });
+          }
+          var from = (p.page - 1) * p.size;
+          return new Promise(function (res) {
+            setTimeout(function () {
+              res({ list: all.slice(from, from + p.size), count: all.length });
+            }, 120);
+          });
+        }
+      });
+      ga.on('dataLoaded', function (e) {
+        say('声明式取数完成：' + (e.detail.rows || []).length + ' 行 / 共 ' + e.detail.total);
+      });
+      ga.on('dataLoadError', function (e) {
+        say('声明式取数失败：' + ((e.detail.error && e.detail.error.message) || ''));
+      });
+
       var gxRows = [
         { id: 'x1', batch: 'A1', name: '来料检验记录', note: '二号仓', qty: 12 },
         { id: 'x2', batch: 'A1', name: '首件确认单', note: '一号仓', qty: 3 },
@@ -525,7 +575,8 @@
       });
 
       window.__t = {
-        pb: pb, g: g, gt: gt, gr: gr, gx: gx, gf: gf, gg: gg, ROWS: ROWS
+        pb: pb, g: g, gt: gt, gr: gr, gx: gx, gf: gf, gg: gg, ROWS: ROWS,
+        ga: ga, ajaxSeen: ajaxSeen
       };
 
       // 列菜单与列偏好：单独一张表，storageKey 每次换——判据要干净的 localStorage，
@@ -565,8 +616,8 @@
       }
       // 截图用：?only=tree 只留一块（headless 只截视口原点），?expand=1 展开树形第一枝
       if (qs.get('only')) {
-        ['h-grid', 'h-extra', 'h-fmt', 'h-grp', 'h-col', 'h-tree', 'h-remote', 'h-page', 'r-tool', 'b-grid', 'b-extra',
-          'b-fmt', 'b-grp', 'b-col', 'b-tree', 'b-remote', 'b-page'].forEach(function (id) {
+        ['h-grid', 'h-extra', 'h-fmt', 'h-grp', 'h-col', 'h-tree', 'h-remote', 'h-ajax', 'h-page', 'r-tool', 'b-grid', 'b-extra',
+          'b-fmt', 'b-grp', 'b-col', 'b-tree', 'b-remote', 'b-ajax', 'b-page'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el && id.indexOf(qs.get('only')) < 0) {
             el.hidden = true;
@@ -1558,6 +1609,73 @@
       }, 'true');
       G().showColumn('memo');
       bcol.style.width = bcolKeep;
+
+      // ---- 声明式取数（ajaxURL）----
+      var A = window.__t.ga;
+      var aseen = window.__t.ajaxSeen;
+      await new Promise(function (r) {
+        setTimeout(r, 700);
+      });
+      one('ajaxURL：分页参数按映射改名，行与总数都进来了', function () {
+        return aseen.url + '/' + A.getData().length + '/' + A.getTotal();
+      }, '/api/goods?tenant=mrtx&p=1&n=10/10/26');
+      one('翻页：参数跟着走（p 换页号）', function () {
+        A.setPage(2);
+        return aseen.url;
+      }, '/api/goods?tenant=mrtx&p=2&n=10');
+      await new Promise(function (r) {
+        setTimeout(r, 400);
+      });
+      one('第 2 页数据落进来', function () {
+        return A.getData().length + '/' + A.getPage();
+      }, '10/2');
+      one('POST 时参数走 body，地址不再背 query', function () {
+        A.o.ajaxConfig = { method: 'POST' };
+        A.setPage(1);
+        var cfg = aseen.cfg;
+        A.o.ajaxConfig = null;
+        return aseen.url + '/' + (cfg ? cfg.method : '?') + '/' +
+          (cfg && cfg.body ? Object.keys(cfg.body).sort().join(',') : 'none');
+      }, '/api/goods/POST/n,p,tenant');
+
+      // ---- 悬浮提示（tooltip / headerTooltip）----
+      var th = document.createElement('div');
+      th.style.cssText = 'width:420px;height:120px';
+      document.body.appendChild(th);
+      var tg = new UI.grid(th, {
+        columns: [
+          { field: 'code', title: '编号', width: 90, headerTooltip: '货号：仓库里的唯一编号' },
+          { field: 'memo', title: '备注', width: 60, tooltip: function (c) { return 'T:' + c.value; } },
+          { field: 'note', title: '说明', width: 60 }
+        ],
+        rowHeight: 30,
+        data: [{
+          code: 'A',
+          memo: '这一段很长很长很长很长',
+          note: '这一段也很长很长很长很长很长很长很长很长很长很长很长很长很长很长'
+        }]
+      });
+      var tvs = th.querySelectorAll('.yr-grid__tv');
+      tvs[1].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      tvs[2].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      one('列上 tooltip 函数：给什么显示什么，不看有没有被裁', function () {
+        return tvs[1].title;
+      }, 'T:这一段很长很长很长很长');
+      one('headerTooltip 覆盖表头默认的标题兜底', function () {
+        return th.querySelector('.yr-grid__hc[data-f="code"] .yr-grid__ht').title;
+      }, '货号：仓库里的唯一编号');
+      one('没给 tooltip 的列：真被截断才补 title', function () {
+        return tvs[2].title ? '有' : '无';
+      }, '有');
+      one('tooltips:false 时不再补 title', function () {
+        tg.o.tooltips = false;
+        tvs[2].title = '';
+        tvs[2].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        tg.o.tooltips = true;
+        return tvs[2].title || '空';
+      }, '空');
+      tg.destroy();
+      th.remove();
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {
