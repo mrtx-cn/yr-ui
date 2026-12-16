@@ -3,7 +3,7 @@
  * @control     grid
  * @name        数据表格
  * @group       表格
- * @dep         core,util,skin,input,combo,date
+ * @dep         core,util,skin,input,combo,date,menu
  * @size-budget 60 11.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
@@ -342,6 +342,7 @@
       groupStartOpen: true,
       flex: true,
       storageKey: '',
+      colMenu: true,
       maxRender: 300,
       maxRows: 200000,
       history: 100
@@ -383,8 +384,12 @@
     this.disp = [];
     this._gmap = new Map();
     this._gagg = null;
+    // 列偏好（宽、序、藏）先读出来再建列：藏着的列压根不进 cols，表头跨度才不会算错
+    this._hidden = new Set();
+    this._pref = { w: {}, o: [], h: [] };
+    this._readPrefs();
     this._buildCols();
-    this._loadWidths();
+    this._applyPrefs();
     this.mount();
     this._bind();
     if (this.o.data && this.o.data.load) {
@@ -421,14 +426,23 @@
   Grid.prototype._buildCols = function () {
     var leaves = [];
     var maxDepth = 1;
+    var hidden = this._hidden;
     var walk = function (list, depth) {
       var nodes = [];
       var span = 0;
       list.forEach(function (c) {
         if (c.children && c.children.length) {
           var sub = walk(c.children, depth + 1);
+          // 整组都被藏了就整条拿掉，不留一个没有子列的组头空壳
+          if (!sub.span) {
+            return;
+          }
           nodes.push({ title: c.title, depth: depth, kids: sub.nodes, span: sub.span, group: true });
           span += sub.span;
+          return;
+        }
+        // 藏起来的列不进树：叶子、宽度、固定偏移、每行格子全都按这个数组算
+        if (hidden.has(c.field)) {
           return;
         }
         var col = Object.assign({}, c);
@@ -639,6 +653,10 @@
         return;
       }
       self.sort(col.field, null, e.shiftKey);
+    });
+    // 右键表头出列菜单：升序 / 降序 / 自适应宽 / 隐藏本列 / 清排序
+    cell.addEventListener('contextmenu', function (e) {
+      self._colMenu(e, col);
     });
     if (!col._sel && col.reorder !== false && o.reorder) {
       cell.addEventListener('pointerdown', function (e) {
@@ -3265,6 +3283,7 @@
     }
     this._applyWidths();
     this.render(true);
+    this._savePrefs();
     emit(this, 'colmove', { field: col.field, to: at });
   };
 
@@ -3506,7 +3525,7 @@
     var up = function () {
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
-      self._saveWidths();
+      self._savePrefs();
       emit(self, 'resize', { field: col.field, width: col._w });
     };
     document.addEventListener('pointermove', move);
@@ -3532,59 +3551,271 @@
     col._w = Math.max(col.minWidth || MINW, Math.ceil(w) + 32 + (this.o.tree ? 24 : 0));
     this._applyWidths();
     this._renderRows(true);
-    this._saveWidths();
+    this._savePrefs();
     emit(this, 'resize', { field: col.field, width: col._w });
   };
 
   /**
-   * 列宽落盘（只在给了 `storageKey` 时存，默认关）。
+   * 列偏好落盘（宽、序、藏三样一起，只在给了 `storageKey` 时存，默认关）。
+   * 老格式是纯 `{ field: width }`，读的时候按"值是不是数字"分流，升级一次不会把列宽全丢。
    * @returns {void}
    */
-  Grid.prototype._saveWidths = function () {
+  Grid.prototype._savePrefs = function () {
     if (!this.o.storageKey) {
       return;
     }
-    var out = {};
+    var w = {};
+    var order = [];
     this.cols.forEach(function (c) {
-      if (!c._sel) {
-        out[c.field] = Math.round(c._w);
+      if (c._sel || c._no) {
+        return;
       }
+      w[c.field] = Math.round(c._w);
+      order.push(c.field);
     });
+    var out = { v: 2, w: w, o: order, h: Array.from(this._hidden) };
     try {
-      localStorage.setItem('yrui.grid.' + this.o.storageKey, JSON.stringify(out)); // yr-style-ok JS09 仅存列宽
+      localStorage.setItem('yrui.grid.' + this.o.storageKey, JSON.stringify(out)); // yr-style-ok JS09 列偏好只走本地
     } catch (e) {
       return;
     }
   };
 
   /**
-   * 读回列宽。
+   * 读列偏好（宽、序、藏）。必须在 `_buildCols()` 之前调——藏着的列压根不该进列树。
    * @returns {void}
    */
-  Grid.prototype._loadWidths = function () {
+  Grid.prototype._readPrefs = function () {
+    var self = this;
     if (!this.o.storageKey) {
       return;
     }
     var raw = null;
     try {
-      raw = localStorage.getItem('yrui.grid.' + this.o.storageKey); // yr-style-ok JS09 仅存列宽
+      raw = localStorage.getItem('yrui.grid.' + this.o.storageKey); // yr-style-ok JS09 列偏好只走本地
     } catch (e) {
       return;
     }
     if (!raw) {
       return;
     }
-    var map;
+    var obj;
     try {
-      map = JSON.parse(raw);
+      obj = JSON.parse(raw);
     } catch (e) {
       return;
     }
-    this.cols.forEach(function (c) {
-      if (map[c.field]) {
-        c._w = Math.max(c.minWidth || MINW, Number(map[c.field]) || c._w);
+    if (!obj || typeof obj !== 'object') {
+      return;
+    }
+    // v2 之前只存 { field: width }：按"有 v 字段"分流，老用户升级不会丢列宽
+    this._pref = obj.v === 2
+      ? { w: obj.w || {}, o: obj.o || [], h: obj.h || [] }
+      : { w: obj, o: [], h: [] };
+    (this._pref.h || []).forEach(function (f) {
+      if (typeof f === 'string') {
+        self._hidden.add(f);
       }
     });
+  };
+
+  /**
+   * 应用列偏好：宽度、同组内的列序。列序只在"整层都是可排的叶子"时动，
+   * 分组层整层不动——换组的跨度结构保住，只换组内的先后。
+   * @returns {void}
+   */
+  Grid.prototype._applyPrefs = function () {
+    var self = this;
+    this.cols.forEach(function (c) {
+      var w = self._pref.w[c.field];
+      if (w) {
+        c._w = Math.max(c.minWidth || MINW, Number(w) || c._w);
+      }
+    });
+    var rank = new Map();
+    (this._pref.o || []).forEach(function (f, i) {
+      rank.set(f, i);
+    });
+    if (!rank.size) {
+      return;
+    }
+    var walk = function (nodes) {
+      nodes.forEach(function (n) {
+        if (!n.leaf) {
+          walk(n.kids);
+        }
+      });
+      var movable = [];
+      nodes.forEach(function (n) {
+        if (n.leaf && rank.has(n.col.field)) {
+          movable.push(n);
+        }
+      });
+      if (movable.length < 2) {
+        return;
+      }
+      movable.sort(function (a, b) {
+        return rank.get(a.col.field) - rank.get(b.col.field);
+      });
+      var k = 0;
+      nodes.forEach(function (n, i) {
+        if (n.leaf && rank.has(n.col.field)) {
+          nodes[i] = movable[k];
+          k += 1;
+        }
+      });
+    };
+    walk(this.head);
+    this._reindexCols();
+  };
+
+  /**
+   * 藏一列（序号列与勾选列不参与）。最后一列不许藏——全藏光表头成一条空带。
+   * @param {string} field 字段
+   * @returns {Grid} this
+   */
+  Grid.prototype.hideColumn = function (field) {
+    var hit = false;
+    this.cols.forEach(function (c) {
+      if (c.field === field && !c._sel && !c._no) {
+        hit = true;
+      }
+    });
+    if (!hit || this.cols.length <= 1) {
+      return this;
+    }
+    this._hidden.add(field);
+    this._rebuildCols();
+    this._savePrefs();
+    emit(this, 'columnhide', { field: field });
+    return this;
+  };
+
+  /**
+   * 放开一列。
+   * @param {string} field 字段
+   * @returns {Grid} this
+   */
+  Grid.prototype.showColumn = function (field) {
+    if (!this._hidden.has(field)) {
+      return this;
+    }
+    this._hidden.delete(field);
+    this._rebuildCols();
+    this._savePrefs();
+    emit(this, 'columnshow', { field: field });
+    return this;
+  };
+
+  /**
+   * 现在看得见的数据列（序号列与勾选列不算）。
+   * @returns {Array<string>} 字段名
+   */
+  Grid.prototype.getVisibleCols = function () {
+    return this.cols.filter(function (c) {
+      return !c._sel && !c._no;
+    }).map(function (c) {
+      return c.field;
+    });
+  };
+
+  /**
+   * 藏/放列之后重建：列树、表头、筛选行、宽度、行格子全要跟着换。
+   * 宽度先存一份——`_buildCols` 会把 `_w` 重置回列定义里的初值。
+   * @returns {void}
+   */
+  Grid.prototype._rebuildCols = function () {
+    var keep = {};
+    this.cols.forEach(function (c) {
+      keep[c.field] = c._w;
+    });
+    this._buildCols();
+    this.cols.forEach(function (c) {
+      if (keep[c.field]) {
+        c._w = keep[c.field];
+      }
+    });
+    this._renderHead();
+    if (this.filterEl) {
+      this._renderFilter();
+    }
+    this._applyWidths();
+    this.render(true);
+  };
+
+  /**
+   * 表头右键菜单：升序、降序、自适应宽度、隐藏本列、清除排序。
+   * 要 `menu` 控件（`@dep` 里写着）；包里没装就静默不弹，排序与拖宽照常。
+   * @param {MouseEvent} e 事件
+   * @param {Object} col 列
+   * @returns {void}
+   */
+  Grid.prototype._colMenu = function (e, col) {
+    var Menu = UI.menu;
+    var o = this.o;
+    if (!o.colMenu || col._no || col._sel) {
+      return;
+    }
+    if (!Menu) {
+      if (!this._menuWarned && global.console) {
+        this._menuWarned = true;
+        UI.ext('log@1')('warn', 'grid：列菜单要 menu 控件，当前包里没有——右键不弹，排序与拖宽照常');
+      }
+      return;
+    }
+    e.preventDefault();
+    var self = this;
+    var cur = null;
+    this._sort.forEach(function (s) {
+      if (s.field === col.field) {
+        cur = s.dir;
+      }
+    });
+    var title = col.title || col.field;
+    var items = [
+      { id: 'asc', text: (cur === 'asc' ? '✓ ' : '') + '按「' + title + '」升序' },
+      { id: 'desc', text: (cur === 'desc' ? '✓ ' : '') + '按「' + title + '」降序' },
+      { divider: true },
+      { id: 'fit', text: '自适应本列宽度' },
+      { id: 'hide', text: '隐藏本列' },
+      { divider: true },
+      { id: 'nosort', text: '清除排序', disabled: !this._sort.length }
+    ];
+    if (!this._menu) {
+      this._menu = new Menu({ items: items });
+      // 菜单选中的载荷在 detail 里（CustomEvent），不是事件对象自己的属性
+      this._menu.on('select', function (ev) {
+        self._menuPick((ev.detail || {}).id);
+      });
+    } else {
+      this._menu.setItems(items);
+    }
+    // 菜单只有一个实例，点的是哪一列得记在实例上——闭包里抓 col 会一直用第一次那一列
+    this._menuCol = col;
+    this._menu.openAt(e.clientX, e.clientY);
+  };
+
+  /**
+   * 列菜单的落点。
+   * @param {string} id 菜单项 id
+   * @returns {void}
+   */
+  Grid.prototype._menuPick = function (id) {
+    var col = this._menuCol;
+    if (!col) {
+      return;
+    }
+    if (id === 'asc') {
+      this.sort(col.field, 'asc');
+    } else if (id === 'desc') {
+      this.sort(col.field, 'desc');
+    } else if (id === 'fit') {
+      this._autoFit(col);
+    } else if (id === 'hide') {
+      this.hideColumn(col.field);
+    } else if (id === 'nosort') {
+      this.clearSort();
+    }
   };
 
   /**
@@ -3874,7 +4105,8 @@
       { name: 'rowNo', type: 'boolean', required: false, desc: '序号列（跨页连续），默认开' },
       { name: 'colLetter', type: 'boolean', required: false, desc: '表头列字母 A/B/C，默认关' },
       { name: 'dupKey', type: 'string', required: false, desc: '标重复的字段名，值出现多次就标红' },
-      { name: 'storageKey', type: 'string', required: false, desc: '列宽持久化键名，默认关' }
+      { name: 'storageKey', type: 'string', required: false, desc: '列偏好持久化键名（宽、序、藏），默认关' },
+      { name: 'colMenu', type: 'boolean', required: false, desc: '右键表头出列菜单，默认开；要 menu 控件' }
     ];
   };
 
@@ -3885,10 +4117,12 @@
     defs: {
       columns: [], height: '100%', rowHeight: 32, selectable: 'none', rowKey: '',
       paging: null, data: null, tree: null, filterRow: false, reorder: true,
-      rowDrag: false, rowNo: true, colLetter: false, dupKey: '', storageKey: ''
+      rowDrag: false, rowNo: true, colLetter: false, dupKey: '', storageKey: '', colMenu: true
     },
     events: [{ key: 'rowclick', label: '点行' }, { key: 'select', label: '选择改变' }, { key: 'sort', label: '排序' },
-      { key: 'change', label: '数据改变' }, { key: 'load', label: '数据加载' }, { key: 'rowmove', label: '拖行' }]
+      { key: 'change', label: '数据改变' }, { key: 'load', label: '数据加载' }, { key: 'rowmove', label: '拖行' },
+      { key: 'colmove', label: '列移位' }, { key: 'resize', label: '列宽改变' },
+      { key: 'columnhide', label: '藏列' }, { key: 'columnshow', label: '放列' }]
   });
 
   UI.selfTest.extend('grid: 排序、选择、虚拟滚动', function () {

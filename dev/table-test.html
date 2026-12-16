@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../src/form/combo.css">
 <link rel="stylesheet" href="../src/form/date.css">
 <link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/container/menu.css">
 <link rel="stylesheet" href="../src/table/pagebar.css">
 <link rel="stylesheet" href="../src/table/grid.css">
 <link rel="stylesheet" href="../src/table/gridreport.css">
@@ -141,6 +142,12 @@
   <div id="c-grp"></div>
 </div>
 
+<h2 id="h-col">列菜单与列偏好（右键表头 · 宽/序/藏落盘）</h2>
+
+<div class="box" id="b-col">
+  <div id="c-col"></div>
+</div>
+
 <h2 id="h-tree">树形表格（异步子节点）</h2>
 
 <div class="box" id="b-tree">
@@ -172,6 +179,7 @@
 <script src="../src/form/combo.js"></script>
 <script src="../src/form/date.js"></script>
 <script src="../src/form/check.js"></script>
+<script src="../src/container/menu.js"></script>
 <script src="../src/table/pagebar.js"></script>
 <script src="../src/container/dialog.js"></script>
 <script src="../src/table/grid.js"></script>
@@ -520,13 +528,45 @@
         pb: pb, g: g, gt: gt, gr: gr, gx: gx, gf: gf, gg: gg, ROWS: ROWS
       };
 
+      // 列菜单与列偏好：单独一张表，storageKey 每次换——判据要干净的 localStorage，
+      // 又不能把上一轮的痕迹带进下一轮
+      var COLKEY = 'coltest' + Date.now();
+
+      /**
+       * 建那张用来测列偏好的表。判据里要反复重建（读回偏好这一类的动作只能在建表时发生）。
+       * @returns {Object} 表格实例
+       */
+      function makeColGrid() {
+        return new UI.grid('#c-col', {
+          columns: [
+            { field: 'code', title: '编号', width: 90 },
+            { field: 'name', title: '名称', minWidth: 120 },
+            { field: 'qty', title: '数量', width: 100, type: 'num' },
+            { field: 'memo', title: '备注', minWidth: 140 }
+          ],
+          rowKey: 'id',
+          rowHeight: 32,
+          storageKey: COLKEY,
+          data: [
+            { id: 1, code: 'A-01', name: '密封圈 A', qty: 10, memo: '常用' },
+            { id: 2, code: 'A-02', name: '钢圈', qty: 30, memo: '加急——客户要求周五前送到宜昌港并装船' },
+            { id: 3, code: 'A-03', name: '轴套', qty: 20, memo: '' }
+          ]
+        });
+      }
+
+      var gc = makeColGrid();
+      window.__t.gc = gc;
+      window.__t.makeColGrid = makeColGrid;
+      window.__t.COLKEY = COLKEY;
+
       if (qs.get('selftest') === '1') {
         setTimeout(runChecks, 1800);
       }
       // 截图用：?only=tree 只留一块（headless 只截视口原点），?expand=1 展开树形第一枝
       if (qs.get('only')) {
-        ['h-grid', 'h-extra', 'h-fmt', 'h-grp', 'h-tree', 'h-remote', 'h-page', 'r-tool', 'b-grid', 'b-extra',
-          'b-fmt', 'b-grp', 'b-tree', 'b-remote', 'b-page'].forEach(function (id) {
+        ['h-grid', 'h-extra', 'h-fmt', 'h-grp', 'h-col', 'h-tree', 'h-remote', 'h-page', 'r-tool', 'b-grid', 'b-extra',
+          'b-fmt', 'b-grp', 'b-col', 'b-tree', 'b-remote', 'b-page'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el && id.indexOf(qs.get('only')) < 0) {
             el.hidden = true;
@@ -538,6 +578,16 @@
         if (tw0) {
           tw0.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         }
+      }
+      // 截图用：?menu=1 开局就把列菜单摊开（headless 没法右键）。
+      // 延一口气再弹：截图前那次视口 resize 会触发菜单自己的"滚/缩放就关"，太早弹会被关掉
+      if (qs.get('menu') === '1') {
+        setTimeout(function () {
+          var mh = document.querySelector('#c-col .yr-grid__hc[data-f="memo"]');
+          if (mh) {
+            mh.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 150 }));
+          }
+        }, 1200);
       }
       if (qs.get('y')) {
         setTimeout(function () {
@@ -1379,6 +1429,88 @@
         var a = JSON.parse(gg.exportJson());
         return a.length + '/' + Object.keys(a[0]).join(',') + '/' + a[0].qty;
       }, '5/dept,name,qty,amount/10');
+
+      // ---- 列菜单与列偏好（gc）----
+      var G = function () {
+        return window.__t.gc;
+      };
+      var cq = function (sel) {
+        return document.querySelector('#c-col ' + sel);
+      };
+      var ctx = function (field) {
+        var h = cq('.yr-grid__hc[data-f="' + field + '"]');
+        h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 60, clientY: 60 }));
+        return document.querySelector('.yr-menu.is-open');
+      };
+      var remake = function () {
+        var old = window.__t.gc;
+        if (old) {
+          old.destroy();
+        }
+        window.__t.gc = window.__t.makeColGrid();
+        return window.__t.gc;
+      };
+
+      one('右键表头弹出列菜单，第一项带列名', function () {
+        var mn = ctx('qty');
+        var first = mn ? mn.querySelector('.yr-menu__it') : null;
+        return (!!mn) + '/' + (first ? first.textContent : '');
+      }, 'true/按「数量」升序');
+      one('点「降序」：按该列从大到小，菜单自己收起来', function () {
+        document.querySelector('.yr-menu.is-open .yr-menu__it[data-id="desc"]').click();
+        return (document.querySelector('.yr-menu.is-open') === null) + '/' + G().getData()[0].qty + '/' +
+          G().getSort()[0].dir;
+      }, 'true/30/desc');
+      one('已按本列降序时，菜单里那一项前面打勾', function () {
+        var mn = ctx('qty');
+        var txt = mn.querySelector('.yr-menu__it[data-id="desc"]').textContent;
+        mn.querySelector('.yr-menu__it[data-id="nosort"]').click();
+        return txt.indexOf('✓ ') + '/' + G().getSort().length;
+      }, '0/0');
+      one('「自适应本列宽度」按内容撑开长文本列', function () {
+        var before = cq('.yr-grid__hc[data-f="memo"]').getBoundingClientRect().width;
+        var mn = ctx('memo');
+        mn.querySelector('.yr-menu__it[data-id="fit"]').click();
+        var after = cq('.yr-grid__hc[data-f="memo"]').getBoundingClientRect().width;
+        return (after > before) + '/' + (after > 200);
+      }, 'true/true');
+      one('「隐藏本列」：表头与数据行里都不再有这一列', function () {
+        var mn = ctx('memo');
+        mn.querySelector('.yr-menu__it[data-id="hide"]').click();
+        return (!cq('.yr-grid__hc[data-f="memo"]')) + '/' +
+          document.querySelectorAll('#c-col .yr-grid__td[data-f="memo"]').length;
+      }, 'true/0');
+      one('showColumn 放回来，列序回到原处', function () {
+        G().showColumn('memo');
+        return G().getVisibleCols().join(',');
+      }, 'code,name,qty,memo');
+      one('偏好落盘是 v2：宽、序、藏三样一起存', function () {
+        var raw = JSON.parse(localStorage.getItem('yrui.grid.' + window.__t.COLKEY));
+        return raw.v + '/' + (!!raw.w.name) + '/' + raw.o.join(',') + '/' + raw.h.length;
+      }, '2/true/code,name,qty,memo/0');
+      one('藏起来的列再建一次表也不出来', function () {
+        G().hideColumn('memo');
+        remake();
+        return document.querySelectorAll('#c-col .yr-grid__hc[data-f="memo"]').length + '/' +
+          G().getVisibleCols().length;
+      }, '0/3');
+      one('存的列序下次建表照样生效', function () {
+        // 先放列再写偏好：showColumn 自己会落一次盘，顺序反了会被它盖掉
+        G().showColumn('memo');
+        var raw = JSON.parse(localStorage.getItem('yrui.grid.' + window.__t.COLKEY));
+        raw.o = ['qty', 'code', 'name', 'memo'];
+        localStorage.setItem('yrui.grid.' + window.__t.COLKEY, JSON.stringify(raw));
+        remake();
+        return G().getVisibleCols().join(',');
+      }, 'qty,code,name,memo');
+      one('老格式（只有宽度的裸 map）照样读得回来', function () {
+        localStorage.setItem('yrui.grid.' + window.__t.COLKEY, JSON.stringify({ code: 77 }));
+        var g2 = remake();
+        var w = g2.cols.filter(function (c) {
+          return c.field === 'code';
+        })[0]._w;
+        return w + '/' + g2.getVisibleCols().length;
+      }, '77/4');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

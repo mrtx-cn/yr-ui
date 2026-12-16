@@ -23,7 +23,7 @@
     margin: 0 0 var(--yr-space-3);
     color: var(--yr-color-fg-weak);
   }
-  #c, #c2 {
+  #c, #c2, #c3 {
     height: calc(var(--yr-space-6) * 7);
     margin-bottom: var(--yr-space-3);
   }
@@ -143,8 +143,14 @@ window.onerror = function (m, s, l, c) {
     return (!!bf) + '/' + (bf ? bf.hidden : 'null');
   }, 'true/true');
 
-  one('选区、取值照常：满格选区、取到整页数据', function () {
-    g.setSelectable('cells');
+  one('没装 menu 控件：右键表头不弹菜单、不炸，左键排序照常', function () {
+    var h = document.querySelector('#c3 .yr-grid__hc[data-f="qty"]');
+    h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 30, clientY: 30 }));
+    var opened = document.querySelectorAll('.yr-menu').length;
+    h.click();
+    return opened + '/' + g3.getSort().length;
+  }, '0/1');
+  one('选区、取值照常：满格选区、取到整页数据', function () {    g.setSelectable('cells');
     g.selectAllCells();
     var r = g.getRange();
     var n = g.getRangeData().length;

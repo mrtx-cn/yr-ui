@@ -35,9 +35,9 @@
   "$commentTerserComments": "format.comments 在 JSON 里只能写字符串，minify.js 会把它转成正则；写成 \"^!\" 等价于 CLI 的 /^!/（保留 /*! 开头的 banner）。",
   "chunkWarnKB": 40,
   "chunkWarnOverrides": {
-    "grid": 56
+    "grid": 58
   },
-  "$commentChunkWarn": "单片告警线：超过就提示拆控件。chunkWarnOverrides 用来给个别天生就大的控件单独定线（grid 是基础格那一整套表格，已按「基础格 + 报表扩展片」拆过：`grid` 54.03、`gridreport` 5.48；56 这条线留给基础格继续长），键是控件 id、值是 KB。",
+  "$commentChunkWarn": "单片告警线：超过就提示拆控件。chunkWarnOverrides 用来给个别天生就大的控件单独定线（grid 是基础格那一整套表格，已按「基础格 + 报表扩展片」拆过：`grid` 57.1、`gridreport` 5.48；基础格已无可再拆的独立能力，58 这条线是「再长 1 KB 就得重新评估架构」的提示），键是控件 id、值是 KB。",
   "chunkFailOnBudget": true,
   "gzipLevel": "Optimal",
   "encoding": "utf8",
