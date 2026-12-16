@@ -384,6 +384,33 @@ foreach ($f in $jsTargets) {
     }
 }
 
+# ---------------- 皮肤档位契约：CSS 的选择器与 API 的档位必须是同一套 ----------------
+# 2026-12-16 踩过：预览页把档位写成 1.1 / 1.2 / 1.3，而 skin.css 只认 [data-yr-fscale="120"]，
+# 于是三个缩放档点了全无反应、页面上也不报错，只有肉眼能发现"点了没变"。
+# 这条把两边钉在一起：谁单方面改档位（CSS 少一档、JS 多一档），这里立刻红。
+$skinCssPath = Join-Path $root 'src\skin\skin.css'
+$skinJsPath = Join-Path $root 'src\skin\skin.js'
+if ((Test-Path -LiteralPath $skinCssPath) -and (Test-Path -LiteralPath $skinJsPath)) {
+    $cssVals = @([regex]::Matches([IO.File]::ReadAllText($skinCssPath, [Text.Encoding]::UTF8),
+            '\[data-yr-fscale="(\d+)"\]') | ForEach-Object { $_.Groups[1].Value })
+    $cssVals = @($cssVals | Sort-Object -Unique)
+    $jsText = [IO.File]::ReadAllText($skinJsPath, [Text.Encoding]::UTF8)
+    $mFs = [regex]::Match($jsText, 'FSCALES\s*=\s*\[([^\]]*)\]')
+    # 100 是默认档，CSS 里没有对应规则（不写属性即 100），比较时剔掉
+    $jsVals = @()
+    if ($mFs.Success) {
+        $jsVals = @([regex]::Matches($mFs.Groups[1].Value, '\d+') | ForEach-Object { $_.Value } |
+                Where-Object { $_ -ne '100' } | Sort-Object -Unique)
+    }
+    $cssSet = ($cssVals -join ',')
+    $jsSet = ($jsVals -join ',')
+    if (-not $mFs.Success -or $cssSet -ne $jsSet) {
+        $violations += "SKIN01 缩放档位两处不同：skin.css 选择器 [$cssSet] / skin.js FSCALES [100,$jsSet]"
+    } else {
+        Write-Host "皮肤档位契约：skin.css 与 skin.js 同为 $($cssVals.Count) 档（$cssSet，另加默认 100）" -ForegroundColor DarkGray
+    }
+}
+
 Write-Host ('-' * 62) -ForegroundColor DarkGray
 if ($violations.Count -gt 0) {
     Write-Host "风格自检失败：$fileCount 个文件 / $lineCount 行，$($violations.Count) 项违规" -ForegroundColor Red
