@@ -5,6 +5,15 @@
 ## [Unreleased]
 
 ### Added
+- **整条编辑器界面的字号可调：接框架 `--fscale`，四档 + 默认 120**（`editor\canvas.html`、`editor\canvas-page.js`、
+  `editor\panel.js`、`editor\layers.js`）。原来界面全是写死的 12 / 13 / 15px，用户一句"整个界面字体都太小了，
+  程序员都近视呀"。现在顶栏「界面」下拉给 标准 / 大 / 更大 / 特大（100 / 110 / 120 / 130），走的正是皮肤已有的
+  `UI.skin.setFScale`——`--yr-font-size-*` 与 `--yr-size-*` 全由 `--fscale` 派生，字号、控件高度、间距、右栏属性面板
+  的表单控件一起变，不自己造第二套缩放。编辑器自己的字号全部换成 `var(--yr-font-size-sm / base / lg)` 三个 token
+  （`canvas.html` 20 处、`panel.js` 3 处、`layers.js` 3 处；`export.js` 里的是导出成品样式，不动）；栏宽跟着档位走
+  （左 `calc(190px * var(--fscale))`、右 `calc(386px * var(--fscale))`），否则字一放大筛选框就被截断。
+  **画布里的页面内容不跟着放大**——美工看的是真实像素。档位记本机 `yr-fscale`，与主题同一路子；没存过时默认 120。
+  三档实测：120% → body 16.8px / 左 227 / 右 462；130% → 18.2px / 246 / 501；1366 宽以上顶栏都不溢出。
 - **代码抽屉字号可调：A− / A+ 与 Ctrl+滚轮，档位按工程记**（`editor\code-panel.js`、`editor\canvas.html`、
   `editor\prefs.js`、`editor\canvas-page.js`，`dev\ed-shell-test.html` 58 → **66 项**）。原来 `ed.setOptions` 把字号
   写死 14px，美工连着看半小时 JSON 只能凑近屏幕。现在 `FONTS = [12,14,16,18,20]`、默认 14：顶栏两枚 `.cd-font`
