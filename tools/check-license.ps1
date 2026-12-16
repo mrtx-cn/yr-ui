@@ -403,6 +403,35 @@ else {
     }
 }
 
+# ---------- 6b. 公开文档引用的配图得真的在 ----------
+# 破图不会让任何门禁红：md 里写着 docs\img\grid-light.png，文件却不在，GitHub 首页就是一块碎图，
+# 本地 markdown 预览也看不出来（预览器静默留白）。所以按 md 里的相对引用逐张对文件。基准是 md
+# 自己所在的目录（markdown 的规矩），对不上再按仓库根试一次——README 里两种写法都出现过。
+$imgRx = [regex]'!\[[^\]]*\]\(\s*([^)\s]+)|<img[^>]*src\s*=\s*["'']([^"'']+)["'']'
+$imgSeen = 0
+$imgMiss = 0
+foreach ($pf in $pubFiles) {
+    $prel = $pf.FullName.Substring($root.Length + 1)
+    $pdir = Split-Path -Parent $pf.FullName
+    $pimg = [IO.File]::ReadAllText($pf.FullName, [Text.Encoding]::UTF8) -split "`r?`n"
+    for ($pi = 0; $pi -lt $pimg.Count; $pi++) {
+        foreach ($m in $imgRx.Matches($pimg[$pi])) {
+            $ref = if ($m.Groups[1].Success -and $m.Groups[1].Value) { $m.Groups[1].Value } else { $m.Groups[2].Value }
+            $ref = $ref.Trim()
+            if ($ref -match '^(?:[a-z]+:)?//' -or $ref.StartsWith('#')) { continue }
+            if ($ref -notmatch '\.(png|jpe?g|gif|svg|webp)(\?.*)?$') { continue }
+            $imgSeen++
+            $cand = Join-Path $pdir $ref
+            if (-not (Test-Path -LiteralPath $cand)) { $cand = Join-Path $root $ref }
+            if (-not (Test-Path -LiteralPath $cand)) {
+                $imgMiss++
+                $fail.Add("公开面 [IMG] $prel`:$($pi + 1) 引用的配图不存在：$ref（开源仓库里就是一块碎图）")
+            }
+        }
+    }
+}
+if ($imgMiss -eq 0 -and $imgSeen -gt 0) { $info.Add("公开面配图：$imgSeen 处引用全部落地") }
+
 # ---------- 汇总 ----------
 Say ('-' * 62) 'DarkGray'
 foreach ($m in $info) { Say "  [--]   $m" 'DarkYellow' }

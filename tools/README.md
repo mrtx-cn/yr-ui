@@ -602,6 +602,14 @@ powershell -File tools\close-source.ps1 -Restore -Yes   从最近一次备份还
 
 **正则的坑**：第一版 PUB01 写成 `[Ee]:[\\/]`，跑出来 70 项红——全是 `file://` 里的 `e:/`。改成 `(?<![A-Za-z])[Ee]:[\\/]`（前面不许是字母）才对。任何"匹配盘符"的正则都要先过这一关，否则满仓 `file://` 全中。
 
+## 公开面配图（`check-license.ps1` 第 6b 节）
+
+同一批 md 里 `![](docs/img/xxx.png)` 这类相对引用，逐张对文件是否存在。**破图不会让任何门禁红**：md 里写着、文件不在，GitHub 首页就是一块碎图，本地 markdown 预览也看不出来（预览器静默留白）。
+
+这条判据第一次跑就抓到一个真的：`README.md:122` 与 `README.zh-CN.md:117` 一起引着 `docs/img/grid-light.png`，而那份图在 `5c63a74`（清亮色对比度欠账）里被删掉、打算重截，README 没跟着改——从这个提交起首页一直是一块碎图。已按 `grid-dark.png` 同尺寸（1330×470）重截补齐。
+
+引用基准是 md 自己所在的目录（markdown 的规矩），对不上再按仓库根试一次（README 里两种写法都出现过）；`http(s)://` 与 `#锚点` 跳过。反证：把图临时改名，门禁 `exit 1` 并精确报出两处引用。
+
 验法与前几节一致：造一份 `docs\zz-probe-pub.md` 写上 `E:\…`、`DESKTOP-ABCD1234`、`192.168.1.10` 三个钩子，门禁必须一次报三条；删掉文件后回绿，耗时不变（2.3 s）。
 
 ## 启动器不写死（`check-all.ps1` / `check-license.ps1`）
