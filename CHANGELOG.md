@@ -5,6 +5,15 @@
 ## [Unreleased]
 
 ### Added
+- **代码抽屉字号可调：A− / A+ 与 Ctrl+滚轮，档位按工程记**（`editor\code-panel.js`、`editor\canvas.html`、
+  `editor\prefs.js`、`editor\canvas-page.js`，`dev\ed-shell-test.html` 58 → **66 项**）。原来 `ed.setOptions` 把字号
+  写死 14px，美工连着看半小时 JSON 只能凑近屏幕。现在 `FONTS = [12,14,16,18,20]`、默认 14：顶栏两枚 `.cd-font`
+  各走一档、到头那一枚 `disabled`；光标停在代码里时 `Ctrl+滚轮` 也认，**监听只挂在代码区**——画布滚轮另有缩放语义，
+  两边不能互抢。字号落 `ED.prefs.store('code.font')`，按工程各记一份（全局默认 `yr.editor.codefont`），
+  和抽屉宽度、浮窗位置同一套规则：改过才写进这个工程的桶，切工程跟着换、切回来还是自己那一档。
+  `applyF()` 走 `ed.setFontSize()` + `ed.resize()`，字号变了视图宽高要重排，否则滚动条按老字号算。
+  判据八条；**真 Ace 验过**（无头 + iframe 探针读 `.ace_editor` 行内 `font-size`）：`14 → 16 → 20（按钮灰）`、
+  `20 → 12（按钮灰）`、`Ctrl+滚轮` 来回 14 → 16 → 12、不带 `Ctrl` 不动。
 - **请求层 `net`：超时、重试、并发去重、401 重放，收在一个纯策略层里**（新增 `src\core\net.js`，
   `src\core\util.js` 的 `UI._defLoad` 重写，`dev\net-test.html` 16 项，`packs\pack.full.json` / `pack.lite.json` 登记）。
   开新项目最常缺的第一件就是这个：原来只有单次 `data.load`，超时、重试、401、统一错误、并发去重全得业务自己写。
