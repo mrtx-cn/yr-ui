@@ -404,6 +404,50 @@
       }, function (err) {
         rows.push(['schema 渲染', false, err.message]);
       }).then(function () {
+        // 节点自带 style：`UI.style` 是唯一落手点，受保护的那几条必须让给 layout
+        var box2 = document.createElement('div');
+        document.body.appendChild(box2);
+        return UI.page([{
+          id: 's1',
+          style: { 'border-radius': '6px', fontWeight: '600', padding: '4px', width: '999px' },
+          children: [
+            { id: 's2', type: 'input', style: { borderColor: 'red', position: 'absolute' } },
+            { id: 's3', type: 'input', style: { width: '999px', height: '999px' },
+              layout: { x: 0, y: 0, w: 120, h: 40 } }
+          ]
+        }], box2).then(function (h) {
+          /**
+           * 按 data-yr-id 找元素。
+           * @param {string} id 节点 id
+           * @returns {Element} 元素
+           */
+          function q(id) {
+            return h.el.querySelector('[data-yr-id="' + id + '"]');
+          }
+          one('节点 style 落到宿主上（kebab 与 camelCase 都认）', function () {
+            var s = q('s1');
+            return s.style.borderRadius + '/' + s.style.fontWeight + '/' + s.style.paddingTop;
+          }, '6px/600/4px');
+          one('位置与尺寸写进 style 被挡掉（width 不生效）', function () {
+            return q('s1').style.width + '/' + (q('s2').style.position || '-');
+          }, '/-');
+          one('layout 与 style 同时给尺寸：layout 说话', function () {
+            var s = q('s3');
+            return s.style.width + '/' + s.style.height;
+          }, '120px/40px');
+          one('受保护清单只有一份，且不含颜色字号', function () {
+            var L = UI.STYLE_LOCKED;
+            return (L.indexOf('width') >= 0) + '/' + (L.indexOf('position') >= 0) + '/' +
+              (L.indexOf('color') < 0) + '/' + (L.indexOf('background-color') < 0);
+          }, 'true/true/true/true');
+          h.destroy();
+          if (box2.parentNode) {
+            box2.parentNode.removeChild(box2);
+          }
+        });
+      }, function (err) {
+        rows.push(['节点样式', false, err.message]);
+      }).then(function () {
         report();
       });
     });

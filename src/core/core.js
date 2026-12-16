@@ -4,7 +4,7 @@
  * @name        内核
  * @group       内核
  * @dep
- * @size-budget 12 3
+ * @size-budget 13 3
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -135,6 +135,66 @@
     }
     appendChildren(node, children);
     return node;
+  };
+
+  /**
+   * 受保护的样式属性：位置、尺寸、层叠这三类归 `layout` 与画布管。
+   * 只在这里定义一份，`UI.page` 渲染与编辑器属性面板都查它，别处不要再抄。
+   * @type {Array<string>}
+   */
+  UI.STYLE_LOCKED = ['position', 'inset', 'left', 'top', 'right', 'bottom',
+    'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
+    'transform', 'z-index'];
+
+  /**
+   * 样式键归一成 CSS 属性名（`setProperty` 只认 kebab，不认 camelCase）。
+   * @param {string} k 键名
+   * @returns {string} kebab 键名
+   */
+  UI.cssName = function (k) {
+    return String(k).replace(/[A-Z]/g, function (m) {
+      return '-' + m.toLowerCase();
+    });
+  };
+
+  /**
+   * 把一份内联样式写到元素上。
+   * 这是"摆得出布局、摆不出精确外观"时唯一能落手的地方，所以只挡真正会跟 layout 打架的那几条，
+   * 其余照写；颜色字号也允许，但约定优先用 `--yr-*` 令牌（见 `docs\编辑器适配约定.md`）。
+   * @param {Element} el 元素
+   * @param {Object} style `{ 属性: 值 }`，键 kebab 或 camelCase 都认
+   * @param {Array<string>} [prev] 上一次写上去的键；给了就先擦掉再写，免得删掉的项还赖着
+   * @returns {Array<string>} 这次真正写上去的 CSS 属性名
+   * @example
+   * YR.UI.style(el, { borderRadius: '6px', '--tb': '4px' });
+   */
+  UI.style = function (el, style, prev) {
+    if (prev && prev.length) {
+      prev.forEach(function (n) {
+        el.style.removeProperty(n);
+      });
+    }
+    var keys = [];
+    if (!style || typeof style !== 'object') {
+      return keys;
+    }
+    for (var k in style) {
+      if (!Object.prototype.hasOwnProperty.call(style, k)) {
+        continue;
+      }
+      var name = UI.cssName(k);
+      var v = style[k];
+      if (v === null || v === undefined || v === '') {
+        continue;
+      }
+      if (UI.STYLE_LOCKED.indexOf(name) >= 0) {
+        UI.ext('log@1')('warn', '内联样式里的 ' + name + ' 归 layout 管，已忽略', el);
+        continue;
+      }
+      el.style.setProperty(name, String(v));
+      keys.push(name);
+    }
+    return keys;
   };
 
   /**
@@ -776,6 +836,10 @@
               el.style.left = node.layout.x + 'px';
               el.style.top = node.layout.y + 'px';
             }
+          }
+          if (node.style) {
+            // 记下这次写上去的键：下次改样式要先擦旧的，不然删掉的那几条会赖着不走
+            el.__yrStyleKeys = UI.style(el, node.style);
           }
           parent.appendChild(el);
           var rec = { id: node.id, type: node.type, el: el, inst: null };
