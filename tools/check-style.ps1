@@ -83,6 +83,20 @@ if ($List) {
     exit 0
 }
 
+# 规则正则预编译并按作用域分组。
+# 注意 IgnoreCase：原来逐行用的是 PowerShell 的 -match，它默认大小写不敏感；
+# 换成 [regex] 对象时必须把这条补上，否则 `CONSOLE.LOG` 这类会从"命中"变成"放行"，
+# 判定悄悄变宽松——门禁变宽松比变严格危险得多。
+$icOpt = [Text.RegularExpressions.RegexOptions]::IgnoreCase
+$rulesJs = New-Object System.Collections.Generic.List[object]
+$rulesCss = New-Object System.Collections.Generic.List[object]
+foreach ($r in $Rules) {
+    $item = @{ Id = [string]$r.Id; Scope = [string]$r.Scope; Msg = [string]$r.Msg; Rx = [regex]::new([string]$r.Pattern, $icOpt) }
+    if ($r.Scope -ne 'css') { $rulesJs.Add($item) | Out-Null }
+    if ($r.Scope -ne 'js') { $rulesCss.Add($item) | Out-Null }
+}
+$tabCh = [char]9
+
 Write-Host "YRUI 风格自检　根目录：$root" -ForegroundColor Cyan
 Write-Host ('-' * 62) -ForegroundColor DarkGray
 
@@ -251,6 +265,7 @@ function Split-TopPlus([string]$s) {
     return , $out
 }
 
+$textCache = @{}
 foreach ($f in $targets) {
     $fileCount++
     $scope = if ($f.Extension -eq '.js') { 'js' } else { 'css' }
@@ -270,37 +285,48 @@ foreach ($f in $targets) {
         $violations.Add("$rel : 文件带 UTF-8 BOM（规范要求无 BOM）")
     }
     $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-    if ($text -match "`r`n") {
+    # 语义校验那一段原来自己又读了一遍盘，这里留一份给后面用
+    $textCache[$f.FullName] = $text
+    if ($text.Contains("`r`n")) {
         $violations.Add("$rel : 出现 CRLF（规范要求 LF）")
     }
 
+    # 本文件真正要跑的规则：先按作用域与豁免筛，再对整份文件粗筛一次——
+    # 整份都不含这个模式，就不必逐行去问（单行命中必然整份命中，判定结果不变）。
+    # 原来是无条件 18 条 × 23090 行，且每行都重解析 pattern 字符串。
+    $baseRules = if ($scope -eq 'js') { $rulesJs } else { $rulesCss }
+    $useRules = New-Object System.Collections.Generic.List[object]
+    foreach ($r in $baseRules) {
+        if ($isTokenLayer -and $r.Id -in @('CSS01', 'CSS02', 'CSS03', 'CSS04')) { continue }
+        if ($isResetLayer -and $r.Id -eq 'CSS06') { continue }
+        if (-not $r.Rx.IsMatch($text)) { continue }
+        $useRules.Add($r) | Out-Null
+    }
+
+    $lines = $text -split "`n"
     $no = 0
-    foreach ($line in ($text -split "`n")) {
+    foreach ($line in $lines) {
         $no++
         $lineCount++
-        if ($line -match "`t") {
+        if ($line.IndexOf($tabCh) -ge 0) {
             $violations.Add("$rel`:$no : 出现 Tab（规范要求 2 空格）")
         }
         if ($line.Length -gt $MaxLine) {
             $violations.Add("$rel`:$no : 行长 $($line.Length) 超 $MaxLine 字符")
         }
-        foreach ($r in $Rules) {
-            if ($r.Scope -ne $scope -and $r.Scope -ne 'both') { continue }
-            if ($isTokenLayer -and $r.Id -in @('CSS01', 'CSS02', 'CSS03', 'CSS04')) { continue }
-            if ($isResetLayer -and $r.Id -eq 'CSS06') { continue }
-            if ($line -match $r.Pattern) {
-                # !important 例外：.yr-hide
-                if ($r.Id -eq 'CSS05' -and $line -match '\.yr-hide') { continue }
-                # 行内逃生口：该行注释里写明 yr-style-ok 规则号，视为已人工确认
-                if ($line.Contains('yr-style-ok') -and $line.Contains($r.Id)) { continue }
-                $violations.Add("$rel`:$no : [$($r.Id)] $($r.Msg)")
-            }
+        foreach ($r in $useRules) {
+            if (-not $r.Rx.IsMatch($line)) { continue }
+            # !important 例外：.yr-hide
+            if ($r.Id -eq 'CSS05' -and $line -match '\.yr-hide') { continue }
+            # 行内逃生口：该行注释里写明 yr-style-ok 规则号，视为已人工确认
+            if ($line.Contains('yr-style-ok') -and $line.Contains($r.Id)) { continue }
+            $violations.Add("$rel`:$no : [$($r.Id)] $($r.Msg)")
         }
     }
 
     # JS 文件头单独校验（与 check-license.ps1 有重叠，这里只查 @control 与文件名一致）
     if ($scope -eq 'js') {
-        $head = (($text -split "`n") | Select-Object -First 20) -join "`n"
+        $head = (($lines) | Select-Object -First 20) -join "`n"
         if ($head -match '@control\s+(\S+)') {
             $declared = $Matches[1]
             $expected = [System.IO.Path]::GetFileNameWithoutExtension(
@@ -316,7 +342,8 @@ foreach ($f in $targets) {
 $jsTargets = @($targets | Where-Object { $_.Extension -eq '.js' })
 foreach ($f in $jsTargets) {
     $rel = $f.FullName.Substring($root.Length + 1)
-    $lines = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8) -split "`n"
+    # 复用第一轮已经读进内存的正文，不再重新读盘
+    $lines = $textCache[$f.FullName] -split "`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
         $trim = $line.TrimStart()

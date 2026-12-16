@@ -22,8 +22,8 @@
     打印全部规则与特性版本表（含未使用的），不做判定，永远返回 0。
 
 .EXAMPLE
-    powershell -File tools\check-modern.ps1
-    powershell -File tools\check-modern.ps1 -List
+    powershell -File tools/check-modern.ps1
+    powershell -File tools/check-modern.ps1 -List
 
 .NOTES
     退出码：0 全部通过 / 1 有违规（逐条列出 文件:行号）。
@@ -42,17 +42,8 @@ if (-not (Test-Path -LiteralPath $cfgPath)) {
 $cfg = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
 $utf8 = [Text.Encoding]::UTF8
 
-function Get-Lines([string]$Path) {
-    return [IO.File]::ReadAllText($Path, $utf8) -split "`r?`n"
-}
-
 function Get-Rel([string]$Full) {
     return $Full.Substring($repoRoot.Length).TrimStart('\', '/') -replace '\\', '/'
-}
-
-function Test-Comment([string]$Line) {
-    $t = $Line.TrimStart()
-    return $t.StartsWith('//') -or $t.StartsWith('/*') -or $t.StartsWith('*') -or $t.StartsWith('<!--')
 }
 
 function Test-Allow($Rule, [string]$Rel, [string]$Line) {
@@ -78,24 +69,55 @@ $files = @(Get-ChildItem -LiteralPath $srcRoot -Recurse -File |
     Where-Object { $exts -contains $_.Extension.ToLower() } |
     Sort-Object FullName)
 
+# 每份文件只读一次、只切一次行。原实现里 M1/M2 读一遍，41 条特性再各自把全部文件重读一遍
+# （23 条 CSS + 18 条 JS，21 个文件 → 861 次 ReadAllText + 861 次 split），
+# 那才是这个门禁 3 秒多耗时的真正来源——不是正则慢，是同一份文件被读了四十遍。
+$cache = @{}
+foreach ($file in $files) {
+    $text = [IO.File]::ReadAllText($file.FullName, $utf8)
+    $cache[$file.FullName] = [pscustomobject]@{
+        rel   = Get-Rel $file.FullName
+        ext   = $file.Extension.ToLower()
+        text  = $text
+        lines = @($text -split "`r?`n")
+    }
+}
+
+# 规则正则预编译并按作用域分组：循环里不再每行重解析 pattern 字符串，也不再逐条判 scope
+$rulesCss = New-Object System.Collections.Generic.List[object]
+$rulesJs = New-Object System.Collections.Generic.List[object]
+foreach ($r in $cfg.rules) {
+    $item = [pscustomobject]@{
+        id    = [string]$r.id
+        scope = [string]$r.scope
+        why   = [string]$r.why
+        rx    = [regex][string]$r.pattern
+        allow = $r.allow
+    }
+    if ($item.scope -eq 'any' -or $item.scope -eq 'css') { $rulesCss.Add($item) | Out-Null }
+    if ($item.scope -eq 'any' -or $item.scope -eq 'js') { $rulesJs.Add($item) | Out-Null }
+}
+
 # ---------- M1 / M2：禁用痕迹与前缀 ----------
 $violations = @()
 $allowHits = 0
 foreach ($file in $files) {
-    $rel = Get-Rel $file.FullName
-    $ext = $file.Extension.ToLower()
-    $kind = if ($ext -eq '.css') { 'css' } else { 'js' }
-    $lines = Get-Lines $file.FullName
+    $c = $cache[$file.FullName]
+    $rules = if ($c.ext -eq '.css') { $rulesCss } else { $rulesJs }
+    $lines = $c.lines
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
-        if ([string]::IsNullOrWhiteSpace($line)) { continue }
-        if (Test-Comment $line) { continue }
-        foreach ($rule in $cfg.rules) {
-            $scope = [string]$rule.scope
-            if ($scope -ne 'any' -and $scope -ne $kind) { continue }
-            if (-not [regex]::IsMatch($line, [string]$rule.pattern)) { continue }
-            if (Test-Allow $rule $rel $line) { $allowHits++; continue }
-            $violations += ('{0}:{1}  [{2}] {3}　→ {4}' -f $rel, ($i + 1), $rule.id, $rule.why, $line.Trim())
+        $t = $line.TrimStart()
+        if ($t.Length -eq 0) { continue }
+        # 注释行整行跳过：与原来的 Test-Comment 同义，内联掉每行一次函数调用
+        $first = $t[0]
+        if ($first -eq '*') { continue }
+        if ($t.StartsWith('<!--')) { continue }
+        if ($first -eq '/' -and $t.Length -gt 1 -and ($t[1] -eq '/' -or $t[1] -eq '*')) { continue }
+        foreach ($rule in $rules) {
+            if (-not $rule.rx.IsMatch($line)) { continue }
+            if (Test-Allow $rule $c.rel $line) { $allowHits++; continue }
+            $violations += ('{0}:{1}  [{2}] {3}　→ {4}' -f $c.rel, ($i + 1), $rule.id, $rule.why, $line.Trim())
         }
     }
 }
@@ -107,16 +129,19 @@ $stats = New-Object System.Collections.ArrayList
 
 function Add-FeatureStats($defs, [string]$kind) {
     foreach ($d in $defs) {
+        $rx = [regex][string]$d.pattern
         $count = 0
         $where = New-Object System.Collections.ArrayList
         foreach ($file in $files) {
-            $ext = $file.Extension.ToLower()
-            if (($kind -eq 'css' -and $ext -ne '.css') -or ($kind -eq 'js' -and $ext -ne '.js')) { continue }
-            $lines = Get-Lines $file.FullName
+            $c = $cache[$file.FullName]
+            if (($kind -eq 'css' -and $c.ext -ne '.css') -or ($kind -eq 'js' -and $c.ext -ne '.js')) { continue }
+            # 文件级粗筛：整份都不含这个模式就别逐行跑了。判据与逐行扫描等价——单行匹配的前提是全文匹配
+            if (-not $rx.IsMatch($c.text)) { continue }
+            $lines = $c.lines
             for ($i = 0; $i -lt $lines.Count; $i++) {
-                if ([regex]::IsMatch($lines[$i], [string]$d.pattern)) {
+                if ($rx.IsMatch($lines[$i])) {
                     $count++
-                    if ($where.Count -lt 3) { [void]$where.Add((Get-Rel $file.FullName) + ':' + ($i + 1)) }
+                    if ($where.Count -lt 3) { [void]$where.Add($c.rel + ':' + ($i + 1)) }
                 }
             }
         }
