@@ -419,7 +419,9 @@ powershell -File tools\nw-pack.ps1 -FetchRuntime   # 运行时没装时按 SOURC
 powershell -File tools\nw-pack.ps1                 # 正式打
 ```
 
-产物在 `editor\build\`（`.gitignore` 排除）：改名后的 `YRUI编辑器.exe`、旁边的 `package.nw`（编辑器 10 个文件 + `src\` MIT 运行时 + 截图 + 图标，共 57 项）、以及 `YRUI编辑器-1.0.0-win-x64.zip` 整包（约 215 MB）。
+产物在 `editor\build\`（`.gitignore` 排除）：改名后的 `YRUI编辑器.exe`、旁边的 `package.nw`（编辑器 16 个文件 + `src\` MIT 运行时 + `vendor\ace` + 截图 + 图标，共 71 项）、以及 `YRUI编辑器-1.0.0-win-x64.zip` 整包（约 215 MB）。
+
+**新加一片就得在脚本的 `$appFiles` 里登记一行**：清单是白名单，漏了不报错，是打开编辑器时"某某不是函数"才现形——这一轮 `prefs.js` / `layers-dock.js` 就这么漏过，靠核 `package.nw` 的条目表才发现（见下面的复验命令）。`vendor\`、`src\`、`shots\`、`brand\` 是整目录搬，不用逐项登记。
 
 四个实现取舍：
 
