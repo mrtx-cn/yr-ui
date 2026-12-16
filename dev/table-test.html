@@ -134,6 +134,12 @@
   <div id="c-fmt"></div>
 </div>
 
+<h2 id="h-grp">分组与汇总（组头开合 · 组内合计 · 表尾汇总）</h2>
+
+<div class="box" id="b-grp">
+  <div id="c-grp"></div>
+</div>
+
 <h2 id="h-tree">树形表格（异步子节点）</h2>
 
 <div class="box" id="b-tree">
@@ -487,15 +493,38 @@
         data: fmtRows
       });
 
-      window.__t = { pb: pb, g: g, gt: gt, gr: gr, gx: gx, gf: gf, ROWS: ROWS };
+      // 分组：组头行是渲染层插进去的分隔条，不进 flat——导航与选区还按数据行走
+      var grpRows = [
+        { id: 'g1', dept: '销售一部', name: '密封圈 A', qty: 10, amount: 100 },
+        { id: 'g2', dept: '销售一部', name: '密封圈 B', qty: 20, amount: 200 },
+        { id: 'g3', dept: '销售二部', name: '钢圈', qty: 5, amount: 50 },
+        { id: 'g4', dept: '销售二部', name: '轴套', qty: 15, amount: 150 },
+        { id: 'g5', dept: '销售二部', name: '垫片 C', qty: 25, amount: 250 }
+      ];
+      var gg = new UI.grid('#c-grp', {
+        columns: [
+          { field: 'dept', title: '部门', minWidth: 120 },
+          { field: 'name', title: '名称', minWidth: 120 },
+          { field: 'qty', title: '数量', width: 100, type: 'num', bottomCalc: 'sum' },
+          { field: 'amount', title: '金额', width: 120, type: 'num', bottomCalc: 'sum' }
+        ],
+        rowKey: 'id',
+        rowHeight: 32,
+        groupBy: 'dept',
+        data: grpRows
+      });
+
+      window.__t = {
+        pb: pb, g: g, gt: gt, gr: gr, gx: gx, gf: gf, gg: gg, ROWS: ROWS
+      };
 
       if (qs.get('selftest') === '1') {
         setTimeout(runChecks, 1800);
       }
       // 截图用：?only=tree 只留一块（headless 只截视口原点），?expand=1 展开树形第一枝
       if (qs.get('only')) {
-        ['h-grid', 'h-extra', 'h-fmt', 'h-tree', 'h-remote', 'h-page', 'r-tool', 'b-grid', 'b-extra',
-          'b-fmt', 'b-tree', 'b-remote', 'b-page'].forEach(function (id) {
+        ['h-grid', 'h-extra', 'h-fmt', 'h-grp', 'h-tree', 'h-remote', 'h-page', 'r-tool', 'b-grid', 'b-extra',
+          'b-fmt', 'b-grp', 'b-tree', 'b-remote', 'b-page'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el && id.indexOf(qs.get('only')) < 0) {
             el.hidden = true;
@@ -1262,6 +1291,72 @@
         return (gf.getRange() === null) + '/' +
           (document.querySelectorAll('#c-fmt .yr-grid__td.is-rng').length === 0) + '/' + gf.getData()[1].amount;
       }, 'true/true/200');
+
+      // ---- 分组与汇总（gg）----
+      var gg = t.gg;
+      var gq = function (sel) {
+        return document.querySelectorAll('#c-grp ' + sel);
+      };
+      one('分组：每个组值前面插一条组头行', function () {
+        return gq('.yr-grid__row.is-group').length + '/' + gq('.yr-grid__row:not(.is-group)').length;
+      }, '2/5');
+      one('组头显示组名与条数', function () {
+        var a = gq('.yr-grid__gt')[0];
+        return a.querySelector('.yr-grid__gn').textContent + '/' + a.querySelector('.yr-grid__gc').textContent;
+      }, '销售一部/2 条');
+      one('组头右侧带组内合计（只列配了 bottomCalc 的列）', function () {
+        var gs = gq('.yr-grid__gt')[0].querySelectorAll('.yr-grid__gs');
+        return gs.length + '/' + Array.prototype.map.call(gs, function (s) {
+          return s.textContent;
+        }).join(' · ');
+      }, '2/数量 30 · 金额 300');
+      one('点组头收起：成员行消失，组头留下并换成合拢三角', function () {
+        gq('.yr-grid__gt')[0].click();
+        var g0 = gq('.yr-grid__row.is-group')[0];
+        return gq('.yr-grid__row:not(.is-group)').length + '/' + g0.getAttribute('aria-expanded') + '/' +
+          !!g0.querySelector('.yr-grid__tw.is-open');
+      }, '3/false/false');
+      one('收起后再点展开，行又回来', function () {
+        gq('.yr-grid__gt')[0].click();
+        return gq('.yr-grid__row:not(.is-group)').length + '/' + gq('.yr-grid__row.is-group').length;
+      }, '5/2');
+      one('组内行号按显示顺序连号，不跳号', function () {
+        return Array.prototype.map.call(gq('.yr-grid__rn'), function (s) {
+          return s.textContent;
+        }).join(',');
+      }, '1,2,3,4,5');
+      one('表尾汇总行：合计的是全表，不只是第一组', function () {
+        var bfs = gq('.yr-grid__bfoot .yr-grid__bf .yr-grid__tv');
+        return bfs.length + '/' + bfs[4].textContent;
+      }, '5/金额 750');
+      one('表尾只填配了 bottomCalc 的列，其余留空', function () {
+        var bfs = gq('.yr-grid__bfoot .yr-grid__bf .yr-grid__tv');
+        return Array.prototype.map.call(bfs, function (s) {
+          return s.textContent.trim();
+        }).slice(0, 3).join('|');
+      }, '||');
+      one('筛选之后表尾跟着只剩筛出来的行', function () {
+        gg.search('销售二部');
+        var bfs = gq('.yr-grid__bfoot .yr-grid__bf .yr-grid__tv');
+        return bfs[3].textContent + '/' + bfs[4].textContent;
+      }, '数量 45/金额 450');
+      one('筛选把整组筛光时，组头也不留一条空壳', function () {
+        var heads = document.querySelectorAll('#c-grp .yr-grid__row.is-group').length;
+        gg.search('');
+        return heads;
+      }, '1');
+      one('全部收起 / 全部展开一把过', function () {
+        gg.toggleAllGroups(false);
+        var a = gq('.yr-grid__row:not(.is-group)').length;
+        gg.toggleAllGroups(true);
+        return a + '/' + gq('.yr-grid__row:not(.is-group)').length;
+      }, '0/5');
+      one('收起一组不丢数据：getRows 还是全部行', function () {
+        gg.toggleAllGroups(false);
+        var n = gg.getRows().length;
+        gg.toggleAllGroups(true);
+        return n;
+      }, '5');
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {

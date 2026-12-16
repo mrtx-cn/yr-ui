@@ -4,7 +4,7 @@
  * @name        数据表格
  * @group       表格
  * @dep         core,util,skin,input,combo,date
- * @size-budget 60 10.5
+ * @size-budget 60 11.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -338,6 +338,8 @@
       rowNo: true,
       colLetter: false,
       dupKey: '',
+      groupBy: '',
+      groupStartOpen: true,
       flex: true,
       storageKey: '',
       maxRender: 300,
@@ -376,6 +378,11 @@
     this._selVer = 0;
     this.rows = [];
     this.flat = [];
+    // 渲染序列：分组时在 flat 中间插组头行。**只有渲染读它**——
+    // 导航、选区、复制、拖行一律还按 flat 走，组头不会混进"可交互的行"里
+    this.disp = [];
+    this._gmap = new Map();
+    this._gagg = null;
     this._buildCols();
     this._loadWidths();
     this.mount();
@@ -502,6 +509,12 @@
     this.canvasEl = UI.el('div', { class: 'yr-grid__canvas', role: 'rowgroup' });
     this.stateEl = UI.el('div', { class: 'yr-grid__state', hidden: true });
     this.innerEl.appendChild(this.canvasEl);
+    // 表尾汇总条贴滚动区底边（sticky），跟横向滚动一起走，冻结列照样吸附。
+    // 没有一列配 `bottomCalc` 就根本不建它，不留一条空带占高度
+    if (this._bootCols().length) {
+      this.bfootEl = UI.el('div', { class: 'yr-grid__bfoot', role: 'rowgroup' });
+      this.innerEl.appendChild(this.bfootEl);
+    }
     this.innerEl.appendChild(this.stateEl);
     this.scrollEl.appendChild(this.innerEl);
     h.appendChild(this.scrollEl);
@@ -727,8 +740,13 @@
       if (Date.now() < (self._noClickUntil || 0)) {
         return;
       }
-      var td = e.target.closest('.yr-grid__td');
+      var td = e.target.closest('.yr-grid__td, .yr-grid__gt');
       if (!td) {
+        return;
+      }
+      // 组头整条可点：落在三角上也点得开，别要求戳那十几像素的三角
+      if (td.classList.contains('yr-grid__gt')) {
+        self.toggleGroup(td.parentElement.dataset.g);
         return;
       }
       var node = self.flat[Number(td.parentElement.dataset.i)];
@@ -890,15 +908,37 @@
    */
   Grid.prototype._aim = function (r, c) {
     var list = this._navCols();
-    if (!list.length || !this.flat.length) {
+    var n = this.flat.length;
+    if (!list.length || !n || !this.disp.length) {
       return false;
     }
-    var ri = Math.max(0, Math.min(r, this.flat.length - 1));
+    var dir = 1;
+    if (this._cursor) {
+      var cur = this.flat.indexOf(this._cursor);
+      dir = r >= cur ? 1 : -1;
+    }
+    // 收起来的组、被筛掉的行都还在 flat 里但不在 disp 里：光标不能停在看不见的行上，
+    // 顺着方向找第一条真显示出来的
+    var ri = Math.max(0, Math.min(r, n - 1));
+    var node = this.flat[ri];
+    var di = node ? this._dispAt.get(node) : -1;
+    var guard = 0;
+    while (node && di === undefined) {
+      ri += dir;
+      if (ri < 0 || ri >= n || ++guard > n) {
+        return false;
+      }
+      node = this.flat[ri];
+      di = node ? this._dispAt.get(node) : undefined;
+    }
+    if (!node) {
+      return false;
+    }
     var ci = Math.max(0, Math.min(c, list.length - 1));
-    this._cursor = this.flat[ri];
+    this._cursor = node;
     this._cc = list[ci];
     var vh = this.scrollEl.clientHeight - this._hHead();
-    var top = ri * this.o.rowHeight;
+    var top = di * this.o.rowHeight;
     if (top < this.scrollEl.scrollTop) {
       this.scrollEl.scrollTop = top;
     } else if (top + this.o.rowHeight > this.scrollEl.scrollTop + vh) {
@@ -1106,6 +1146,9 @@
     if (this.filterEl) {
       this.filterEl.style.gridTemplateColumns = tpl;
     }
+    if (this.bfootEl) {
+      this._renderBoot();
+    }
     this._layFrozen();
   };
 
@@ -1286,10 +1329,13 @@
       var from = (this._page - 1) * this._size;
       base = list.slice(from, from + this._size);
     }
+    // 表尾汇总的范围：筛选/搜索之后的全量行（不分页，也不管树收起来没有）
+    this._calcRows = this.bfootEl ? list.filter(this._match) : null;
     this.flat = this._flatten(base);
     this.flat.forEach(function (n, i) {
       n.index = i;
     });
+    this._buildDisp();
     if (this.pb) {
       this.pb.setTotal(this._total);
     }
@@ -1329,6 +1375,254 @@
     };
     walk(list, 0);
     return out;
+  };
+
+  /**
+   * 分组字段。`groupBy` 给一个字段名或一串，按给的顺序从外到内。
+   * @returns {Array<string>} 字段名
+   */
+  Grid.prototype._groupCols = function () {
+    var g = this.o.groupBy;
+    if (!g) {
+      return [];
+    }
+    return (Array.isArray(g) ? g : [g]).filter(function (f) {
+      return typeof f === 'string' && f !== '';
+    });
+  };
+
+  /**
+   * 组路径：各级值用不可见字符连起来，免得 `a` + `b` 与 `a|b` 撞成同一个组。
+   * @param {Object} row 行
+   * @param {Array<string>} keys 分组字段
+   * @param {number} d 取前几级
+   * @returns {string} 路径
+   */
+  Grid.prototype._gpath = function (row, keys, d) {
+    var a = [];
+    for (var i = 0; i < d; i++) {
+      var v = row[keys[i]];
+      a.push(String(v === null || v === undefined ? '' : v));
+    }
+    return a.join('\u0001');
+  };
+
+  /**
+   * 组开着没有。没动过的组按 `groupStartOpen`（默认开）。
+   * @param {string} p 组路径
+   * @returns {boolean} 展开返回 true
+   */
+  Grid.prototype._isOpen = function (p) {
+    if (this._gmap.has(p)) {
+      return this._gmap.get(p);
+    }
+    return this.o.groupStartOpen !== false;
+  };
+
+  /**
+   * 摊平之后排渲染序列：分组时在行之间插组头。
+   * **只有渲染读 `disp`**，导航、选区、复制、拖行一律还按 `flat` 走——
+   * 组头不是一行数据，把它混进 `flat` 会让 `indexOf` 系列全部错位。
+   * @returns {void}
+   */
+  Grid.prototype._buildDisp = function () {
+    var self = this;
+    var keys = this._groupCols();
+    var flat = this.flat;
+    var k = keys.length;
+    flat.forEach(function (n) {
+      n.seq = n.index;
+    });
+    if (!k) {
+      this._gagg = null;
+      this.disp = flat.slice();
+      var at0 = new Map();
+      this.disp.forEach(function (n, i) {
+        at0.set(n, i);
+      });
+      this._dispAt = at0;
+      return;
+    }
+    // 组内行数：先扫一遍铺表，组头与组内合计直接查，别每一帧重算
+    var agg = new Map();
+    flat.forEach(function (n) {
+      for (var d = 0; d < k; d++) {
+        var p = self._gpath(n.row, keys, d + 1);
+        var g = agg.get(p);
+        if (!g) {
+          g = { n: 0, rows: [] };
+          agg.set(p, g);
+        }
+        g.n++;
+        g.rows.push(n);
+      }
+    });
+    this._gagg = agg;
+    var out = [];
+    var last = null;
+    var seq = 0;
+    flat.forEach(function (n) {
+      var vals = keys.map(function (f) {
+        return n.row[f];
+      });
+      var same = 0;
+      if (last) {
+        while (same < k && String(vals[same]) === String(last[same])) {
+          same++;
+        }
+      }
+      last = vals;
+      var show = true;
+      for (var d = 0; d < k; d++) {
+        var p = self._gpath(n.row, keys, d + 1);
+        if (d >= same && show) {
+          var v = vals[d];
+          out.push({
+            kind: 'group',
+            k: '\u0002g' + p,
+            path: p,
+            depth: d,
+            label: String(v === null || v === undefined ? '' : v),
+            count: (agg.get(p) || { n: 0 }).n,
+            open: self._isOpen(p),
+            row: {}
+          });
+        }
+        if (!self._isOpen(p)) {
+          show = false;
+        }
+      }
+      if (show) {
+        n.seq = seq++;
+        out.push(n);
+      }
+    });
+    this.disp = out;
+    // 行对象 -> 渲染位置。键盘导航要按屏幕顺序算，用 Map 查，别每步 indexOf
+    var at = new Map();
+    out.forEach(function (n, i) {
+      at.set(n, i);
+    });
+    this._dispAt = at;
+  };
+
+  /**
+   * 展开/收起一个组。
+   * @param {string} p 组路径
+   * @param {boolean} [open] 不给就翻转
+   * @returns {void}
+   */
+  Grid.prototype.toggleGroup = function (p, open) {
+    this._gmap.set(p, open === undefined ? !this._isOpen(p) : !!open);
+    this._buildDisp();
+    this.render(true);
+  };
+
+  /**
+   * 收一组、展一组，按当前分组字段批量来（报表页"全部展开"就靠它）。
+   * @param {boolean} open 展开还是收起
+   * @returns {void}
+   */
+  Grid.prototype.toggleAllGroups = function (open) {
+    if (!this._gagg) {
+      return;
+    }
+    var self = this;
+    this._gagg.forEach(function (g, p) {
+      self._gmap.set(p, !!open);
+    });
+    this._buildDisp();
+    this.render(true);
+  };
+
+  /**
+   * 汇总一列。Tabulator 的那几个名字直接认：sum / avg / min / max / count / unique。
+   * @param {string} type 算法
+   * @param {Array<Object>} rows 行
+   * @param {string} field 字段
+   * @returns {*} 结果
+   */
+  Grid.prototype._calc = function (type, rows, field) {
+    var i;
+    var v;
+    var r;
+    if (type === 'count') {
+      return rows.length;
+    }
+    var nums = [];
+    var set = type === 'unique' ? new Set() : null;
+    for (i = 0; i < rows.length; i++) {
+      // 递进来的既可能是节点（可视行），也可能是行数据本身
+      r = rows[i];
+      v = (r && r.row ? r.row : r)[field];
+      if (v === null || v === undefined || v === '') {
+        continue;
+      }
+      if (set) {
+        set.add(String(v));
+        continue;
+      }
+      var x = Number(v);
+      if (!isNaN(x)) {
+        nums.push(x);
+      }
+    }
+    if (set) {
+      return set.size;
+    }
+    if (!nums.length) {
+      return '';
+    }
+    if (type === 'avg') {
+      return nums.reduce(function (a, b) {
+        return a + b;
+      }, 0) / nums.length;
+    }
+    if (type === 'min') {
+      return Math.min.apply(null, nums);
+    }
+    if (type === 'max') {
+      return Math.max.apply(null, nums);
+    }
+    return nums.reduce(function (a, b) {
+      return a + b;
+    }, 0);
+  };
+
+  /**
+   * 一组里某列的汇总值，显示在组头右侧。
+   * @param {Object} node 组头节点
+   * @returns {Array<{col: Object, text: string}>} 每列一条
+   */
+  Grid.prototype._groupSums = function (node) {
+    var g = this._gagg && this._gagg.get(node.path);
+    if (!g) {
+      return [];
+    }
+    var self = this;
+    return this.cols.filter(function (c) {
+      return c.bottomCalc && !c._no && !c._sel;
+    }).map(function (c) {
+      return { col: c, text: self._calcText(c, g.rows) };
+    });
+  };
+
+  /**
+   * 一个汇总值显示成什么文本。数字走列的数字格式化，跟格子里一个样。
+   * @param {Object} col 列
+   * @param {Array<Object>} rows 行
+   * @returns {string} 文本
+   */
+  Grid.prototype._calcText = function (col, rows) {
+    var t = typeof col.bottomCalc === 'string' ? col.bottomCalc : 'sum';
+    var v = this._calc(t, rows, col.field);
+    if (v === '' || v === null) {
+      return '';
+    }
+    if (typeof v === 'number') {
+      return UI.ext('num.fmt@1')(v, col.numOpts);
+    }
+    return String(v);
   };
 
   /**
@@ -1542,6 +1836,45 @@
   };
 
   /**
+   * 表尾要汇总的列（配了 `bottomCalc` 的，序号列与勾选列不算）。
+   * @returns {Array<Object>} 列
+   */
+  Grid.prototype._bootCols = function () {
+    return this.cols.filter(function (c) {
+      return c.bottomCalc && !c._no && !c._sel;
+    });
+  };
+
+  /**
+   * 画表尾汇总条。汇总范围是"当前筛选后的全部行"，不是当前页——
+   * 财务报表上"本页合计"没有意义。
+   * @returns {void}
+   */
+  Grid.prototype._renderBoot = function () {
+    var self = this;
+    var rows = this._calcRows || [];
+    this.bfootEl.replaceChildren();
+    this.cols.forEach(function (col) {
+      var d = UI.el('div', { class: 'yr-grid__td yr-grid__bf' });
+      d.style.width = col._rw + 'px';
+      if (col.frozen) {
+        d.classList.add('is-frozen');
+        d.style[col.frozen === 'right' ? 'insetInlineEnd' : 'insetInlineStart'] = col._off + 'px';
+      }
+      if (col.align) {
+        d.classList.add('is-' + col.align);
+      }
+      var t = '';
+      if (col.bottomCalc) {
+        var v = self._calcText(col, rows);
+        t = v === '' ? '' : col.title + ' ' + v;
+      }
+      d.appendChild(UI.el('span', { class: 'yr-grid__tv', text: t }));
+      self.bfootEl.appendChild(d);
+    });
+  };
+
+  /**
    * 滚动渲染（rAF 合帧，滚动中不重复排）。
    * @returns {void}
    */
@@ -1694,7 +2027,8 @@
    */
   Grid.prototype._renderRows = function (force) {
     var rh = this.o.rowHeight;
-    var n = this.flat.length;
+    var list = this.disp;
+    var n = list.length;
     var top = Math.max(0, this.scrollEl.scrollTop);
     var vh = Math.max(0, this.scrollEl.clientHeight - this._hHead());
     var start = Math.max(0, Math.floor(top / rh) - BUF);
@@ -1715,10 +2049,18 @@
     this._setCanvasHeight(n * rh);
     for (var i = 0; i < this._pool.length; i++) {
       var idx = start + i;
-      var node = this.flat[idx];
+      var node = list[idx];
       var el = this._pool[i];
       el.style.transform = 'translateY(' + (idx * rh) + 'px)';
-      el.dataset.i = String(idx);
+      // 组头不挂 data-i：所有读 data-i 当"flat 索引"的地方自然跳过它，
+      // 组头的开合走 data-g（见 _bind 与 _fillGroup）
+      if (node.kind === 'group') {
+        delete el.dataset.i;
+        el.dataset.g = node.path;
+      } else {
+        el.dataset.i = String(node.index);
+        delete el.dataset.g;
+      }
       var key = node.k + '|' + idx + '|' + (this._sel.has(node.k) ? '1' : '0') + '|' +
         (node.open ? '1' : '0') + '|' + node.depth + '|' + this._wgen;
       if (force || el._key !== key) {
@@ -1746,8 +2088,13 @@
     var row = node.row;
     var tcol = this.o.tree ? this._treeCol() : null;
     el.replaceChildren();
-    el.classList.toggle('is-on', this._sel.has(node.k));
-    el.classList.toggle('is-cur', !!this._cursor && this._cursor.k === node.k);
+    el.classList.toggle('is-group', node.kind === 'group');
+    el.classList.toggle('is-on', node.kind !== 'group' && this._sel.has(node.k));
+    el.classList.toggle('is-cur', node.kind !== 'group' && !!this._cursor && this._cursor.k === node.k);
+    if (node.kind === 'group') {
+      this._fillGroup(el, node);
+      return;
+    }
     this.cols.forEach(function (col) {
       var td = UI.el('div', { class: 'yr-grid__td' });
       td.dataset.f = col.field;
@@ -1805,6 +2152,36 @@
   };
 
   /**
+   * 填一条组头：三角 + 组名 + 条数 + 组内合计（配了 `bottomCalc` 的列）。
+   * 组头整条横铺，不占列网格——它是分隔条，不是一行数据。
+   * @param {Element} el 行元素
+   * @param {Object} node 组头节点
+   * @returns {void}
+   */
+  Grid.prototype._fillGroup = function (el, node) {
+    el.setAttribute('aria-expanded', node.open ? 'true' : 'false');
+    var g = UI.el('div', { class: 'yr-grid__gt' });
+    g.style.paddingInlineStart = this._indent(node.depth + 1);
+    var tw = UI.el('span', { class: 'yr-grid__tw' + (node.open ? ' is-open' : '') });
+    tw.setAttribute('aria-hidden', 'true');
+    g.appendChild(tw);
+    g.appendChild(UI.el('span', {
+      class: 'yr-grid__gn',
+      text: node.label === '' ? '（空）' : node.label
+    }));
+    g.appendChild(UI.el('span', { class: 'yr-grid__gc', text: node.count + ' 条' }));
+    this._groupSums(node).forEach(function (s) {
+      if (s.text !== '') {
+        // 定成那一列的宽度，合计就落在对应列底下，不用人拿眼去对
+        var cell = UI.el('span', { class: 'yr-grid__gs', text: s.col.title + ' ' + s.text });
+        cell.style.width = s.col._rw + 'px';
+        g.appendChild(cell);
+      }
+    });
+    el.appendChild(g);
+  };
+
+  /**
    * 这一格要不要标"重复"（`dupKey` 指的列，值在全表里出现多次）。
    * @param {Object} col 列
    * @param {Object} row 行
@@ -1825,7 +2202,8 @@
    */
   Grid.prototype._rowNo = function (node) {
     var off = this._size ? (this._page - 1) * this._size : 0;
-    return off + node.index + 1;
+    // 分组时按显示顺序编号（`seq`），不按摊平顺序——否则组内行号是跳的
+    return off + (node.seq === undefined ? node.index : node.seq) + 1;
   };
 
   /**
@@ -3707,7 +4085,11 @@
    */
   Grid.prototype.scrollTo = function (i) {
     var n = Math.max(0, Math.min(i | 0, this.flat.length - 1));
-    this.scrollEl.scrollTop = n * this.o.rowHeight;
+    var node = this.flat[n];
+    // 分组时屏幕上的位置按渲染序列算，flat 序号不等于第几行
+    var di = node && this._dispAt ? this._dispAt.get(node) : undefined;
+    var top = (di === undefined ? n : di) * this.o.rowHeight;
+    this.scrollEl.scrollTop = top;
     this._renderRows(true);
     return this;
   };
