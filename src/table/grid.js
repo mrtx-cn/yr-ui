@@ -1114,10 +1114,17 @@
 
   /**
    * 算渲染宽度与固定列偏移。容器比列总宽富余时把富余量给最后一列（`flex:false` 时不给）。
+   *
+   * 宽度只能实测，而实测会测不到：容器在隐藏区块里、被 flex 挤成 0、刚挂载还没排完版，
+   * `clientWidth` 都可能是 0。早先只认 `scrollEl.clientWidth`，拿到 0 就把内层宽度钉死在
+   * 列宽之和（"藏完一列，右边空一大片"就是这么来的——钉死之后再没人算第二次）。
+   * 现在退三级测：滚动区 → 宿主 → 宿主父级；都拿不到就**不钉**，保持上次的值等下次。
+   * 容器变宽时由 `_watchWidth()` 的 ResizeObserver 回调再算一遍。
    * @returns {void}
    */
   Grid.prototype._applyWidths = function () {
-    var cw = this.scrollEl.clientWidth;
+    var cw = this.scrollEl.clientWidth || this.host.clientWidth ||
+      (this.host.parentElement ? this.host.parentElement.clientWidth : 0);
     var cols = this.cols;
     var sum = 0;
     var auto = [];
@@ -3746,9 +3753,13 @@
   /**
    * 表头右键菜单：升序、降序、自适应宽度、隐藏本列、清除排序。
    * 要 `menu` 控件（`@dep` 里写着）；包里没装就静默不弹，排序与拖宽照常。
+   *
+   * 弹之前先发一个**可取消**的 `colmenu`（detail 带 `field`）：业务页要在自己表头上
+   * 挂右键菜单，监听它 `preventDefault()` 就能完全接管，不必把 `colMenu` 整张表关掉。
    * @param {MouseEvent} e 事件
    * @param {Object} col 列
    * @returns {void}
+   * @fires Grid#colmenu
    */
   Grid.prototype._colMenu = function (e, col) {
     var Menu = UI.menu;
@@ -3761,6 +3772,9 @@
         this._menuWarned = true;
         UI.ext('log@1')('warn', 'grid：列菜单要 menu 控件，当前包里没有——右键不弹，排序与拖宽照常');
       }
+      return;
+    }
+    if (!emit(this, 'colmenu', { field: col.field, col: col }, true)) {
       return;
     }
     e.preventDefault();
@@ -4122,7 +4136,8 @@
     events: [{ key: 'rowclick', label: '点行' }, { key: 'select', label: '选择改变' }, { key: 'sort', label: '排序' },
       { key: 'change', label: '数据改变' }, { key: 'load', label: '数据加载' }, { key: 'rowmove', label: '拖行' },
       { key: 'colmove', label: '列移位' }, { key: 'resize', label: '列宽改变' },
-      { key: 'columnhide', label: '藏列' }, { key: 'columnshow', label: '放列' }]
+      { key: 'columnhide', label: '藏列' }, { key: 'columnshow', label: '放列' },
+      { key: 'colmenu', label: '表头右键（可拦）' }]
   });
 
   UI.selfTest.extend('grid: 排序、选择、虚拟滚动', function () {

@@ -1511,6 +1511,53 @@
         })[0]._w;
         return w + '/' + g2.getVisibleCols().length;
       }, '77/4');
+      one('表头右键先发可取消的 colmenu：拦下就不弹自家菜单', function () {
+        var blocked = 0;
+        var stop = function (ev) {
+          blocked += 1;
+          ev.preventDefault();
+        };
+        G().host.addEventListener('yr:colmenu', stop);
+        var mn = ctx('qty');
+        G().host.removeEventListener('yr:colmenu', stop);
+        // 放行一次，确认还能弹（拦下的那次不能把菜单彻底废掉）
+        var mn2 = ctx('qty');
+        if (mn2) {
+          mn2.querySelector('.yr-menu__it[data-id="nosort"]').click();
+        }
+        return blocked + '/' + (mn === null) + '/' + (!!mn2);
+      }, '1/true/true');
+      one('藏一列之后表格补满容器，右边不留空档', function () {
+        var box = document.getElementById('b-col');
+        var keepW = box.style.width;
+        box.style.width = '900px';
+        G().showColumn('memo');
+        var sc = cq('.yr-grid__scroll');
+        var inner = cq('.yr-grid__inner');
+        G().hideColumn('memo');
+        var gap = Math.abs(inner.getBoundingClientRect().width - sc.clientWidth);
+        G().showColumn('memo');
+        box.style.width = keepW;
+        return gap <= 1;
+      }, 'true');
+      // 容器量不到宽（藏在没显示的 Tab 里、被 flex 挤成 0）时，宽度会被钉死在列宽之和；
+      // 等它重新有宽度要自己补满，不能一直钉着——这条靠 ResizeObserver，得等一帧
+      var bcol = document.getElementById('b-col');
+      var bcolKeep = bcol.style.width;
+      bcol.style.width = '0px';
+      G().hideColumn('memo');
+      bcol.style.width = '900px';
+      await new Promise(function (r) {
+        setTimeout(r, 150);
+      });
+      one('容器先是量不到、后来变宽，表格自己补上（不再钉死小宽）', function () {
+        var sc = cq('.yr-grid__scroll');
+        var inner = cq('.yr-grid__inner');
+        var gap = Math.abs(inner.getBoundingClientRect().width - sc.clientWidth);
+        return gap <= 1;
+      }, 'true');
+      G().showColumn('memo');
+      bcol.style.width = bcolKeep;
 
       var st = UI.selfTest();
       st.items.forEach(function (it) {
