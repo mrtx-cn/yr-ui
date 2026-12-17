@@ -11,6 +11,9 @@
 <link rel="stylesheet" href="../src/form/combo.css">
 <link rel="stylesheet" href="../src/container/tip.css">
 <link rel="stylesheet" href="../src/container/menu.css">
+<link rel="stylesheet" href="../src/container/tabs.css">
+<link rel="stylesheet" href="../src/container/layout.css">
+<link rel="stylesheet" href="../src/table/grid.css">
 <link rel="stylesheet" href="../src/skin/rtl.css">
 <style>
   body { margin: 0; padding: 20px 24px 40px; font: 13px/1.65 var(--yr-font-family); background: var(--yr-color-bg); color: var(--yr-color-fg); }
@@ -27,6 +30,17 @@
   #tip-host { inset-block-start: 8px; inset-inline-start: 420px; }
   #cb-host { inset-block-start: 52px; inset-inline-start: 700px; width: 200px; }
   #ltrbox { direction: ltr; margin: 6px 0; }
+  /* 拖拽类探针固定在视口右下：这几条要 document.elementFromPoint 命中，
+     所以必须在视口内、且不被滚动带走。fixed 与方向无关，两侧都不动。 */
+  body { padding-block-end: 300px; }
+  #probes {
+    position: fixed; inset-block-end: 0; inset-inline-end: 0; width: 520px;
+    padding: 8px; background: var(--yr-color-surface); z-index: 9;
+    border: 1px dashed var(--yr-color-line); border-start-start-radius: 8px;
+  }
+  #grid-host { height: 74px; }
+  #tabs-host, #layout-host { margin-block-start: 8px; }
+  #layout-host { height: 56px; }
 </style>
 </head>
 <body>
@@ -47,10 +61,19 @@
   <button class="yr-btn" id="ltr-tip" type="button" style="position:relative;width:160px">局部 LTR 宿主</button>
 </div>
 
+<div id="probes">
+  <div id="grid-host"></div>
+  <div id="tabs-host"></div>
+  <div id="layout-host"></div>
+</div>
+
 <script src="../src/core/core.js"></script>
 <script src="../src/core/util.js"></script>
 <script src="../src/container/tip.js"></script>
 <script src="../src/container/menu.js"></script>
+<script src="../src/container/tabs.js"></script>
+<script src="../src/container/layout.js"></script>
+<script src="../src/table/grid.js"></script>
 <script src="../src/form/combo.js"></script>
 <script>
 (function () {
@@ -182,7 +205,158 @@
     t3.hide();
     root.setAttribute('dir', 'rtl');
 
-    // ---- 五、兜底：方向变量与方向属性必须一致 ----
+    // ---- 五、拖拽类：方向判错不会报错，只会把东西插到反方向 ----
+    // 这三处此前只有代码审查没有断言（要指针与 elementFromPoint）。这里用合成
+    // PointerEvent / KeyboardEvent 驱动真实处理器，读结果而不是读公式。
+    // 合成事件没有真实指针，setPointerCapture 会抛——对用到它的元素打个空桩，
+    // 只图让处理器走完；被测的方向判断一行没碰。
+
+    /**
+     * 在目标列上"落一次拖拽指针"，返回 grid 记下的落点。
+     * @param {Object} gi grid 实例
+     * @param {string} field 落点列的字段名
+     * @param {number} frac 横向落在该列的位置（0 左缘、1 右缘，物理坐标）
+     * @returns {{col:Object, after:boolean}|null} 落点
+     */
+    function dropOn(gi, field, frac) {
+      var cell = gi.innerEl.querySelector('.yr-grid__hc[data-f="' + field + '"]');
+      if (!cell) { return null; }
+      var r = cell.getBoundingClientRect();
+      gi._markCol({
+        clientX: r.left + r.width * frac,
+        clientY: r.top + r.height / 2
+      }, { field: 'zzz-被拖的那列' });
+      var out = gi._colDrop;
+      gi._clearColMark();
+      gi._colDrop = null;
+      return out;
+    }
+
+    var gd = new UI.grid('#grid-host', {
+      columns: [{ field: 'a', title: '甲', width: 120 }, { field: 'b', title: '乙', width: 120 }],
+      data: []
+    });
+    // RTL 下列从右往左排：乙在甲的左边，所以乙的**右**半边等于数组里的"甲之后"。
+    // 甲拖到乙右半边 = 插到乙前面（after = false），这正是要钉住的那一步。
+    var d1 = dropOn(gd, 'b', 0.75);
+    one('RTL 列拖拽：落在目标右半边 = 插到它前面', !!d1 && d1.after === false,
+      d1 ? ('after = ' + d1.after) : '没命中表头');
+    var d2 = dropOn(gd, 'b', 0.25);
+    one('RTL 列拖拽：落在目标左半边 = 插到它后面', !!d2 && d2.after === true,
+      d2 ? ('after = ' + d2.after) : '没命中表头');
+
+    // 页签拖拽：RTL 下把最左的"三"拖到"一"的右半边，应插到"一"之前 → 3,1,2
+    var tb = new UI.tabs('#tabs-host', {
+      items: [{ id: '1', title: '一' }, { id: '2', title: '二' }, { id: '3', title: '三' }],
+      active: '1'
+    });
+    var order = null;
+    // 事件名带 yr: 前缀（UI.emit 统一加），写成 'reorder' 会一声不响地收不到。
+    document.getElementById('tabs-host').addEventListener('yr:reorder', function (e) {
+      order = e.detail.order.join(',');
+    });
+
+    /**
+     * 当前标签条上的 id 顺序。
+     * @returns {string} 逗号分隔
+     */
+    function tabIds() {
+      return Array.prototype.map.call(
+        document.querySelectorAll('#tabs-host .yr-tabs__tab'),
+        function (t) { return t.dataset.id; }
+      ).join(',');
+    }
+
+    var tab3 = document.querySelector('#tabs-host .yr-tabs__tab[data-id="3"]');
+    var tab1 = document.querySelector('#tabs-host .yr-tabs__tab[data-id="1"]');
+    var cap = tab3.setPointerCapture;
+    tab3.setPointerCapture = function () {};   // 合成指针没有可捕获的 id
+    var tr3 = tab3.getBoundingClientRect();
+    var tr1 = tab1.getBoundingClientRect();
+    tab3.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, pointerId: 1, clientX: tr3.left + 6, clientY: tr3.top + 6
+    }));
+    tab3.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, button: 0, pointerId: 1,
+      clientX: tr1.left + tr1.width * 0.75, clientY: tr1.top + tr1.height / 2
+    }));
+    tab3.setPointerCapture = cap;
+    // 期望顺序用 join 拼，不手打：手打逗号在中文输入法下极易打成全角，
+    // 显示出来一模一样、比较却永远不等（这页自己踩过一次）。
+    var wantIds = [3, 1, 2].join(',');
+    var idsAfter = tabIds();
+    one('RTL 页签拖拽：落在目标右半边 = 插到它前面', idsAfter === wantIds,
+      '顺序 ' + idsAfter + ' / 期望 ' + wantIds);
+    tab3.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, button: 0, pointerId: 1, clientX: tr1.left + tr1.width * 0.75, clientY: tr1.top + tr1.height / 2
+    }));
+    one('RTL 页签拖拽后 reorder 的顺序与界面一致', order === wantIds,
+      '事件里 order = ' + (order || '(没发)') + ' / 期望 ' + wantIds);
+
+    // 分隔条：RTL 下前一块在视觉右侧，"往左拖"是把它拉大
+    // breakpoint 传 0：探针只有 520 宽，低于默认 720 会进堆叠档，横向拖拽就不成立了。
+    var ly = new UI.layout('#layout-host', {
+      breakpoint: 0,
+      panes: [{ id: 'l', size: 200, min: 80 }, { id: 'r', size: 200, min: 80 }]
+    });
+    var boxL = document.querySelector('#layout-host .yr-layout__pane[data-id="l"]');
+    var gut = document.querySelector('#layout-host .yr-layout__pane[data-id="r"]').previousElementSibling;
+
+    /**
+     * 按住分隔条横向拖 dx 像素，返回前一块的宽度变化。
+     * @param {number} dx 物理位移（正数向右）
+     * @returns {number} 宽度变化
+     */
+    function dragGutter(dx) {
+      var gr = gut.getBoundingClientRect();
+      var x0 = gr.left + gr.width / 2;
+      var y0 = gr.top + gr.height / 2;
+      var w0 = boxL.getBoundingClientRect().width;
+      gut.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, button: 0, pointerId: 2, clientX: x0, clientY: y0
+      }));
+      gut.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true, button: 0, pointerId: 2, clientX: x0 + dx, clientY: y0
+      }));
+      gut.dispatchEvent(new PointerEvent('pointerup', {
+        bubbles: true, button: 0, pointerId: 2, clientX: x0 + dx, clientY: y0
+      }));
+      return boxL.getBoundingClientRect().width - w0;
+    }
+
+    var wRtl = dragGutter(-60);
+    one('RTL 分隔条：往左拖把前一块拉大', wRtl >= 40,
+      '宽度变化 ' + r0(wRtl) + 'px（期望约 +60）');
+
+    /**
+     * 给分隔条发一次方向键，返回前一块的宽度变化。
+     * @param {string} key 键名
+     * @returns {number} 宽度变化
+     */
+    function keyGutter(key) {
+      var w0 = boxL.getBoundingClientRect().width;
+      gut.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+      return boxL.getBoundingClientRect().width - w0;
+    }
+
+    var kL = keyGutter('ArrowLeft');
+    one('RTL 分隔条方向键：左键把前一块放大', kL >= 10,
+      '宽度变化 ' + r0(kL) + 'px（期望 +16）');
+    var kR = keyGutter('ArrowRight');
+    one('RTL 分隔条方向键：右键把前一块缩小', kR <= -10,
+      '宽度变化 ' + r0(kR) + 'px（期望 -16）');
+
+    // LTR 对照：同一个键盘、同一条规则，方向必须反过来
+    root.setAttribute('dir', 'ltr');
+    var kL2 = keyGutter('ArrowLeft');
+    one('LTR 分隔条方向键：左键把前一块缩小', kL2 <= -10,
+      '宽度变化 ' + r0(kL2) + 'px（期望 -16）');
+    var wLtr = dragGutter(60);
+    one('LTR 分隔条：往右拖把前一块拉大', wLtr >= 40,
+      '宽度变化 ' + r0(wLtr) + 'px（期望约 +60）');
+    root.setAttribute('dir', 'rtl');
+
+    // ---- 六、兜底：方向变量与方向属性必须一致 ----
     var dirVar = getComputedStyle(root).getPropertyValue('--yr-dir').trim();
     one('切回 RTL 后方向令牌同步回 -1', dirVar === '-1', '实测 ' + (dirVar || '(空)'));
 

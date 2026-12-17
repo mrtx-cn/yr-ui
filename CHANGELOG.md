@@ -30,8 +30,10 @@
   `direction`，支持选择器/元素/缺省、局部 LTR 也判得对；列/签拖拽用异或一次算清 `after`，不在下游再翻。
   三处**确认不该翻、故意留物理坐标**：`grid` 单元格与公式栏浮层（`rect` 本身是物理量）、`shell` 窗口与
   `core` 画布节点（用户手摆的位置）、`print` 套打（显式钉死 `direction: ltr`）。
-  自检 `dev\rtl-js-test.html` 15 项（`isRtl` 三态与"未挂载元素按文档根算"、提示条两个方向各贴对边、面板贴起始边且不越界、
-  子菜单 RTL 往左 / LTR 往右、切方向后令牌同步）。
+  自检 `dev\rtl-js-test.html` 24 项（`isRtl` 三态与"未挂载元素按文档根算"、提示条两个方向各贴对边、面板贴起始边且不越界、
+  子菜单 RTL 往左 / LTR 往右、切方向后令牌同步；另 9 项是**拖拽类**——列拖拽落点两侧、页签拖拽插入位置与
+  `yr:reorder` 事件、分隔条拖拽 ±60px、分隔条方向键 RTL 左右 + LTR 对照，用合成 `PointerEvent` /
+  `KeyboardEvent` 驱动真实处理器，读结果不读公式）。
 - **组包支持"额外独立产物"表**：`tools\pack.config.json` 新增 `extraCss` 数组（ios / anim / rtl 三件，
   每项 `src` / `out` / 可选 `gzipBudgetKB` / `note`），`tools\pack.ps1` 把原来两段硬编码的 ios、anim
   生成改成遍历这张表，测量段一并循环并写进 `manifest.optional`。以后再加独立产物只改 JSON，不动脚本。
@@ -43,8 +45,8 @@
 - **`tools\selftest.config.json` 加「RTL 方向补丁」页**（`dev\rtl-test.html`，20 项）。全量自检
   30 → **31 页、约 1087 项**全绿，十环全过，四个入口包体积不变。README 的逐页项数明细顺势删掉、改成总数：
   项数由每页运行时自报，少数页随本机状态浮动（打包器页有派生清单 23 项、干净克隆 20 项），写死必然对不上。
-- **`tools\selftest.config.json` 再加「RTL 脚本侧」页**（`dev\rtl-js-test.html`，15 项），全量 **32 页、1106 项**全绿。
-  `.\tools\selftest.ps1 -Only '*RTL*'` 现在两页一起量，共 35 项。
+- **`tools\selftest.config.json` 再加「RTL 脚本侧」页**（`dev\rtl-js-test.html`，24 项），全量 **32 页、1115 项**全绿。
+  `.\tools\selftest.ps1 -Only '*RTL*'` 现在两页一起量，共 44 项。
 
 ### Fixed
 - **展开三角"只把角度取反"是错的**：`rotate(-90deg)` 会把"朝右的 `›`"转成朝上，看起来像收起。
