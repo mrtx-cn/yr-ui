@@ -338,6 +338,58 @@
     font-size: var(--yr-font-size-sm);
     line-height: 1.7;
   }
+  /* 壳里（编辑器开的那扇窗）这一段能改能存；浏览器里换回只读的 .src-code。
+     textarea 用等宽字体、跟着 --src-fs 走——改 JSON 的时候得看清括号配的是哪一层 */
+  .src-edit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--yr-space-2);
+  }
+  .src-ta {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 280px;
+    padding: 10px 12px;
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-mono);
+    font-size: var(--src-fs, 15px);
+    line-height: 1.65;
+    tab-size: 2;
+    resize: vertical;
+  }
+  .src-ta:focus {
+    outline: 2px solid var(--yr-color-accent);
+    outline-offset: -1px;
+  }
+  .src-edit-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--yr-space-2);
+    flex-wrap: wrap;
+  }
+  .src-edit-bar button {
+    block-size: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface);
+    color: var(--yr-color-fg);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .src-edit-bar button.src-save {
+    border-color: var(--yr-color-accent);
+    background: var(--yr-color-accent);
+    color: #fff;
+  }
+  .src-edit-tip {
+    color: var(--yr-color-fg-weak);
+    font-size: 12px;
+  }
   /* ?selftest=1 时把检查结果摊在右上角 */
   #chk {
     position: fixed;
@@ -818,7 +870,57 @@
         cellW.sub.textContent = nCtl + ' 个控件 · 按 80 字折行算，最长一行 ' + longest + ' 字';
         cellH.num.textContent = hard.star;
         cellH.sub.textContent = hard.word;
-        s1.appendChild(codeBlock(schemaText));
+        if (NW) {
+          // 壳里才给"改"：改的是磁盘上那份 desk-data.js，存完这一扇窗重开
+          var ed = document.createElement('div');
+          ed.className = 'src-edit';
+          var ta = document.createElement('textarea');
+          ta.className = 'src-ta';
+          ta.spellcheck = false;
+          ta.value = pageJson(it.page);
+          var ebar = document.createElement('div');
+          ebar.className = 'src-edit-bar';
+          var bSave = document.createElement('button');
+          bSave.type = 'button';
+          bSave.className = 'src-save';
+          bSave.textContent = '保存回 desk-data.js';
+          var bBack = document.createElement('button');
+          bBack.type = 'button';
+          bBack.textContent = '还原';
+          var etip = document.createElement('span');
+          etip.className = 'src-edit-tip';
+          etip.textContent = '这是标准 JSON：改 children 就是改这一扇窗摆的控件，存了自动重开';
+          ebar.appendChild(bSave);
+          ebar.appendChild(bBack);
+          ebar.appendChild(etip);
+          ed.appendChild(ta);
+          ed.appendChild(ebar);
+          s1.appendChild(ed);
+          bBack.addEventListener('click', function () {
+            ta.value = pageJson(it.page);
+            etip.textContent = '已还原成刚打开时的样子';
+          });
+          bSave.addEventListener('click', function () {
+            var r = savePage(it, ta.value);
+            etip.textContent = r.msg;
+            UI.tip.toast(r.msg, { type: r.ok ? 'ok' : 'danger' });
+            if (!r.ok) {
+              return;
+            }
+            // 数据变了，画出来的还是旧控件：关掉重开，眼前这一扇立刻是新的
+            sh.close('w-' + it.id);
+            openItem(it);
+          });
+        }
+        else {
+          // 浏览器里做不到就别装样子：只读看代码，把"要改去哪改"说明白
+          s1.appendChild(codeBlock(schemaText));
+          var noEd = document.createElement('p');
+          noEd.className = 'src-mini src-nw-only';
+          noEd.textContent = '想改这一段？浏览器不给页面写本地文件，这里只能看。' +
+            '在编辑器里「帮助 → 示例与演示」打开这一页，同一个窗就有输入框和保存按钮。';
+          s1.appendChild(noEd);
+        }
         pane.appendChild(s1);
       }
       else {
@@ -1052,6 +1154,318 @@
       out.push('  ]');
       out.push('}');
       return out.join('\n');
+    }
+
+    /**
+     * 桌面壳里的文件能力。编辑器是用 nw.js 打包的，它开的那扇窗里 node 是现成的；
+     * 双击 .html 用浏览器打开时给页面读写本地文件一律拒绝，所以这里拿不到就是 null。
+     * 拿不到就不能摆"保存"按钮——点了没反应，比没有按钮更坑人。
+     * @type {Object|null}
+     */
+    var NW = (function () {
+      try {
+        if (typeof process === 'undefined' || !process.versions || !process.versions.nw) {
+          return null;
+        }
+        if (typeof require !== 'function') {
+          return null;
+        }
+        return { fs: require('fs'), path: require('path') };
+      }
+      catch (e) {
+        return null;
+      }
+    }());
+
+    /**
+     * demo\desk-data.js 的真实磁盘路径。
+     *
+     * nw 里页面的 `location` 是 `chrome-extension://…/demo/desk.html` 这种虚拟地址，
+     * 拿它拼路径会拼出 `/demo/desk-data.js`，一读就 ENOENT；页面里也没有 `__dirname`。
+     * 能用的坐标是 `process.cwd()`——nw 启动时会切到应用根，源码里跑是 `editor\`、
+     * 分发版是 exe 所在目录。分发版把 demo 塞进了同目录的 package.nw（一个 zip），
+     * **包里只读**，所以认出这种情况就返回 null，让调用方走"存到我的文档"那条路。
+     * @returns {string|null} 可写的路径，或 null
+     */
+    function dataPath() {
+      var base;
+      try {
+        base = process.cwd();
+      }
+      catch (e) {
+        return null;
+      }
+      try {
+        if (NW.fs.existsSync(NW.path.join(base, 'package.nw'))) {
+          return null;
+        }
+      }
+      catch (e2) {
+        return null;
+      }
+      var cands = [
+        NW.path.join(base, 'demo', 'desk-data.js'),
+        NW.path.join(base, '..', 'demo', 'desk-data.js')
+      ];
+      for (var i = 0; i < cands.length; i++) {
+        try {
+          if (NW.fs.existsSync(cands[i])) {
+            return NW.fs.realpathSync(cands[i]);
+          }
+        }
+        catch (e3) {
+          // 试下一个
+        }
+      }
+      return null;
+    }
+
+    /**
+     * 在 desk-data.js 全文里找出某一项 `page: { … }` 的字符区间。
+     * 得用括号配平扫一遍、跳过字符串和注释：正则干不了这活，值里就有花括号。
+     * @param {string} text 文件全文
+     * @param {string} id 项 id（数据里唯一）
+     * @returns {Object|null} { start, end }，含两端花括号
+     */
+    function pageSpan(text, id) {
+      var at = text.indexOf("id: '" + id + "'");
+      if (at < 0) {
+        return null;
+      }
+      var pv = text.indexOf('page:', at);
+      // 没有 page 段的项（整页样板、手写 DOM 那种）不能往下一项身上切：
+      // 下一项的特征是 `id: 'x', text:` 这一行，撞到它之前没见着 page 就算了
+      var nx = /\n\s*id: '[^']*', text:/.exec(text.slice(at + 1));
+      if (pv < 0 || (nx && at + 1 + nx.index < pv)) {
+        return null;
+      }
+      var s = text.indexOf('{', pv);
+      if (s < 0) {
+        return null;
+      }
+      var depth = 0;
+      var i = s;
+      var q = '';
+      while (i < text.length) {
+        var ch = text.charAt(i);
+        if (q) {
+          if (ch === '\\') {
+            i += 2;
+            continue;
+          }
+          if (ch === q) {
+            q = '';
+          }
+          i++;
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === '`') {
+          q = ch;
+          i++;
+          continue;
+        }
+        if (ch === '/' && text.charAt(i + 1) === '/') {
+          while (i < text.length && text.charAt(i) !== '\n') {
+            i++;
+          }
+          continue;
+        }
+        if (ch === '/' && text.charAt(i + 1) === '*') {
+          i += 2;
+          while (i < text.length && !(text.charAt(i) === '*' && text.charAt(i + 1) === '/')) {
+            i++;
+          }
+          i += 2;
+          continue;
+        }
+        if (ch === '{') {
+          depth++;
+        }
+        else if (ch === '}') {
+          depth--;
+          if (!depth) {
+            return { start: s, end: i };
+          }
+        }
+        i++;
+      }
+      return null;
+    }
+
+    /**
+     * 把一条控件的紧凑 JSON 折成几行：只在逗号后面断，续行多缩两格。
+     * 不用 `JSON.stringify(x, null, 2)`：那样一条 input 摊成八行，比原文还松。
+     * @param {string} one 紧凑 JSON
+     * @param {string} pad 这行该有的缩进
+     * @returns {string} 折好的文本（可能多行）
+     */
+    function wrapJson(one, pad) {
+      if (one.length <= 100) {
+        return pad + one;
+      }
+      var out = [];
+      var line = '';
+      var q = '';
+      for (var i = 0; i < one.length; i++) {
+        var ch = one.charAt(i);
+        line += ch;
+        if (q) {
+          if (ch === '\\') {
+            i++;
+            line += one.charAt(i);
+            continue;
+          }
+          if (ch === q) {
+            q = '';
+          }
+          continue;
+        }
+        if (ch === '"') {
+          q = ch;
+          continue;
+        }
+        if (ch === ',' && line.length >= 90) {
+          out.push(line);
+          line = '';
+        }
+      }
+      if (line) {
+        out.push(line);
+      }
+      return pad + out.join('\n' + pad + '  ');
+    }
+
+    /**
+     * 把一页摆法排成能写回文件的文本。
+     * 一条控件一行（太长的那种才折），跟源码窗里看到的样子一致——
+     * 窗里长什么样、存进去就长什么样，改完再打开不会觉得"这不是我刚改的"。
+     * @param {Object} page 页对象
+     * @param {string} indent `page: ` 那一行的缩进
+     * @returns {string} 从 `{` 到 `}` 的整段文本
+     */
+    function pageText(page, indent) {
+      var kids = (page && page.children) || [];
+      var pad = indent + '  ';
+      var out = ['{', pad + 'children: ['];
+      for (var i = 0; i < kids.length; i++) {
+        var tail = i < kids.length - 1 ? ',' : '';
+        out.push(wrapJson(JSON.stringify(kids[i]), pad + '  ') + tail);
+      }
+      out.push(pad + ']');
+      out.push(indent + '}');
+      return out.join('\n');
+    }
+
+    /**
+     * 编辑框里摆出来的文本：标准 JSON，一条控件一行。
+     * 不用 `JSON.stringify(page, null, 2)` 整片摊开——一条 input 摊成八行，改起来找不到头；
+     * 这里跟上面"怎么摆的"看着一样，只是键带了引号，所以能直接 `JSON.parse` 回来。
+     * @param {Object} page 页对象
+     * @returns {string} JSON 文本
+     */
+    function pageJson(page) {
+      var kids = (page && page.children) || [];
+      var out = ['{', '  "children": ['];
+      for (var i = 0; i < kids.length; i++) {
+        out.push(wrapJson(JSON.stringify(kids[i]), '    ') + (i < kids.length - 1 ? ',' : ''));
+      }
+      out.push('  ]');
+      out.push('}');
+      return out.join('\n');
+    }
+
+    /**
+     * 把窗里改过的摆法写回 desk-data.js。
+     * 只换 `page: { … }` 这一段，别的一行不动。动笔之前先把整份文件备份成 .bak：
+     * 窗里摆的是"压成一条控件一行"的样子，重写会把原文里那些注释抹掉，备份是后悔药。
+     * @param {Object} it 桌面项
+     * @param {string} text 用户改过的 JSON
+     * @returns {{ok: boolean, msg: string}} 结果与给人看的一句话
+     */
+    function savePage(it, text) {
+      var obj;
+      try {
+        obj = JSON.parse(text);
+      }
+      catch (e) {
+        // 粘进来的要是"键不带引号"的那种写法也认——上面那段摆法就是那种，别逼人手工改成 JSON
+        try {
+          obj = new Function('return (' + text + ');')();
+        }
+        catch (e2) {
+          return { ok: false, msg: 'JSON 没写对：' + e.message };
+        }
+      }
+      if (!obj || !Array.isArray(obj.children)) {
+        return { ok: false, msg: '最外层得是 { children: [ … ] }' };
+      }
+      var file = dataPath();
+      if (!file) {
+        // 分发包：demo 打在 package.nw 里，写不动，直接走退路
+        var o1 = saveOut(it, obj);
+        if (o1.ok) {
+          it.page = obj;
+          return { ok: true, msg: '分发版里 demo 是只读的，已存到 ' + o1.at };
+        }
+        return { ok: false, msg: '存不进去：' + o1.msg };
+      }
+      var src;
+      try {
+        src = NW.fs.readFileSync(file, 'utf8');
+      }
+      catch (e0) {
+        return { ok: false, msg: '读不到 ' + file + '：' + e0.message };
+      }
+      var span = pageSpan(src, it.id);
+      if (!span) {
+        return { ok: false, msg: 'desk-data.js 里没找到 id: ' + it.id + ' 这一项' };
+      }
+      // 缩进跟着原来那一行走，写回去才看不出动过
+      var lineStart = src.lastIndexOf('\n', span.start) + 1;
+      var indent = src.slice(lineStart, span.start).replace(/\S/g, '');
+      var body = pageText(obj, indent);
+      try {
+        NW.fs.writeFileSync(file + '.bak', src, 'utf8');
+        NW.fs.writeFileSync(file, src.slice(0, span.start) + body + src.slice(span.end + 1), 'utf8');
+      }
+      catch (e2) {
+        // 分发版把 demo 打进了 package.nw（那是个 zip），包里的文件只读，写不进去是正常的。
+        // 别到此为止：照样存一份到"我的文档"，能用编辑器打开接着改。
+        var out = saveOut(it, obj);
+        if (out.ok) {
+          it.page = obj;
+          return { ok: true, msg: '分发版里 demo 是只读的，已存到 ' + out.at };
+        }
+        return { ok: false, msg: '存不进去：' + out.msg };
+      }
+      it.page = obj;
+      return { ok: true, msg: '已存回 desk-data.js（原件备份成 .bak）' };
+    }
+
+    /**
+     * demo 文件写不动时（分发版把它打进了 zip 包）的退路：存一份能继续改的到你自己的文档里。
+     * 存的是编辑器认的单页工程：`root` 里放这页的 children，编辑器「打开」它就能接着画。
+     * @param {Object} it 桌面项
+     * @param {Object} page 页对象
+     * @returns {{ok: boolean, at?: string, msg?: string}} 结果
+     */
+    function saveOut(it, page) {
+      var home = process.env.USERPROFILE || process.env.HOME || '';
+      var dir = NW.path.join(home, 'Documents', 'YRUI', '我的页面');
+      var f = NW.path.join(dir, it.id + '.json');
+      try {
+        NW.fs.mkdirSync(dir, { recursive: true });
+        NW.fs.writeFileSync(f, JSON.stringify({
+          schema: 1,
+          id: 'page-' + it.id,
+          title: it.text,
+          root: page
+        }, null, 2) + '\n', 'utf8');
+      }
+      catch (e) {
+        return { ok: false, msg: e.message };
+      }
+      return { ok: true, at: '我的文档\\YRUI\\我的页面\\' + it.id + '.json' };
     }
 
     /**
@@ -1515,6 +1929,20 @@
         var no = el && el.querySelector('.src-line > i');
         return no ? getComputedStyle(no).userSelect : -1;
       }, 'none');
+      // 浏览器里写不了本地文件：这时候不能装样子摆一颗"存不进去"的按钮，
+      // 得明说"要改去编辑器"。壳里（有 .src-ta 和保存按钮）无头测不到，只能测降级这一侧。
+      one('浏览器里不给假保存按钮', function () {
+        var el = winEl('src-input');
+        if (!el) {
+          return -1;
+        }
+        return el.querySelectorAll('.src-save').length + el.querySelectorAll('.src-ta').length;
+      }, 0);
+      one('写不了文件就说明白去哪改（指到编辑器）', function () {
+        var el = winEl('src-input');
+        var p = el && el.querySelector('.src-nw-only');
+        return p ? p.textContent.indexOf('编辑器') >= 0 : -1;
+      }, true);
       one('源码窗开着三档字号按钮', function () {
         var el = winEl('src-input');
         var n = el ? el.querySelectorAll('.src-bar button').length : -1;

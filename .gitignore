@@ -21,6 +21,7 @@ packages/
 # 临时与日志
 *.log
 *.tmp
+*.bak
 ~$*
 Thumbs.db
 Desktop.ini
