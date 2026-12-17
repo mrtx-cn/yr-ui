@@ -569,7 +569,10 @@
     var below = global.innerHeight - r.bottom;
     var top = below < h + 8 && r.top > h + 8 ? r.top - h - 4 : r.bottom + 4;
     p.style.top = Math.round(top) + 'px';
-    p.style.left = Math.round(Math.min(r.left, global.innerWidth - p.offsetWidth - 8)) + 'px';
+    // 同 combo：贴起始边。RTL 下右对齐触发器的右边，否则日历会往右漂出去。
+    var w = p.offsetWidth;
+    var x = UI.util.isRtl(this.ctl) ? r.right - w : r.left;
+    p.style.left = Math.round(Math.max(8, Math.min(x, global.innerWidth - w - 8))) + 'px';
     return this;
   };
 

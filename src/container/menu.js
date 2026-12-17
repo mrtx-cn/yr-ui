@@ -166,7 +166,11 @@
     var h = panel.offsetHeight;
     panel.style.left = Math.max(4, Math.min(x, vw - w - 4)) + 'px';
     panel.style.top = Math.max(4, Math.min(y, vh - h - 4)) + 'px';
-    panel.classList.toggle('is-flip-x', x + w > vw);
+    // is-flip-x 的语义统一成"从**起始边**溢出、往里靠一格"，两个方向才自洽：
+    // LTR 起始边是右，RTL 起始边是左。原先只看右边，RTL 下左边溢出时既不提示、
+    // 而一旦右边溢出又往错的方向挪，1 格 4px 的错位看不出来但确实歪着。
+    var startOver = UI.util.isRtl(panel) ? x < 4 : x + w > vw - 4;
+    panel.classList.toggle('is-flip-x', startOver);
     panel.classList.toggle('is-flip-y', y + h > vh);
     return panel;
   };
@@ -243,8 +247,17 @@
     this.stack[level] = sub;
     var r = li.getBoundingClientRect();
     var vw = document.documentElement.clientWidth;
-    var wide = r.right + sub.offsetWidth > vw;
-    this._place(sub, wide ? r.left - sub.offsetWidth - 2 : r.right - 2, r.top - 2);
+    // 子菜单默认往"结束边"展开：LTR 是右、RTL 是左。原先只写死往右、
+    // 放不下才往左，整页 RTL 下每一级都先探到屏幕外再弹回来，看着像闪烁。
+    var rtl = UI.util.isRtl(li);
+    var leftward = rtl;
+    var x = leftward ? r.left - sub.offsetWidth - 2 : r.right - 2;
+    if (leftward && x < 4) {
+      x = r.right - 2;
+    } else if (!leftward && x + sub.offsetWidth > vw - 4) {
+      x = r.left - sub.offsetWidth - 2;
+    }
+    this._place(sub, x, r.top - 2);
     var first = sub.querySelector('.yr-menu__it:not(.is-disabled)');
     if (first) {
       this._mark(first);

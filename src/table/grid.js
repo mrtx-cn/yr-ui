@@ -3475,7 +3475,10 @@
       return;
     }
     var r = cell.getBoundingClientRect();
-    var after = ev.clientX > r.left + r.width / 2;
+    // 物理右半边 vs 数组"排在后面"：LTR 下是一回事，RTL 下列从右往左排，
+    // 视觉右半边恰好是数组**前面**。这里用异或一次算清，别在下游再翻。
+    //（CSS 那边 is-drop-a/b 的指示条本来就按 inset-inline-start 写，会自己跟着走。）
+    var after = (ev.clientX > r.left + r.width / 2) !== UI.util.isRtl(this.host);
     cell.classList.add(after ? 'is-drop-b' : 'is-drop-a');
     this._colDrop = { col: other, after: after };
   };
@@ -3825,7 +3828,7 @@
     e.stopPropagation();
     var x0 = e.clientX;
     var w0 = col._w;
-    var dir = getComputedStyle(this.host).direction === 'rtl' ? -1 : 1;
+    var dir = UI.util.isRtl(this.host) ? -1 : 1;
     var move = function (ev) {
       col._w = Math.max(col.minWidth || MINW, Math.round(w0 + (ev.clientX - x0) * dir));
       self._applyWidths();

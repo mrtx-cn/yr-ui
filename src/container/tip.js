@@ -112,10 +112,14 @@
       y = r.bottom + 6;
       place = 'bottom';
     }
+    // place 用的是逻辑命名 start / end，实现也是逻辑的：start 贴起始边，
+    // end 贴结束边。LTR 下 start 是左，RTL 下 start 是右——原先写死 left/right，
+    // 名字与行为在 RTL 下正好相反。
+    var rtl = UI.util.isRtl(this.host);
     if (place === 'start') {
-      x = r.left;
+      x = rtl ? r.right - w : r.left;
     } else if (place === 'end') {
-      x = r.right - w;
+      x = rtl ? r.left : r.right - w;
     }
     tipEl.style.left = Math.max(4, Math.min(x, vw - w - 4)) + 'px';
     tipEl.style.top = Math.max(4, Math.min(y, vh - h - 4)) + 'px';

@@ -519,7 +519,11 @@
     var below = global.innerHeight - r.bottom;
     var top = below < h + 8 && r.top > h + 8 ? r.top - h - 4 : r.bottom + 4;
     p.style.top = Math.round(top) + 'px';
-    p.style.left = Math.round(Math.min(r.left, global.innerWidth - p.offsetWidth - 8)) + 'px';
+    // 面板贴触发器的**起始边**：LTR 左对齐，RTL 右对齐。原先只按 left 对齐，
+    // RTL 下面板会比触发器往右错开一整个宽度差，看着像"下拉没对准输入框"。
+    var w = p.offsetWidth;
+    var x = UI.util.isRtl(this.ctl) ? r.right - w : r.left;
+    p.style.left = Math.round(Math.max(8, Math.min(x, global.innerWidth - w - 8))) + 'px';
     return this;
   };
 

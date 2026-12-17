@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RTL 脚本侧 · YRUI</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/form.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/combo.css">
+<link rel="stylesheet" href="../src/container/tip.css">
+<link rel="stylesheet" href="../src/container/menu.css">
+<link rel="stylesheet" href="../src/skin/rtl.css">
+<style>
+  body { margin: 0; padding: 20px 24px 40px; font: 13px/1.65 var(--yr-font-family); background: var(--yr-color-bg); color: var(--yr-color-fg); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--yr-color-fg-weak); margin-bottom: 12px; max-width: 820px; }
+  #chk { border: 1px solid var(--yr-color-line); border-radius: 8px; padding: 10px 12px; background: var(--yr-color-surface); }
+  #chk .sum { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  #chk .ok { color: var(--yr-color-ok); }
+  #chk .no { color: var(--yr-color-danger); }
+  #chk li { margin: 2px 0; }
+  em { font-style: normal; color: var(--yr-color-fg-weak); }
+  .stage { position: relative; height: 96px; margin: 10px 0; }
+  .probe { position: absolute; width: 160px; }
+  #tip-host { inset-block-start: 8px; inset-inline-start: 420px; }
+  #cb-host { inset-block-start: 52px; inset-inline-start: 700px; width: 200px; }
+  #ltrbox { direction: ltr; margin: 6px 0; }
+</style>
+</head>
+<body>
+<h1>RTL 脚本侧 <code>UI.util.isRtl()</code></h1>
+<div class="sub">CSS 靠逻辑属性自动镜像，但**由脚本算出来的坐标**浏览器替不了：提示条贴哪边、下拉面板对齐哪边、
+子菜单往哪边展开、拖拽落在前还是后。这一页量的是第二类——每个控件都得先问一句"我现在是哪一边"，
+答案统一由 <code>UI.util.isRtl()</code> 给，不许各自摸 <code>getComputedStyle</code>。</div>
+
+<div id="chk"><div class="sum">跑着呢…</div></div>
+
+<div class="stage">
+  <button class="yr-btn probe" id="tip-host" type="button">提示宿主</button>
+  <button class="yr-btn probe" id="tip-host2" type="button" style="inset-block-start:8px;inset-inline-start:120px">另一宿主</button>
+  <div class="probe" id="cb-host" style="inset-block-start:52px;inset-inline-start:40px;width:200px"></div>
+</div>
+
+<div id="ltrbox">
+  <button class="yr-btn" id="ltr-tip" type="button" style="position:relative;width:160px">局部 LTR 宿主</button>
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/container/tip.js"></script>
+<script src="../src/container/menu.js"></script>
+<script src="../src/form/combo.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var rows = [];
+  var fail = 0;
+  var box = document.getElementById('chk');
+
+  /**
+   * 记一条断言。
+   * @param {string} name 断言名
+   * @param {boolean} ok 是否通过
+   * @param {string} detail 实测值
+   * @returns {void}
+   */
+  function one(name, ok, detail) {
+    if (!ok) { fail++; }
+    rows.push({ name: name, ok: ok, detail: detail });
+  }
+
+  function paint() {
+    var html = '<div class="sum ' + (fail ? 'no' : 'ok') + '">' +
+      (fail ? '有 ' + fail + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项</div><ol>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<li class="' + (rows[i].ok ? 'ok' : 'no') + '">' +
+        (rows[i].ok ? '✓' : '✗') + ' ' + rows[i].name + ' <em>— ' + rows[i].detail + '</em></li>';
+    }
+    box.innerHTML = html + '</ol>';
+  }
+
+  function r0(n) { return Math.round(n); }
+
+  /**
+   * 读提示条：tip 是单例元素，挂在 body 上。
+   * @returns {Element|null} 提示元素
+   */
+  function tipEl() {
+    return document.querySelector('.yr-tip');
+  }
+
+  function run() {
+    var UI = YR.UI;
+    var root = document.documentElement;
+
+    // ---- 一、方向判定的唯一入口 ----
+    one('整页方向判定为 RTL', UI.util.isRtl() === true, 'isRtl() = ' + UI.util.isRtl());
+    one('局部 LTR 容器判定为 LTR', UI.util.isRtl('#ltrbox') === false,
+      'isRtl(#ltrbox) = ' + UI.util.isRtl('#ltrbox'));
+    one('局部 LTR 容器里的元素也判为 LTR', UI.util.isRtl('#ltr-tip') === false,
+      'isRtl(#ltr-tip) = ' + UI.util.isRtl('#ltr-tip'));
+    one('不存在的选择器回落到文档根（不抛错）', (function () {
+      try { return UI.util.isRtl('#nope-nope') === true; } catch (e) { return false; }
+    })(), 'isRtl(#nope-nope) 未抛错');
+    // 没挂到文档上的元素量不出 direction（空串），要按文档根算：
+    // 在 RTL 页里造一个游离浮层，它不该被当成 LTR。
+    one('未挂载的元素按文档根算（RTL 下为 true）',
+      UI.util.isRtl(document.createElement('div')) === true,
+      'isRtl(游离 div) = ' + UI.util.isRtl(document.createElement('div')));
+
+    // ---- 二、提示条：place 是逻辑命名，start/end 必须跟着方向走 ----
+    var hostStart = document.getElementById('tip-host');
+    var t1 = new UI.tip(hostStart, { text: '提示', place: 'start', delay: 0 });
+    t1.show();
+    var hr = hostStart.getBoundingClientRect();
+    var tr = tipEl().getBoundingClientRect();
+    one('RTL 下 place=start 贴起始边（右）', Math.abs(tr.right - hr.right) <= 2,
+      '提示右 ' + r0(tr.right) + ' / 宿主右 ' + r0(hr.right) + '，差 ' + r0(Math.abs(tr.right - hr.right)) + 'px');
+
+    var t2 = new UI.tip(hostStart, { text: '提示', place: 'end', delay: 0 });
+    t2.show();
+    tr = tipEl().getBoundingClientRect();
+    one('RTL 下 place=end 贴结束边（左）', Math.abs(tr.left - hr.left) <= 2,
+      '提示左 ' + r0(tr.left) + ' / 宿主左 ' + r0(hr.left) + '，差 ' + r0(Math.abs(tr.left - hr.left)) + 'px');
+    t2.hide();
+
+    // ---- 三、下拉面板：贴触发器的起始边，且不越出视口 ----
+    var cb = new UI.combo('#cb-host', {
+      items: [{ v: 'a', text: '宜昌亚荣' }, { v: 'b', text: '兴山物流' }]
+    });
+    cb.open();
+    var cr = cb.ctl.getBoundingClientRect();
+    var pr = cb.panel.getBoundingClientRect();
+    one('RTL 下拉面板右缘对齐触发器右缘', Math.abs(pr.right - cr.right) <= 2,
+      '面板右 ' + r0(pr.right) + ' / 触发器右 ' + r0(cr.right));
+    one('下拉面板不越出右边界', pr.right <= document.documentElement.clientWidth - 6,
+      '面板右 ' + r0(pr.right) + ' / 视口 ' + document.documentElement.clientWidth);
+    one('下拉面板宽度不小于 180（RTL 不影响这条）', pr.width >= 179, '实测 ' + r0(pr.width) + 'px');
+    cb.close();
+
+    // ---- 四、子菜单：RTL 往左展开，LTR 往右展开 ----
+    var MENU_ITEMS = [{ id: 'p', text: '父项', children: [{ id: 's1', text: '子一' }, { id: 's2', text: '子二' }] }];
+
+    /**
+     * 开一级子菜单并返回几何。
+     * @param {number} atX 菜单左缘的期望横坐标
+     * @returns {{li:DOMRect, sub:DOMRect}|null} 父项与子面板的矩形
+     */
+    function openSub(atX) {
+      var m = new UI.menu({ items: MENU_ITEMS });
+      m.openAt(atX, 180);
+      var li = m.el.querySelector('.yr-menu__it.has-sub');
+      if (!li) { return null; }
+      m._sub(li);
+      var sub = m.stack[1];
+      var out = sub ? { li: li.getBoundingClientRect(), sub: sub.getBoundingClientRect()} : null;
+      m.close();
+      return out;
+    }
+
+    // RTL：菜单摆在屏幕右半，往左有空间
+    var g = openSub(520);
+    one('RTL 子菜单往左展开（右缘不越过父项左缘）', !!g && g.sub.right <= g.li.left + 1,
+      g ? ('子右 ' + r0(g.sub.right) + ' ≤ 父左 ' + r0(g.li.left)) : '没开出来');
+    one('RTL 子菜单不出左边界', !!g && g.sub.left >= 0, g ? ('子左 ' + r0(g.sub.left)) : '没开出来');
+
+    // 切到 LTR、并且把菜单摆到屏幕左半（往右才有空间），量同一份规则
+    root.setAttribute('dir', 'ltr');
+    var g2 = openSub(80);
+    one('LTR 子菜单往右展开（左缘贴父项右缘）', !!g2 && g2.sub.left >= g2.li.right - 3,
+      g2 ? ('子左 ' + r0(g2.sub.left) + ' ≥ 父右 ' + r0(g2.li.right)) : '没开出来');
+
+    var t3 = new UI.tip(document.getElementById('ltr-tip'), { text: '提示', place: 'start', delay: 0 });
+    t3.show();
+    var lr = document.getElementById('ltr-tip').getBoundingClientRect();
+    var tr2 = tipEl().getBoundingClientRect();
+    one('LTR 下 place=start 回到左', Math.abs(tr2.left - lr.left) <= 2,
+      '提示左 ' + r0(tr2.left) + ' / 宿主左 ' + r0(lr.left));
+    t3.hide();
+    root.setAttribute('dir', 'rtl');
+
+    // ---- 五、兜底：方向变量与方向属性必须一致 ----
+    var dirVar = getComputedStyle(root).getPropertyValue('--yr-dir').trim();
+    one('切回 RTL 后方向令牌同步回 -1', dirVar === '-1', '实测 ' + (dirVar || '(空)'));
+
+    paint();
+  }
+
+  if (document.readyState === 'complete') { run(); }
+  else { window.addEventListener('load', run); }
+})();
+</script>
+</body>
+</html>

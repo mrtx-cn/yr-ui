@@ -119,7 +119,9 @@
       var target = over && over.closest ? over.closest('.yr-tabs__tab') : null;
       if (target && target !== d.el) {
         var r = target.getBoundingClientRect();
-        var after = e.clientX > r.left + r.width / 2;
+        // 同 grid 列拖拽：视觉右半边在 RTL 下等于 DOM 里的"前一个"，
+        // 直接拿 clientX 判 after 会把标签插到反方向去。
+        var after = (e.clientX > r.left + r.width / 2) !== UI.util.isRtl(self.el);
         self.bar.insertBefore(d.el, after ? target.nextSibling : target);
       }
     });

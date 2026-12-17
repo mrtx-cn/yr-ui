@@ -227,6 +227,11 @@
         return;
       }
       var delta = (horiz ? e.clientX : e.clientY) - d.x;
+      // RTL 下前一块在视觉右侧，往左拖是"把它拉大"——物理位移要取反，
+      // 否则抓着分隔条往左走，右边那块反而被压扁。
+      if (horiz && UI.util.isRtl(self.host)) {
+        delta = -delta;
+      }
       var want = Math.max(d.min1, Math.min(d.s1 + delta, d.total - d.min2));
       self._apply(d.prev, want);
       d.now = want;
@@ -259,6 +264,10 @@
         return;
       }
       e.preventDefault();
+      // 与拖拽同一口径：RTL 下"往左"是让前一块变大，左右箭头要换过来。
+      if (horiz && UI.util.isRtl(self.host)) {
+        dir = -dir;
+      }
       var cur = prev.getBoundingClientRect()[horiz ? 'width' : 'height'];
       var size = Math.max(Number(prev.dataset.min) || 80, cur + dir);
       self._apply(prev, size);
