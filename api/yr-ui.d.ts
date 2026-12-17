@@ -614,6 +614,78 @@ declare namespace YR {
       /** 属性契约。 */
       static describe(): object[];
     }
+    /** 替换或恢复扩展点实现。 */
+    function extend(id: string, fn: any): object;
+    /** 取扩展点当前实现。框架内部唯一取用入口，禁止直调默认实现。 */
+    function ext(id: string): (...args: any[]) => any;
+    /** querySelector 包装。 */
+    function $(sel: string, root?: any): any;
+    /** querySelectorAll 包装，返回真数组（可直接 forEach / map）。 */
+    function $$(sel: string, root?: any): HTMLElement[];
+    /** 建节点。 文本一律走 textContent，不接受 html 选项——这是安全基线里的默认输出路径， 想插富文本必须自己去净化，框架不给这个口子。 */
+    function el(tag: string, attrs?: object, children?: any): HTMLElement;
+    /** 样式键归一成 CSS 属性名（`setProperty` 只认 kebab，不认 camelCase）。 */
+    function cssName(k: string): string;
+    /** 把一份内联样式写到元素上。 这是"摆得出布局、摆不出精确外观"时唯一能落手的地方，所以只挡真正会跟 layout 打架的那几条， 其余照写；颜色字号也允许，但约定优先用 `--yr-*` 令牌（见 `docs\编辑器适配约定.md`）。 */
+    function style(el: HTMLElement, style: object, prev?: string[]): string[];
+    /** 绑定事件。 */
+    function on(el: any, type: string, fn: (...args: any[]) => any, opts?: any): (...args: any[]) => any;
+    /** 解绑事件。 */
+    function off(el: any, type: string, capture?: boolean): void;
+    /** 解绑某元素上的全部监听。destroy() 里用它一把清干净。 */
+    function offAll(el: any): void;
+    /** 发一个 `yr:<type>` 事件。 控件的事件分发原来各写各的：有的把载荷塞进 `detail.data`、有的平铺进 `detail`， cancelable 有的按 `before` 前缀猜、有的写死一个名字，返回值有 true/false 也有 undefined。 这里只统一"怎么发"——detail 的形状由调用方决定，行为与返回值口径一并固定： 返回 `true` 表示没被 `preventDefault` 拦下。 */
+    function emit(el: any, type: string, detail?: object, cancelable?: boolean): boolean;
+    /** DOM 就绪。已就绪时走微任务，保证不会同步回调打乱调用栈。 */
+    function ready(fn: (...args: any[]) => any): void;
+    /** 微任务。 */
+    function nextTick(fn: (...args: any[]) => any): any;
+    /** 合帧。同一帧内多次调用只触发一次回调，滚动与拖拽必须用它， 否则 1000 行表格的滚动会把主线程打满（见 性能基线.md）。 */
+    function raf(fn: (...args: any[]) => any): void;
+    /** 读 `--yr-*` 令牌值。 */
+    function token(name: string, el?: HTMLElement): string;
+    /** 注册控件构造器。控件文件自己调用，core 不反过来依赖控件。 */
+    function define(id: string, ctor: (...args: any[]) => any, meta?: object): (...args: any[]) => any;
+    /** 取已注册控件。 */
+    function get(id: string): any;
+    /** 取已注册的全部控件 id，按注册顺序。 */
+    function ids(): string[];
+    /** 取一个控件的编辑器元数据。 纯函数：不读 DOM、不看实例状态——属性面板 100% 由它生成（`编辑器适配约定.md` 8.2）。 `props` 取自 `describe()`；`default` 优先用注册时声明的 `defs`，没声明就按类型给零值， 并把 `defaultFrom` 记成 `type`：编辑器据此提示"默认值未声明"，而不是静默塞一个假默认值。 */
+    function meta(id: string): any;
+    /** 全部控件的元数据（给编辑器一次性拉清单）。 */
+    function metas(): object[];
+    /** 取某元素上挂的控件实例。 */
+    function instanceOf(el: HTMLElement): any;
+    /** 按新配置更新一个控件：合并选项 → 重挂 → 焦点与当前值都留住。 三条保证：宿主元素与实例引用不变（`UI.instanceOf(host)` 仍是它）、 更新期间不发 `change`（不然编辑器改属性会被自己的回调再改一遍）、 焦点在控件内且结构没变时，焦点与光标位置原样还原。 */
+    function renew(inst: object, next: object): object;
+    /** 扫描并初始化 `data-yr` 声明式节点（组包规范 3.3）。 data-yr-options 只接受 JSON 字面量，解析失败记错误并跳过该节点，绝不 eval。 */
+    function scan(root?: any): number;
+    /** 按页面 schema 渲染控件树。 只认 `id` / `type` / `props` / `children` 四个字段，`props` 原样交给控件构造器—— 解释器不认识任何控件的私有属性，加控件不用改这里。 不带 `type` 的节点是纯分组容器，子节点按顺序排进去；带 `type` 的节点还挂着子节点时， 只记一条告警并忽略：容器插槽属于 E1，不在这里假装支持嵌套。 */
+    function page(tree: any, host: any): any;
+    /** 按需加载控件。自动补依赖；已加载的立即 resolve，不发请求。 */
+    function require(ids: any[]): any;
+    /** 开/关装饰性动效包（P2）。不带参数时按系统的"减少动态效果"判断。 只影响 `anim.css` 里那些"加不加都能用"的增强（淡入、弹入、呼吸）， 交互反馈（按压缩放、focus 描边）不在这里，它们在控件 CSS 里始终生效。 地址要先给一次：`UI.anim.config({url:'dist/yrui.anim.min.css'})`—— 框架不猜文件位置，因为在 `src\` 下和在 `dist\` 下文件名不一样，猜错就是一次 404。 */
+    function anim(on?: boolean): boolean;
+    /** 跑自检。先于 extend 定义——extend 要挂在它身上。 */
+    function selfTest(): any;
+    namespace token {
+      /** 清空令牌缓存。换主题、改 --fscale 后必须调，否则读到旧值。 */
+      function clear(): void;
+    }
+    namespace require {
+      /** 配置加载器。只在打包产物目录与源码目录不一致时才需要调。 必须定义在 UI.require 之后——挂属性要求宿主先存在。 */
+      function config(opts: any): void;
+      /** 加载清单里的全部分片，等价于引 yrui.all.min.js。 */
+      function all(): any;
+    }
+    namespace anim {
+      /** 配置动效包。必须定义在 UI.anim 之后——挂属性要求宿主先存在。 */
+      function config(opts: any): void;
+    }
+    namespace selfTest {
+      /** 追加自检项。控件的自检在此登记，不各写各的入口。 */
+      function extend(name: string, fn: (...args: any[]) => any): void;
+    }
     /** 策略层：超时、幂等重试、并发去重、令牌注入、401 一次重放、错误规范化、全局取消。 传输一律经 UI.ext('data.load@1')——本文件不出现 fetch，业务换掉取数实现时这层跟着走。 定位：业务页与控制台共用的唯一请求出口，不是哪个控件的私人通道。 */
     const net: {
       /** 拼完整地址：绝对地址原样给，相对地址接 base，最后挂查询串。 */
@@ -713,6 +785,27 @@ declare namespace YR {
       close(): object;
       /** 能力探测。壳里真机是否弹得出打印面板，只能实测——这一项给业务一个先问再做的机会。 */
       probe(): object;
+    };
+    /** 皮肤：亮色 ios / 暗色 dm 两套主题的切换、跟随系统、按域批量换肤。 */
+    const skin: {
+      /** 初始化：应用已存偏好，并跟随系统变化（仅当偏好为 auto）。 首帧防闪靠页面内联脚本先设 data-yr-theme，这里只做后续接管。 */
+      init(): void;
+      /** 取当前实际主题。 */
+      theme(): string;
+      /** 取当前偏好（auto/light/dark），与 theme() 的实际亮暗区分开。 */
+      pref(): string;
+      /** 取当前主题包：'dm'（生产，默认）或 'ios'（展示）。 */
+      palette(): string;
+      /** 设置主题偏好。 */
+      setTheme(pref: string): string;
+      /** 切换主题包。ios 展示主题的 CSS 在这里才第一次请求，生产包不含它。 */
+      setPalette(name: string): string;
+      /** 亮暗互切。当前是 auto 时，先按实际主题的反面固定下来。 */
+      toggle(): string;
+      /** 取当前缩放档位。 */
+      fscale(): number;
+      /** 设置缩放档位。只允许四档：再细分会让布局在小屏上挤爆。 */
+      setFScale(val: number, silent?: boolean): number;
     };
   }
 }

@@ -70,6 +70,22 @@
   验证三件：① 正常跑退出码 0、输出无重复；② 手工删掉 `isRtl(el?: any): boolean;` 一行 → 退出码 1，
   精准打出 `+ isRtl(el?: any): boolean;`；③ 还原后文件 hash 与改前一致。
   API 元数据顺带补齐：26 模块 / **431** 条成员 / hash `abc76e76`（原 430 条）。
+- **API 索引补上 `core` / `skin` 两处大缺口，并给门禁装上"文档说的必须存在"这道牙**。
+  - `core` 从 1 条 → **32 条**：`gen-api` 只认 `X.m = function`，认不出 core 这种"模块文件本身
+    就是挂载点"的写法（`UI.el = function`、`UI.token.clear = function`），于是 33 个带 JSDoc 的
+    公开 API 一个都没进索引——`UI.el()` / `UI.token()` / `UI.require.config()` 在 API 页里查不到。
+  - `skin` 从 1 条 → **10 条**：`UI.skin = { setTheme: setTheme, ... }` 这种"内部先攒函数、
+    最后一次挂上去"的写法同样没被识别；d.ts 的工具模块判定也补了 `UI.skin = {` 这一形态。
+  - 顺手剔掉一条假 API：`UI.define` 里给"任意控件"补的 `ctor.prototype.update` 曾被算成 `core`
+    自己的方法（`core.update`），现在 prototype 分支要求 X 就是本文件认出的那个类。
+  - d.ts 对 core 这种扁平挂载出成"一级 `function`、二级 `namespace token { … }`"，与运行时形状
+    一致，`UI.token.clear()` / `UI.require.config()` 在 TS 里也有类型了。
+  - `check-dts.ps1` 新增一道：扫 `docs/` `demo/` `dev/` 里所有 `UI.x.y`，必须能在 `api\index.json`
+    找到。**当场抓出两处文档错**：`docs\安全基线.md` 的 `YR.UI.html.safe(node)`（这函数不存在，
+    改为 `appendChild` 插节点）、`docs\事件与数据绑定.md` 的 `new YR.UI.layout.form('#f')`
+    （表单容器是 `UI.form`）。用户照抄就报错，而门禁此前一路绿。
+  - 验证：**471 条成员全对上**；反证写两句假 API（`UI.nothing.nope` / `UI.grid.notAThing`）
+    门禁退出码 1 且逐条点名；d.ts 严格模式编译通过、样例编译通过。
 
 ### Fixed
 - **展开三角"只把角度取反"是错的**：`rotate(-90deg)` 会把"朝右的 `›`"转成朝上，看起来像收起。

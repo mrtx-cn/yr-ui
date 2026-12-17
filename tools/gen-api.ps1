@@ -356,15 +356,32 @@ foreach ($file in $files) {
     }
 
     # 实例方法与静态方法
+    # `$className -eq $modId` 说明这个文件里没有真类，是 core 这种"模块文件本身就是挂载点"
+    # 的写法：`UI.el = function`、`UI.token.clear = function`。不认这条的话，core.js 里
+    # 33 个带 JSDoc 的公开 API 一个也进不来——API 里 core 只剩一条不相干的 update，
+    # 而文档到处在写 `UI.el()` / `UI.token()` / `UI.require.config()`。
+    $mountStyle = ($className -eq $modId)
+    $seenNames = @{}
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
         $kind = ''
         $name = ''
         $codeParams = ''
         if ($line -match '^\s*(\w+)\.prototype\.(\w+)\s*=\s*function\s*\(([^)]*)\)') {
+            # X 必须是本文件认出来的那个类。不校验的话，`UI.define` 里给"任意控件"补的默认
+            # `ctor.prototype.update` 会被算成 core 自己的方法——API 里就多出一条并不存在的
+            # `core.update`，而真正的归属是"每个控件都有"。
+            if ($Matches[1] -ne $className) { continue }
             $kind = 'method'
             $name = $Matches[2]
             $codeParams = $Matches[3]
+        } elseif ($mountStyle -and $line -match '^\s*UI\.([\w$]+(?:\.[\w$]+)*)\s*=\s*function\s*\(([^)]*)\)') {
+            # 必须排在下面那条 `X.m = function` 前面：`UI.el = function` 也符合 `(\w+)\.(\w+)`，
+            # 先撞上的话会因为"X 不是类名"被 continue 掉，一级成员全丢（只剩 token.clear 这种二级名）。
+            # `[\w$]` 是为了 `UI.$` / `UI.$$` 这两个选择器快捷方式。
+            $kind = 'smethod'
+            $name = $Matches[1]
+            $codeParams = $Matches[2]
         } elseif ($line -match '^\s*(\w+)\.(\w+)\s*=\s*function\s*\(([^)]*)\)') {
             if ($Matches[1] -ne $className -or $Matches[2] -eq 'prototype') { continue }
             $kind = 'smethod'
@@ -389,9 +406,50 @@ foreach ($file in $files) {
         if ($doc.since) { $entry['since'] = $doc.since }
         if ($doc.deprecated) { $entry['dep'] = $doc.deprecated }
         [void]$mem.Add($entry)
+        $seenNames[$name] = $true
         if (-not $doc.desc) { [void]$problems.Add("$modId#$name 缺说明") }
         foreach ($p in $doc.params) {
             if (-not $p.desc) { [void]$problems.Add("$modId#$name 的参数 $($p.name) 缺说明") }
+        }
+    }
+
+    # 字面量导出：`UI.skin = { setTheme: setTheme, ... }` 这种写法，公开名在字面量里、
+    # 实现在前面的裸函数声明里。上面两条正则只认 `X.m = function`，于是 `src\skin\skin.js`
+    # 的 9 个方法一条都进不来——API 里 skin 模块只剩一条 event，而文档与自检页到处在用
+    # `UI.skin.setTheme` / `setPalette` / `setFScale`，写 TS 的人和查 API 的人都找不着。
+    # 补一遍：先读导出映射，再把裸函数声明按公开名挂上去（JSDoc 照样从函数头上取）。
+    if ($srcText -match ("UI\." + [regex]::Escape($modId) + "\s*=\s*\{([^}]*)\}")) {
+        $mapText = $Matches[1]
+        foreach ($pair in [regex]::Matches($mapText, '(?<pub>\w+)\s*:\s*(?<fn>\w+)')) {
+            $pub = $pair.Groups['pub'].Value
+            $fn = $pair.Groups['fn'].Value
+            if ($seenNames.ContainsKey($pub) -or $pub.StartsWith('_')) { continue }
+            $fnLine = -1
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                if ($lines[$i] -match ('^\s*function\s+' + [regex]::Escape($fn) + '\s*\(([^)]*)\)')) { $fnLine = $i; break }
+            }
+            if ($fnLine -lt 0) { continue }
+            $codeArgs = $Matches[1]
+            $doc = Parse-Doc (Get-DocBlock $lines $fnLine)
+            if ($doc.internal) { continue }
+            $entry = [ordered]@{
+                k    = 'smethod'
+                n    = $pub
+                sig  = (Get-Signature $doc $codeArgs)
+                desc = $doc.desc
+                p    = (Convert-Params $doc.params)
+            }
+            if ($doc.returns) { $entry['r'] = $doc.returns }
+            if ($doc.fires.Count -gt 0) { $entry['fire'] = @($doc.fires) }
+            if ($doc.example) { $entry['ex'] = $doc.example }
+            if ($doc.since) { $entry['since'] = $doc.since }
+            if ($doc.deprecated) { $entry['dep'] = $doc.deprecated }
+            [void]$mem.Add($entry)
+            $seenNames[$pub] = $true
+            if (-not $doc.desc) { [void]$problems.Add("$modId#$pub 缺说明") }
+            foreach ($p in $doc.params) {
+                if (-not $p.desc) { [void]$problems.Add("$modId#$pub 的参数 $($p.name) 缺说明") }
+            }
         }
     }
 
@@ -686,8 +744,48 @@ if ($Dts) {
             Where-Object { $_.Name -eq ($objName + '.js') })
         if ($hit.Count -eq 0) { continue }
         $srcText = [IO.File]::ReadAllText($hit[0].FullName, $utf8)
-        $onUI = [bool]($srcText -match ('(?m)^\s*var\s+' + [regex]::Escape($objName) + '\s*=\s*UI\.' + [regex]::Escape($objName) + '\b'))
-        if (-not $onUI) { continue }
+        # 两种挂法都认：`var net = UI.net = {...}`（多数字面量自己回填）与
+        # `UI.skin = { setTheme: setTheme }`（皮肤这种先在内部攒函数、最后一次挂上去的写法）。
+        # 只认前一种的话，`UI.skin.setTheme` 在 d.ts 里根本不存在，写 TS 的人一调就报错。
+        $onUI = [bool]($srcText -match ('(?m)^\s*var\s+' + [regex]::Escape($objName) + '\s*=\s*UI\.' + [regex]::Escape($objName) + '\b')) -or
+                [bool]($srcText -match ('(?m)^\s*UI\.' + [regex]::Escape($objName) + '\s*=\s*\{'))
+        if (-not $onUI) {
+            # 第三种挂法：没有 UI.core 这个对象，成员直接挂在 UI 上（`UI.el = function`、
+            # `UI.token.clear = function`）。这种要出成"扁平成员"——一级 `function`、
+            # 二级 `namespace token { function clear }`，与运行时形状一致。
+            $methods = @($mod.mem | Where-Object { $_.k -eq 'smethod' })
+            if ($mod.id -ne $objName -or $methods.Count -eq 0) { continue }
+            foreach ($m in @($methods | Where-Object { $_.n -notmatch '\.' })) {
+                $desc = ($m.desc -replace '\*/', '*')
+                if ($desc) { [void]$dtsLines.Add('    /** ' + $desc + ' */') }
+                $ret = 'void'
+                if ($m.r) { $ret = Get-TsType (($m.r -split ' ')[0]) }
+                $ps = @()
+                foreach ($p in $m.p) {
+                    $opt = ($p.Count -gt 3 -and $p[3])
+                    $ps += ($p[0] + $(if ($opt) { '?: ' } else { ': ' }) + (Get-TsType $p[1]))
+                }
+                [void]$dtsLines.Add('    function ' + $m.n + '(' + ($ps -join ', ') + '): ' + $ret + ';')
+            }
+            foreach ($grp in @($methods | Where-Object { $_.n -match '\.' } | Group-Object { $_.n.Split('.')[0] })) {
+                [void]$dtsLines.Add('    namespace ' + $grp.Name + ' {')
+                foreach ($m in $grp.Group) {
+                    $sub = $m.n.Split('.')[1]
+                    $desc = ($m.desc -replace '\*/', '*')
+                    if ($desc) { [void]$dtsLines.Add('      /** ' + $desc + ' */') }
+                    $ret = 'void'
+                    if ($m.r) { $ret = Get-TsType (($m.r -split ' ')[0]) }
+                    $ps = @()
+                    foreach ($p in $m.p) {
+                        $opt = ($p.Count -gt 3 -and $p[3])
+                        $ps += ($p[0] + $(if ($opt) { '?: ' } else { ': ' }) + (Get-TsType $p[1]))
+                    }
+                    [void]$dtsLines.Add('      function ' + $sub + '(' + ($ps -join ', ') + '): ' + $ret + ';')
+                }
+                [void]$dtsLines.Add('    }')
+            }
+            continue
+        }
         $methods = @($mod.mem | Where-Object { $_.k -eq 'smethod' })
         if ($methods.Count -eq 0) { continue }
         [void]$dtsLines.Add('    /** ' + ([string]$mod.desc -replace '\*/', '*') + ' */')

@@ -84,6 +84,54 @@ if (-not $stale -and $newest -and $newest.LastWriteTime -gt $dtsTime.AddSeconds(
     Say ('  [注意] src\' + $newest.Name + ' 比 .d.ts 新（' + $newest.LastWriteTime.ToString('MM-dd HH:mm') + '），内容比对通过就不影响使用') 'DarkYellow'
 }
 
+# 文档里写 `UI.x.y(...)` 的，都必须真在 API 索引里。
+# 真实漏过两处：`UI.html.safe`（这函数根本不存在）、`new UI.layout.form()`（表单容器叫 `UI.form`）。
+# 用户照文档抄就报错，而门禁一路绿——因为从来没人比对过"文档说的"和"代码有的"。
+$idxPath = Join-Path $root 'api\index.json'
+$dangling = @()
+$apiCount = 0
+if (Test-Path -LiteralPath $idxPath) {
+    $apiIdx = [IO.File]::ReadAllText($idxPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $apiCount = $apiIdx.idx.Count
+    $idSet = @{}
+    $nameSet = @{}
+    foreach ($m in $apiIdx.idx) {
+        $idSet[$m.i.ToLower()] = $true
+        $nameSet[($m.i.Split('#')[1]).ToLower()] = $m.i
+    }
+    $scanFiles = @()
+    foreach ($dir in @('docs', 'demo', 'dev')) {
+        $p = Join-Path $root $dir
+        # 别用 -Include：在 -LiteralPath 下它不生效，会把 docs.data.js（生成物）也扫进来，
+        # 于是"改了 md 还没重生成"会报成两处悬空，看着像文档错两次。
+        if (Test-Path -LiteralPath $p) {
+            $scanFiles += @(Get-ChildItem -LiteralPath $p -Recurse -File | Where-Object { $_.Extension -eq '.md' -or $_.Extension -eq '.html' })
+        }
+    }
+    foreach ($f in $scanFiles) {
+        $t = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
+        foreach ($m in [regex]::Matches($t, 'UI\.([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z_$][\w$]*)')) {
+            $modName = $m.Groups[1].Value
+            $mem = $m.Groups[2].Value
+            # `UI.grid.prototype.xxx` 是讨论实现，prototype 不是成员
+            if ($mem -eq 'prototype') { continue }
+            if ($idSet.ContainsKey("$($modName.ToLower())#$($mem.ToLower())")) { continue }
+            # 挂在 UI 根上的函数属性（`UI.anim.config` / `UI.token.clear`）在索引里按 core 记
+            if ($nameSet.ContainsKey("$modName.$mem".ToLower())) { continue }
+            $dangling += ('{0} 里的 UI.{1}.{2}' -f $f.Name, $modName, $mem)
+        }
+    }
+}
+$dangling = @($dangling | Select-Object -Unique)
+if (-not (Test-Path -LiteralPath $idxPath)) {
+    Say '  [注意] 没有 api\index.json，跳过文档引用检查' 'DarkYellow'
+} elseif ($dangling.Count -eq 0) {
+    Say ('  [OK]   文档/demo 引用的 API 全部存在（{0} 条成员）' -f $apiCount) 'Green'
+} else {
+    Say ('  [悬空] 文档引用了不存在的 API，{0} 处：' -f $dangling.Count) 'Red'
+    foreach ($d in $dangling) { Say ('        ' + $d) 'DarkYellow' }
+}
+
 # 找 tsc：显式参数 → 环境变量 → 配置文件候选 → PATH
 $cands = New-Object System.Collections.Generic.List[string]
 if ($TscPath) { $cands.Add($TscPath) }
@@ -140,8 +188,12 @@ if ($stale) {
     Say '类型声明检查未过：.d.ts 与源码不同步，先跑 tools\gen-api.ps1 -Dts 重生成。' 'Red'
     exit 1
 }
+if ($dangling.Count -gt 0) {
+    Say '类型声明检查未过：文档引用了不存在的 API，改文档（或补上那个 API）后重跑。' 'Red'
+    exit 1
+}
 if ($code1 -eq 0 -and $code2 -eq 0) {
-    Say '类型声明检查通过：两道都干净，声明与源码同步。' 'Green'
+    Say '类型声明检查通过：两道都干净，声明与源码同步，文档引用无悬空。' 'Green'
     exit 0
 }
 Say '类型声明检查未过：上面红的先修，改完重跑 tools\gen-api.ps1 -Dts。' 'Red'
