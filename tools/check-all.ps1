@@ -1,5 +1,7 @@
 ﻿# =====================================================================
 # YRUI 一键自检：所有门禁按顺序跑一遍
+#  0. 冻结件门禁 tools\check-frozen.ps1（登记表 tools\frozen.config.json；
+#      核对比对共用内核有没有被悄悄改过。纯文件哈希，几十毫秒，放最前面挡人）
 #   1. 风格门禁  tools\check-style.ps1
 #   2. 许可门禁  tools\check-license.ps1
 #   3. 现代性门禁 tools\check-modern.ps1（IE 痕迹 / 前缀死代码 / 特性 vs 壳内核 152）
@@ -122,6 +124,7 @@ function Step([string]$name, [scriptblock]$work, [switch]$SkipOn2) {
 }
 
 $styleScript = Join-Path $root 'tools\check-style.ps1'
+$frozenScript = Join-Path $root 'tools\check-frozen.ps1'
 $licenseScript = Join-Path $root 'tools\check-license.ps1'
 $modernScript = Join-Path $root 'tools\check-modern.ps1'
 $extScript = Join-Path $root 'tools\check-ext.ps1'
@@ -133,6 +136,7 @@ $touchScript = Join-Path $root 'tools\touch-check.ps1'
 $benchScript = Join-Path $root 'tools\bench.ps1'
 $dtsScript = Join-Path $root 'tools\check-dts.ps1'
 
+Step '冻结件门禁' { & $psExe -NoProfile -File $frozenScript }
 Step '风格门禁' { & $psExe -NoProfile -File $styleScript }
 Step '许可门禁' { & $psExe -NoProfile -File $licenseScript }
 Step '现代性门禁' { & $psExe -NoProfile -File $modernScript }

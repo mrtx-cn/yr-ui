@@ -384,6 +384,8 @@ declare namespace YR {
       applyText(quiet: boolean): boolean;
       /** 把文本视图排整齐。 */
       formatText(): void;
+      /** 把当前整段 JSON 复制进剪贴板。 复制的是缩进两格的那种，不是屏幕上这棵树的 DOM —— 粘到别处必须是能直接用的 JSON。 树视图里根本没办法框选，所以这颗按钮是这个控件唯一的"带走"出口。 */
+      copy(): void;
       /** 取当前数据（深拷一份，外面改了不影响里面）。 */
       getValue(): any;
       /** 换一份数据。 */
@@ -811,6 +813,10 @@ declare namespace YR {
       icon(name: string): string;
       /** 造一个完整 svg 元素，供控件直接用。 */
       iconEl(name: string, cls?: string): any;
+      /** 把一段文本写进系统剪贴板。 三层兜底，谁成谁算：nw.Clipboard → navigator.clipboard.writeText → textarea + execCommand。 */
+      copy(text: string, cb?: (...args: any[]) => any): void;
+      /** 老路复制：借一个屏幕外的 textarea 走 execCommand。 只给 UI.copy 兜底用，外面别直接调。 */
+      copyOld(text: string): boolean;
     };
     /** 零依赖 xlsx：自己拼 OOXML 五件套 + store 模式 zip（不压缩，Excel 照样认）。 不引 SheetJS 那类库（体积与许可都不合适），也不做 xls 老格式——那是另一个坑。 文本一律走 inlineStr，省掉 sharedStrings 这张表；中文靠 UTF-8 直出。 */
     const xlsx: {
