@@ -1,0 +1,308 @@
+/*!
+ * yrui · json.css
+ * @control     json
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 整块：上面工具条、中间内容、下面状态行。高度吃满宿主，树自己滚 */
+.yr-json {
+  display: flex;
+  flex-direction: column;
+  min-block-size: calc(var(--yr-size-ctl-h) * 4);
+  block-size: 100%;
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface);
+  overflow: hidden;
+  font-size: calc(var(--yr-space-4) - var(--yr-space-1) / 2);
+}
+
+.yr-json__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  flex: 0 0 auto;
+  padding: var(--yr-space-1) var(--yr-space-2) var(--yr-space-2);
+  border-block-end: 1px solid var(--yr-color-line);
+  background: var(--yr-color-surface-2);
+  flex-wrap: wrap;
+}
+
+.yr-json__btn {
+  block-size: var(--yr-size-ctl-h-sm);
+  padding: 0 calc(var(--yr-space-2) + 1px);
+  border: 1px solid var(--yr-color-line-strong);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg);
+  font-family: inherit;
+  font-size: calc(var(--yr-font-size-base) - 1px);
+  cursor: pointer;
+}
+
+.yr-json__btn:hover {
+  border-color: var(--yr-color-accent);
+  color: var(--yr-color-accent);
+}
+
+.yr-json__btn.is-on {
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-accent);
+  color: var(--yr-color-accent-fg);
+}
+
+.yr-json__sep {
+  inline-size: 1px;
+  block-size: calc(var(--yr-size-icon) + var(--yr-space-1) / 2);
+  background: var(--yr-color-line-strong);
+}
+
+.yr-json__search {
+  block-size: var(--yr-size-ctl-h-sm);
+  inline-size: calc(var(--yr-size-ctl-h) * 4);
+  padding: 0 var(--yr-space-2);
+  border: 1px solid var(--yr-color-line-strong);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg);
+  font-family: inherit;
+  font-size: calc(var(--yr-font-size-base) - 1px);
+}
+
+.yr-json__search:focus {
+  outline: none;
+  border-color: var(--yr-color-accent);
+}
+
+/* 树 */
+.yr-json__tree {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--yr-space-1) var(--yr-space-2) 0;
+  font-family: var(--yr-font-mono);
+  font-size: calc(var(--yr-font-size-base) - 1px);
+  line-height: 1.5;
+}
+
+.yr-json__row {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-1) var(--yr-space-2);
+  min-block-size: calc(var(--yr-space-6) - var(--yr-space-1));
+  padding-inline-end: var(--yr-space-2);
+  white-space: nowrap;
+}
+
+.yr-json__row:hover {
+  background: var(--yr-color-surface-2);
+}
+
+.yr-json__row.is-hit {
+  background: var(--yr-color-warn-weak);
+}
+
+.yr-json__tog {
+  inline-size: calc(var(--yr-space-4) - var(--yr-space-1) / 2);
+  flex: 0 0 calc(var(--yr-space-4) - var(--yr-space-1) / 2);
+  color: var(--yr-color-fg-weak);
+  cursor: pointer;
+  text-align: center;
+  user-select: none;
+}
+
+.yr-json__tog.is-leaf {
+  cursor: default;
+}
+
+.yr-json__k {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-inline-size: calc(var(--yr-size-ctl-h) * 7);
+}
+
+.yr-json__kin {
+  inline-size: auto;
+  min-inline-size: var(--yr-space-6);
+  padding: 1px var(--yr-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--yr-radius-sm);
+  background: none;
+  color: var(--yr-color-accent);
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.yr-json__kin:hover {
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-json__kin:focus {
+  outline: none;
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-surface);
+}
+
+.yr-json__k.is-fixed {
+  color: var(--yr-color-fg-weak);
+  padding-inline-start: var(--yr-space-1);
+}
+
+.yr-json__colon {
+  color: var(--yr-color-fg-weak);
+  padding-inline-end: calc(var(--yr-space-1) / 2);
+}
+
+/* 值 */
+.yr-json__v {
+  flex: 1 1 calc(var(--yr-size-ctl-h) * 4);
+  inline-size: 100%;
+  min-inline-size: calc(var(--yr-space-6) * 2 - var(--yr-space-1));
+  padding: 1px calc(var(--yr-space-1) + 1px);
+  border: 1px solid transparent;
+  border-radius: var(--yr-radius-sm);
+  background: none;
+  color: var(--yr-color-fg);
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.yr-json__v:hover {
+  border-color: var(--yr-color-line-strong);
+}
+
+.yr-json__v:focus {
+  outline: none;
+  border-color: var(--yr-color-accent);
+  background: var(--yr-color-surface);
+}
+
+.yr-json__box {
+  flex: 0 1 auto;
+  color: var(--yr-color-fg-weak);
+  cursor: pointer;
+  font-style: italic;
+}
+
+.yr-json__null {
+  color: var(--yr-color-fg-weak);
+}
+
+.yr-json__sw {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--yr-space-1) + 1px);
+  color: var(--yr-color-fg);
+  cursor: pointer;
+}
+
+/* 类型与增删：平时淡着，指到行上再出来（一屏几十行，全亮着太吵） */
+.yr-json__t {
+  flex: 0 0 auto;
+  block-size: calc(var(--yr-size-ctl-h-sm) - var(--yr-space-1));
+  border: 1px solid var(--yr-color-line-strong);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg-weak);
+  font-family: inherit;
+  font-size: var(--yr-space-3);
+  opacity: 0;
+}
+
+.yr-json__acts {
+  display: inline-flex;
+  gap: calc(var(--yr-space-1) / 2);
+  flex: 0 0 auto;
+  opacity: 0;
+}
+
+.yr-json__row:hover .yr-json__t,
+.yr-json__row:hover .yr-json__acts {
+  opacity: 1;
+}
+
+.yr-json__acts .yr-json__btn {
+  block-size: calc(var(--yr-size-ctl-h-sm) - var(--yr-space-1));
+  padding: 0 var(--yr-space-1) var(--yr-space-2);
+  font-size: var(--yr-space-3);
+  line-height: 1;
+}
+
+.yr-json__foot {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--yr-space-2) + var(--yr-space-1) / 2);
+  flex: 0 0 auto;
+  padding: var(--yr-space-1) var(--yr-space-2) calc(var(--yr-space-2) + var(--yr-space-1) / 2);
+  border-block-start: 1px solid var(--yr-color-line);
+  background: var(--yr-color-surface-2);
+}
+
+.yr-json__hint {
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-space-3);
+  font-family: var(--yr-font-mono);
+}
+
+.yr-json__empty {
+  padding: calc(var(--yr-space-4) - var(--yr-space-1) / 2) var(--yr-space-3);
+  color: var(--yr-color-fg-weak);
+  font-size: calc(var(--yr-font-size-base) - 1px);
+}
+
+/* 文本视图 */
+.yr-json__textwrap {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+}
+
+.yr-json__ta {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: calc(var(--yr-space-6) * 5);
+  padding: calc(var(--yr-space-2) + var(--yr-space-1) / 2) var(--yr-space-3);
+  border: 0;
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg);
+  font-family: var(--yr-font-mono);
+  font-size: calc(var(--yr-font-size-base) - 1px);
+  line-height: 1.6;
+  resize: none;
+  tab-size: 2;
+}
+
+.yr-json__ta:focus {
+  outline: none;
+}
+
+.yr-json__ta.is-bad {
+  box-shadow: inset 0 0 0 calc(var(--yr-space-1) / 2) var(--yr-color-danger);
+}
+
+/* 状态行 */
+.yr-json__stat {
+  flex: 0 0 auto;
+  padding: calc(var(--yr-space-1) + 1px) calc(var(--yr-space-2) + var(--yr-space-1) / 2);
+  border-block-start: 1px solid var(--yr-color-line);
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-space-3);
+}
+
+.yr-json__stat.is-bad {
+  color: var(--yr-color-danger);
+  font-weight: 500;
+}
+
+/* 只读：别让鼠标以为能改 */
+.yr-json.is-readonly .yr-json__kin,
+.yr-json.is-readonly .yr-json__v {
+  cursor: default;
+}
+
+.yr-json.is-readonly .yr-json__v:hover,
+.yr-json.is-readonly .yr-json__kin:hover {
+  border-color: transparent;
+}

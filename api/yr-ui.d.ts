@@ -337,6 +337,47 @@ declare namespace YR {
       /** 属性契约，给拖拽编辑器读。 */
       static describe(): object[];
     }
+    /** JSON 数据编辑器：左边一棵能点开的树，改键、改值、加一项、删一项； 切到文本视图可以直接粘一大段进来，解析不过就把错在第几行说清楚。 */
+    class JsonCtl {
+      /** JSON 数据编辑器：左边一棵能点开的树，改键、改值、加一项、删一项； 切到文本视图可以直接粘一大段进来，解析不过就把错在第几行说清楚。 面向的是运维与客户在后台改配置——所以默认是树，不是一屏花括号； 改完值立刻回写数据，`onChange` 一响业务就能存。 */
+      constructor(host: any, opts?: any);
+      /** 建 DOM。连调两次不重复建。 */
+      mount(): JsonCtl;
+      /** 切视图。文本视图每次进来都按当前数据重排一遍，免得看到的是上一次的旧文本。 */
+      setView(view: string): JsonCtl;
+      /** 画树。 */
+      renderTree(): JsonCtl;
+      /** 顺着路径拿到值。 */
+      getAt(path: any[]): any;
+      /** 顺着路径改值（路径不存在就什么都不做）。 */
+      setAt(path: any[], value: any): JsonCtl;
+      /** 给容器加一个键：先插一个空字符串，再把焦点送过去，让人直接打。 */
+      addKey(path: any[]): void;
+      /** 给容器末尾加一项。数组加空字符串，对象等同 addKey。 */
+      addItem(path: any[]): void;
+      /** 删一项。数组要 splice，不然中间留个洞。 */
+      removeAt(path: any[]): void;
+      /** 改键名。撞名就退回去——两个一样的键后面那个会把前面那个盖掉，静悄悄丢数据。 */
+      renameKey(path: any[], name: string): void;
+      /** 换类型。 */
+      retype(path: any[], kind: string): void;
+      /** 文本视图里那段字往数据里落。 解析不过就**不动数据**：宁可停在上一次能用的状态，也不要把半截 JSON 存进去。 */
+      applyText(quiet: boolean): boolean;
+      /** 把文本视图排整齐。 */
+      formatText(): void;
+      /** 取当前数据（深拷一份，外面改了不影响里面）。 */
+      getValue(): any;
+      /** 换一份数据。 */
+      setValue(value: any): JsonCtl;
+      /** 校验一下当前数据能不能序列化（有函数、循环引用之类的就过不去）。 */
+      validate(): any;
+      /** 只读开关。 */
+      setReadonly(v: boolean): JsonCtl;
+      /** 拆掉：清 DOM、清定时器。 */
+      destroy(): void;
+      /** 属性契约，给拖拽编辑器读。 */
+      static describe(): object[];
+    }
     /** 上传。 */
     class Upload {
       /** 上传。拖拽区 + 多文件 + 逐文件进度，前端校验只当体验——服务端必须再校验一遍 （文件类型、大小、内容都可以在请求里伪造，见 docs\安全基线.md）。 */

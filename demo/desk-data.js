@@ -163,6 +163,24 @@
       }
     },
     {
+      id: 'json', text: 'JSON 编辑', char: 'J', group: '表单', w: 900, h: 760,
+      blurb: '运维和客户在后台改配置用的那种：树里一层层点开改值，也能整段粘进来校验',
+      page: {
+        children: [
+          { id: 'j1', type: 'json', props: {
+            // 一眼就是真在用的配置：邮箱密码那一项是空的，运维进来就是补它
+            value: {
+              site: { name: '宜昌亚荣', port: 8080, https: true, home: '/www/mrtx.cn' },
+              db: { host: '10.0.0.8', port: 5432, user: 'yrui', pool: 20, ssl: true },
+              mail: { host: 'smtp.mrtx.cn', port: 465, user: 'noreply@mrtx.cn', pass: null },
+              modules: ['customer', 'order', 'board'],
+              backup: { at: '03:30', keep: 30 }
+            }
+          }, layout: box(840, 640) }
+        ]
+      }
+    },
+    {
       id: 'upload', text: '文件上传', char: '传', group: '表单', w: 700, h: 290,
       blurb: '选文件、看进度、图片视频点缩略图放大看',
       page: {

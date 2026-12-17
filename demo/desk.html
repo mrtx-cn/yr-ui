@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="../src/form/check.css">
 <link rel="stylesheet" href="../src/form/date.css">
 <link rel="stylesheet" href="../src/form/editor.css">
+<link rel="stylesheet" href="../src/form/json.css">
 <link rel="stylesheet" href="../src/form/upload.css">
 <link rel="stylesheet" href="../src/form/form.css">
 <link rel="stylesheet" href="../src/table/grid.css">
@@ -450,6 +451,7 @@
 <script src="../src/form/check.js"></script>
 <script src="../src/form/date.js"></script>
 <script src="../src/form/editor.js"></script>
+<script src="../src/form/json.js"></script>
 <script src="../src/form/upload.js"></script>
 <script src="../src/form/form.js"></script>
 <script src="../src/table/grid.js"></script>
@@ -620,6 +622,7 @@
     var SRC = {
       input: '../src/form/input.js', combo: '../src/form/combo.js', check: '../src/form/check.js',
       date: '../src/form/date.js', editor: '../src/form/editor.js', upload: '../src/form/upload.js',
+      json: '../src/form/json.js',
       form: '../src/form/form.js', grid: '../src/table/grid.js', pagebar: '../src/table/pagebar.js',
       pager: '../src/shell/pager.js', layout: '../src/container/layout.js', tabs: '../src/container/tabs.js',
       tree: '../src/container/tree.js', icons: '../src/shell/icons.js', dialog: '../src/container/dialog.js',
@@ -1753,7 +1756,7 @@
       ['input', '.yr-input'], ['combo', '.yr-combo'], ['check', '.yr-check'], ['date', '.yr-date'],
       ['editor', '.yr-editor'], ['upload', '.yr-upload'], ['form', '.yr-form'], ['grid', '.yr-grid'],
       ['pagebar', '.yr-pagebar'], ['pager', '.yr-pager'], ['layout', '.yr-layout'], ['tabs', '.yr-tabs'],
-      ['tree', '.yr-tree'], ['icons', '.yr-icons']
+      ['tree', '.yr-tree'], ['icons', '.yr-icons'], ['json', '.yr-json']
     ];
     // 内容由 page / 自造 DOM 异步铺，先把同步的判据跑完，控件类名那一批等一拍再数
     one('任务栏格数 = 窗口数', function () {
@@ -1853,6 +1856,17 @@
         var first = el ? el.querySelector('.yr-layout') : null;
         return first ? first.querySelectorAll('.yr-input').length : -1;
       }, 2);
+      // 运维打开这扇窗的第一眼：得看见一层层键和值，而不是一个收起来的空壳
+      one('JSON 树铺出了行（第二层也开着）', function () {
+        var el = winEl('w-json');
+        var n = el ? el.querySelectorAll('.yr-json__row').length : -1;
+        return n > 3;
+      }, true);
+      one('JSON 状态行报了键数（知道这坨有多大）', function () {
+        var el = winEl('w-json');
+        var s = el && el.querySelector('.yr-json__stat');
+        return s ? s.textContent.indexOf('个键') >= 0 : -1;
+      }, true);
       paint();
     }, 500);
 
