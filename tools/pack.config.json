@@ -46,6 +46,26 @@
   },
   "$commentChunkWarn": "单片告警线：超过就提示拆控件。chunkWarnOverrides 用来给个别天生就大的控件单独定线（grid 是基础格那一整套表格，已按「基础格 + 报表扩展片」拆过：`grid` 57.1、`gridreport` 5.48；基础格已无可再拆的独立能力，58 这条线是「再长 1 KB 就得重新评估架构」的提示），键是控件 id、值是 KB。",
   "chunkFailOnBudget": true,
+  "$commentExtraCss": "不进任何入口包、也不属于任何控件分片的独立 CSS 产物。它们照样压一份进 dist、体积单列报告进 manifest.optional（写了 gzipBudgetKB 的超过只提示、不判门禁，因为它们是按需加载的东西）：展示主题 ios 由 setPalette('ios') 取用，装饰动效 anim 由 UI.anim(true) 才注入，RTL 补丁 rtl 由 <html dir=\"rtl\"> 的页面在皮肤之后引一份。新增一件只在这里加一行，脚本里不写死路径与文件名。",
+  "extraCss": [
+    {
+      "src": "src\\skin\\skin.ios.css",
+      "out": "skin.ios.min.css",
+      "note": "展示主题 ios，<html data-yr-palette=\"ios\"> 时按需加载，不计入任何入口包预算"
+    },
+    {
+      "src": "src\\skin\\anim.css",
+      "out": "yrui.anim.min.css",
+      "gzipBudgetKB": 15,
+      "note": "装饰动效（P2），UI.anim(true) 时注入，不计入任何入口包预算"
+    },
+    {
+      "src": "src\\skin\\rtl.css",
+      "out": "yrui.rtl.min.css",
+      "gzipBudgetKB": 4,
+      "note": "RTL 方向补丁（1.2.0），<html dir=\"rtl\"> 的页面在皮肤之后引一份，不计入任何入口包预算"
+    }
+  ],
   "gzipLevel": "Optimal",
   "encoding": "utf8",
   "newline": "lf",

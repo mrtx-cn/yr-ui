@@ -1,0 +1,102 @@
+/*
+ * yrui · rtl（方向镜像补丁，1.2.0）
+ * 依赖 core、skin。源码约 3.4 KB，产物 gzip 0.37 KB（上限 4 KB）。
+ * MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ *
+ * 与 anim.css、skin.ios.css 同一形态：**不是控件、不写 @control 头**，组包按
+ * pack.config.json 的 extraCss 单独出一件产物，API 生成器不会把它登记成模块。
+ *
+ * 口径（docs\皮肤与令牌.md 第八节、docs\全球化约定.md 第七节）：
+ * 1. 本文件**不是一个皮肤**，是皮肤之上的一层方向镜像。它不复制任何颜色、尺寸、圆角的值，
+ *    只用令牌把"方向反了会错的那几处"翻过来——皮肤换 dm / ios、主题换明暗，它都不用跟着改。
+ * 2. 1.0.0 起控件 CSS 一律用逻辑属性（margin-inline-*、inline-size、inset-inline-*、
+ *    justify-content: start），RTL 下自动就对。**因此这里只处理逻辑属性表达不了的三类**：
+ *    位移量（transform 里的 px 与 %）、四角圆角（radius 没有逻辑简写）、用字符画的箭头。
+ * 3. 每条都乘 `var(--yr-dir)`（LTR = 1 / RTL = -1，两边都在 skin.css 里定义），**不写 [dir=rtl] 前缀**：
+ *    前缀只认祖先，"整页 RTL 里夹一段 LTR"那种混排会连那一段一起翻错。乘变量则天然双向通用，
+ *    所以这份文件在 LTR 页面上引进来也不改变任何观感，可以无条件随皮肤一起发。
+ * 4. 引用顺序：皮肤之后、控件之后（它要盖住控件里的物理值）。
+ *    `<link href="src/skin/skin.css"> … <link href="src/skin/rtl.css">`
+ *    打包件：`dist/yrui.rtl.min.css`（独立产物，不进任何入口包，见组包规范 12.6）。
+ */
+
+/* ---------- 抽屉：贴边方向与滑入位移 ---------- */
+/* 容器用 justify-content: flex-end 已经跟着方向走（RTL 下自动贴左），
+   但面板的位移是物理 100%，RTL 下会从屏幕外右侧滑到左边——方向反了。 */
+.yr-dlg.is-drawer .yr-dlg__panel {
+  transform: translateX(calc(var(--yr-dir) * 100%));
+}
+
+/* 抽屉只有"贴边那侧"该有圆角。原写法是物理四角（左上、左下），RTL 下圆角会落在离屏幕边的那头，
+   看起来像随手贴的一张纸。逻辑四角在两种方向下都贴着屏幕边。 */
+.yr-dlg.is-drawer .yr-dlg__panel {
+  border-start-start-radius: var(--yr-radius-lg);
+  border-end-start-radius: var(--yr-radius-lg);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* ---------- 菜单：飞出视口时往里靠的那一下 ---------- */
+/* 原值是向左挪一格（-1 × space-1）；RTL 下要向右挪，否则"翻过来"的暗示变成"又往外挤"。 */
+.yr-menu.is-flip-x {
+  transform: translateX(calc(var(--yr-dir) * -1 * var(--yr-space-1)));
+}
+
+/* ---------- 开关：滑块起点与终点 ---------- */
+/* 滑块位移是"轨道宽 - 滑块半径"的物理正数，RTL 下要往反方向跑，不然勾上之后滑块跑出轨道。 */
+.yr-check--switch .yr-check__el:checked + .yr-check__mark::after {
+  transform: translateX(calc(var(--yr-dir) * (var(--yr-space-4) - var(--yr-space-1) / 2)));
+}
+
+/* ---------- 用字符画的箭头：镜像 ---------- */
+/* 这些都是单个字形（›、‹、←），镜像后就是对方方向的那一支，不用改 JS 里的字面量：
+   同一个 DOM 在两种方向下各自正确，也省掉"切换方向要重渲染"这条链。 */
+.yr-menu__ar,
+.yr-tree__tw,
+.yr-pagebar__b:first-of-type,
+.yr-pagebar__b:last-of-type,
+.yr-date__nav:first-of-type,
+.yr-date__nav:last-of-type,
+.yr-win__btn[data-act="back"] {
+  transform: scaleX(var(--yr-dir));
+}
+
+/* 展开态是"转 90°"。注意不能只把角度取反——rotate(-90deg) 是把"朝右的 ›"转成朝上，
+   等于收起方向。正确做法是**先镜像、再顺时针转**：scaleX(-1) rotate(90deg)，
+   词法上仍是"转 90°"，只是翻转在前，两种方向下都落在"朝下 = 已展开"。 */
+.yr-tree__tw.is-open,
+.yr-grid__tw.is-open {
+  transform: scaleX(var(--yr-dir)) rotate(90deg);
+}
+
+/* 表格树形列的三角画在 ::before 上，容器本身没有 transform，直接镜像容器即可 */
+.yr-grid__tw {
+  transform: scaleX(var(--yr-dir));
+}
+
+/* 上面那些 first-of-type / last-of-type 依赖"上一页 / 下一页分别是分页条里第一个和最后一个按钮"，
+   依赖成立与否由 dev\rtl-test.html 的断言盯着；哪天分页条前后加了按钮，那条断言会先红。 */
+
+/* ios 皮肤的窗口按钮按下会整体缩到 0.9（skin.ios.css 的 :active），那条比镜像更具体，
+   按下的一瞬间箭头会"不翻"——这里把两个变换并进一句，按下仍然是镜像的箭头在缩。 */
+[data-yr-palette="ios"] .yr-win__btn[data-act="back"]:active {
+  transform: scaleX(var(--yr-dir)) scale(0.9);
+}
+
+/* ---------- 文字对齐：唯一的物理对齐值 ---------- */
+/* 表单校验汇总条里每个错项是按钮（浏览器默认按钮居中，所以要显式给 left）。
+   start 在 LTR / RTL 下分别等于 left / right，一句顶两句。 */
+.yr-form__sumitem {
+  text-align: start;
+}
+
+/* ---------- ios 皮肤的窗口标题栏圆角 ---------- */
+/* skin.ios.css 里把标题栏写成"上左、上右两角圆"，RTL 下它下面的内容区贴边方向变了；
+   用逻辑四角表达同一件事，两种方向都贴着窗口边缘。
+   这一条必须限定在 ios 调色板：dm 皮肤的标题栏本来没有圆角，无条件写会把它也圆掉。 */
+[data-yr-palette="ios"] .yr-win__bar {
+  border-start-start-radius: var(--yr-radius-lg);
+  border-start-end-radius: var(--yr-radius-lg);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}

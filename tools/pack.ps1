@@ -468,20 +468,16 @@ if (-not $NoChunks) {
     Say "  分片 $($allChunkIds.Count) 个（yrui.ctl.*.min.js / .min.css）" 'DarkGray'
 }
 
-# ---------------- 展示主题 ios：独立产物 ----------------
-# ios 不属于任何入口包（生产包不带它），但客户也可能拿它做生产项目，
-# 所以照样压一份放进 dist，供 setPalette('ios') 按需取用；体积只报告、不判门禁。
-$iosSrc = Join-Path $root 'src\skin\skin.ios.css'
-$iosMin = Join-Path $distDir 'skin.ios.min.css'
-if (Test-Path -LiteralPath $iosSrc) { Add-MinJob 'css' $iosSrc $iosMin }
-
-# ---------------- 装饰动效 anim：独立可选产物 ----------------
-# 定案（组包规范 12.3）：P2 动效独立成 yrui.anim.min.css，不进任何入口包、
-# 不计入 manifest 的主体积统计，单列卡 15 KB gzip。业务调 UI.anim(true) 才注入，
-# 首屏一个字节都不该见——所以它既不能进 packs\*.json，也不能算进 300 KB。
-$animSrc = Join-Path $root 'src\skin\anim.css'
-$animMin = Join-Path $distDir 'yrui.anim.min.css'
-if (Test-Path -LiteralPath $animSrc) { Add-MinJob 'css' $animSrc $animMin }
+# ---------------- 独立 CSS 产物：不进任何入口包 ----------------
+# 三件的定案各自成文（组包规范 12.3 / 12.5 / 12.6），共同点是不属于任何入口包，但客户照样会拿
+# 它们做生产项目：展示主题 ios（setPalette('ios') 按需取）、装饰动效 anim（UI.anim(true) 才注入，
+# 首屏零字节）、RTL 补丁 rtl（<html dir="rtl"> 的页面在皮肤之后引）。
+# 清单、文件名与单列上限一律在 tools\pack.config.json 的 extraCss，脚本里不写死任何路径。
+foreach ($ec in @($cfg.extraCss)) {
+    if (-not $ec) { continue }
+    $ecSrc = Join-Path $root $ec.src
+    if (Test-Path -LiteralPath $ecSrc) { Add-MinJob 'css' $ecSrc (Join-Path $distDir $ec.out) }
+}
 
 # ---------------- 统一压缩 ----------------
 # 到这里所有产物都登记完了：一次 node 进程压完全部（入口包 + 分片 + 展示主题 + 装饰动效）。
@@ -568,38 +564,36 @@ if (-not $NoChunks) {
     }
 }
 
-# ---------------- 展示主题与装饰动效：测量 ----------------
-$iosInfo = $null
-if (Test-Path -LiteralPath $iosSrc) {
-    $iosBytes = (Get-Item -LiteralPath $iosMin).Length
-    $iosInfo = [ordered]@{
-        file     = 'skin.ios.min.css'
-        minKB    = [math]::Round($iosBytes / 1KB, 2)
-        gzipKB   = Get-GzipKB $iosMin
+# ---------------- 独立 CSS 产物：测量 ----------------
+# 一律不计入任何入口包预算（manifest.optional 单列）；写了 gzipBudgetKB 的超过只提示不判门禁——
+# 它们是"按需加载"的东西，卡死一条上限反而会逼人在业务侧偷偷拼一份出来。
+$extraInfos = New-Object System.Collections.Generic.List[object]
+foreach ($ec in @($cfg.extraCss)) {
+    if (-not $ec) { continue }
+    $ecMinPath = Join-Path $distDir $ec.out
+    if (-not (Test-Path -LiteralPath $ecMinPath)) { continue }
+    $ecBytes = (Get-Item -LiteralPath $ecMinPath).Length
+    $ecGzip = Get-GzipKB $ecMinPath
+    $info = [ordered]@{
+        file     = $ec.out
+        minKB    = [math]::Round($ecBytes / 1KB, 2)
+        gzipKB   = $ecGzip
         budgeted = $false
-        note     = '展示主题，独立文件按需加载，不计入任何入口包预算'
+        note     = $ec.note
     }
-    Say "  展示主题 skin.ios.min.css $($iosInfo.minKB) KB / gzip $($iosInfo.gzipKB) KB（不计预算）" 'DarkGray'
-}
-
-$animInfo = $null
-if (Test-Path -LiteralPath $animSrc) {
-    $animBytes = (Get-Item -LiteralPath $animMin).Length
-    $animGzip = Get-GzipKB $animMin
-    $animInfo = [ordered]@{
-        file     = 'yrui.anim.min.css'
-        minKB    = [math]::Round($animBytes / 1KB, 2)
-        gzipKB   = $animGzip
-        budgeted = $false
-        budgetKB = 15
-        note     = '装饰动效（P2），UI.anim(true) 时注入，不计入任何入口包预算'
-    }
-    if ($animGzip -gt 15) {
-        Say ("  装饰动效 anim $animInfo.minKB KB / gzip $animGzip KB —— 超过 P2 单列上限 15 KB gzip，" +
-            '按组包规范 12.5 该往里加的东西已经塞太多了，先甄别再说') 'Yellow'
+    if ($ec.gzipBudgetKB) {
+        # OrderedDictionary 只能 .Add 追加键（$d[$k]=$v 会撞 Item[int] 重载，见"今天踩的坑"）
+        $info.Add('budgetKB', [double]$ec.gzipBudgetKB)
+        if ($ecGzip -gt [double]$ec.gzipBudgetKB) {
+            Say ("  {0} {1} KB / gzip {2} KB —— 超过单列上限 {3} KB gzip，先甄别是不是塞多了" -f `
+                    $ec.out, $info.minKB, $ecGzip, $ec.gzipBudgetKB) 'Yellow'
+        } else {
+            Say "  $($ec.out) $($info.minKB) KB / gzip $ecGzip KB（不计预算）" 'DarkGray'
+        }
     } else {
-        Say "  装饰动效 yrui.anim.min.css $($animInfo.minKB) KB / gzip $animGzip KB（不计预算）" 'DarkGray'
+        Say "  $($ec.out) $($info.minKB) KB / gzip $ecGzip KB（不计预算）" 'DarkGray'
     }
+    $extraInfos.Add($info) | Out-Null
 }
 
 # ---------------- manifest.json ----------------
@@ -611,7 +605,7 @@ $manifest = [ordered]@{
     # "Argument types do not match"，这是 5.1 的老毛病，别改回去
     packs       = $manifestPacks.ToArray()
     chunks      = $manifestChunks.ToArray()
-    optional    = @($iosInfo, $animInfo)
+    optional    = $extraInfos.ToArray()
 }
 Write-Text (Join-Path $distDir 'manifest.json') (ConvertTo-Json -InputObject $manifest -Depth 6)
 Say "  已写 dist\manifest.json" 'DarkGray'
