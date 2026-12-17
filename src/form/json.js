@@ -295,61 +295,6 @@
   };
 
   /**
-   * 老路复制：借一个屏幕外的 textarea 走 execCommand。`file://` 下 clipboard 常被拒，得留这条。
-   * @param {string} text 原文
-   * @returns {boolean} 成不成
-   */
-  function oldClip(text) {
-    var ta = document.createElement('textarea');
-    var ok = false;
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '-1000px';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      ok = document.execCommand('copy');
-    } catch (e) {
-      ok = false;
-    }
-    document.body.removeChild(ta);
-    return ok;
-  }
-
-  /**
-   * 写系统剪贴板。nw 壳里先走它自带的，再走浏览器那套，最后走 textarea 老路。
-   * 这段本该收到 core 里只留一份（util.js 现在不归这边改），先在控件里放一份。
-   * @param {string} text 要写进去的原文
-   * @param {Function} cb 回回调，参数是成不成
-   * @returns {void}
-   */
-  function putClip(text, cb) {
-    var g = typeof window === 'undefined' ? globalThis : window;
-    var nwClip = g.nw && g.nw.Clipboard;
-    if (nwClip) {
-      try {
-        nwClip.get().set(text, 'text');
-        cb(true);
-        return;
-      } catch (e) {
-        // 落回浏览器那套
-      }
-    }
-    var nav = g.navigator;
-    if (nav && nav.clipboard && nav.clipboard.writeText) {
-      nav.clipboard.writeText(text).then(function () {
-        cb(true);
-      }, function () {
-        cb(oldClip(text));
-      });
-      return;
-    }
-    cb(oldClip(text));
-  }
-
-  /**
    * 造一颗小按钮。
    * @param {string} text 文字
    * @param {string} tip 悬停说明
@@ -1000,7 +945,7 @@
       return;
     }
     rows = text.split('\n').length;
-    putClip(text, function (ok) {
+    UI.copy(text, function (ok) {
       if (!self._bCopy) {
         return;
       }

@@ -641,7 +641,75 @@
   };
 
   // ---------------------------------------------------------------------
-  // 八、自检
+  // 八、剪贴板
+  // 这个壳里浏览器那套经常被拒：file:// 与 chrome-extension:// 都不算安全上下文，
+  // navigator.clipboard.writeText 会直接抛。所以顺序是 nw 自带 → 浏览器 → textarea 老路。
+  // 全仓只此一份，控件里别再各写一套（JSON 编辑器和编辑器代码抽屉都调这里）。
+  // ---------------------------------------------------------------------
+
+  /**
+   * 把一段文本写进系统剪贴板。
+   * 三层兜底，谁成谁算：nw.Clipboard → navigator.clipboard.writeText → textarea + execCommand。
+   * @param {string} text 要写进去的原文
+   * @param {Function} [cb] 回回调，参数是成不成；不给就不管结果
+   * @returns {void}
+   */
+  UI.copy = function (text, cb) {
+    var done = typeof cb === 'function' ? cb : function () {};
+    var s = text == null ? '' : String(text);
+    var nwClip = global.nw && global.nw.Clipboard;
+    if (nwClip) {
+      try {
+        nwClip.get().set(s, 'text');
+        done(true);
+        return;
+      } catch (e) {
+        // 落回浏览器那套
+      }
+    }
+    var nav = global.navigator;
+    if (nav && nav.clipboard && nav.clipboard.writeText) {
+      nav.clipboard.writeText(s).then(function () {
+        done(true);
+      }, function () {
+        done(util.copyOld(s));
+      });
+      return;
+    }
+    done(util.copyOld(s));
+  };
+
+  /**
+   * 老路复制：借一个屏幕外的 textarea 走 execCommand。
+   * 只给 UI.copy 兜底用，外面别直接调。
+   * @param {string} text 原文
+   * @returns {boolean} 成不成
+   */
+  util.copyOld = function (text) {
+    var d = global.document;
+    if (!d || !d.body) {
+      return false;
+    }
+    var ta = d.createElement('textarea');
+    var ok = false;
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    d.body.appendChild(ta);
+    ta.select();
+    try {
+      ok = d.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    d.body.removeChild(ta);
+    return ok;
+  };
+
+  // ---------------------------------------------------------------------
+  // 九、自检
   // ---------------------------------------------------------------------
 
   UI.selfTest.extend('util: fmtUTC 固定样本（2026-12-11 12:43:28 UTC）', function () {
@@ -661,6 +729,14 @@
     if (UI.util.esc('<a href="x">&\'</a>') !== '&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;') {
       throw new Error('转义结果不对');
     }
+  });
+
+  UI.selfTest.extend('util: copy 是个函数，且空值不炸', function () {
+    if (typeof UI.copy !== 'function') {
+      throw new Error('UI.copy 不在');
+    }
+    // 空值只该安静地走一遍，不该抛
+    UI.copy('');
   });
 
   UI.selfTest.extend('util: 扩展点替换与恢复', function () {
