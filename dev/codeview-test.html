@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 代码块自检 — codeview</title>
+<!-- 首帧防闪：唯一允许的内联脚本（皮肤与令牌.md 第四节） -->
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('yr-theme') || 'auto';
+      var dark = t === 'dark' || ((t === 'auto' || t === 'iso') && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      var p = localStorage.getItem('yr-palette') || 'dm';
+      document.documentElement.dataset.yrPalette = (p === 'ios' || p === 'iso') ? 'ios' : 'dm';
+    } catch (e) {
+      document.documentElement.dataset.yrTheme = 'light';
+    }
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/container/codeview.css">
+<style>
+  /* 自检页自己的样式，不算控件 CSS，可以写死一点 */
+  body {
+    margin: 0;
+    padding: 20px;
+    font-family: var(--yr-font-family);
+    font-size: var(--yr-font-size-base);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+  }
+  h1 {
+    font-size: var(--yr-font-size-title);
+    margin: 0 0 4px;
+  }
+  .sub {
+    color: var(--yr-color-fg-weak);
+    margin: 0 0 16px;
+  }
+  .card {
+    background: var(--yr-color-surface);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  #app {
+    max-inline-size: 820px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+  li {
+    margin-block: 2px;
+  }
+  .ok {
+    color: var(--yr-color-ok);
+  }
+  .bad {
+    color: var(--yr-color-danger);
+    font-weight: 600;
+  }
+  .sum {
+    font-weight: 600;
+    margin: 0;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  button {
+    height: 28px;
+    padding-inline: 12px;
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    color: var(--yr-color-fg);
+    font: inherit;
+    font-size: var(--yr-font-size-sm);
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+</style>
+</head>
+<body>
+
+<h1>YRUI 代码块自检</h1>
+<p class="sub">三块真实样本：JS / CSS / C#。断的是"染色只加标签不改字"——去标签后的文本必须与原文逐字相同，否则复制出去就是坏代码。</p>
+
+<div class="card">
+  <div class="row">
+    <span>字号：</span>
+    <button type="button" data-fs="">跟随主题</button>
+    <button type="button" data-fs="sm">小（12）</button>
+    <button type="button" data-fs="base">正文（14）</button>
+    <button type="button" data-fs="16">16</button>
+    <button type="button" data-fs="18">18</button>
+    <span class="sub" id="fsInfo" style="margin:0">当前跟随主题字号档</span>
+  </div>
+</div>
+
+<div id="app"></div>
+
+<div class="card">
+  <p class="sum" id="summary">正在自检…</p>
+  <ul id="results"></ul>
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/container/codeview.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    var UI = window.YR.UI;
+
+    var SAMPLE_JS = [
+      '// 勾中的行批量改状态；一行没勾就先提示，别静默失败',
+      'function approve(grid) {',
+      '  var picked = grid.getSelected();',
+      '  if (!picked.length) {',
+      "    YR.UI.tip.toast('先勾一行', { type: 'warn' });",
+      '    return 0;',
+      '  }',
+      '  for (var i = 0; i < picked.length; i += 1) {',
+      "    picked[i].state = '已审核';",
+      '  }',
+      '  grid.redraw();',
+      '  return picked.length;',
+      '}'
+    ].join('\n');
+
+    var SAMPLE_CSS = [
+      '/* 卡片：白底 + 一圈细线 + 贴地影，深色模式下自动跟着变 */',
+      '.yr-card {',
+      '  padding: var(--yr-space-4);',
+      '  border: 1px solid var(--yr-color-line);',
+      '  border-radius: var(--yr-radius-md);',
+      '  background: var(--yr-color-surface);',
+      '  box-shadow: var(--yr-shadow-1);',
+      '}',
+      '',
+      '.yr-card:hover {',
+      '  border-color: var(--yr-color-accent);',
+      '}'
+    ].join('\n');
+
+    var SAMPLE_CS = [
+      '// 令牌只在这里解一次，别处只管用；解不出来就返回 null',
+      'public sealed class TokenStore',
+      '{',
+      '    private readonly Dictionary<string, string> _map = new();',
+      '',
+      '    public string? Resolve(string token)',
+      '    {',
+      '        if (string.IsNullOrWhiteSpace(token))',
+      '        {',
+      '            return null;',
+      '        }',
+      '        Console.WriteLine($"令牌 {token} 已过期");',
+      '        return _map.TryGetValue(token, out var user) ? user : null;',
+      '    }',
+      '}'
+    ].join('\n');
+
+    var host = document.getElementById('app');
+    var boxA = document.createElement('div');
+    var boxB = document.createElement('div');
+    var boxC = document.createElement('div');
+    host.appendChild(boxA);
+    host.appendChild(boxB);
+    host.appendChild(boxC);
+
+    var a = new UI.codeview(boxA, { lang: 'js', title: 'JavaScript · 批量审核勾选的行', code: SAMPLE_JS });
+    var b = new UI.codeview(boxB, { lang: 'css', title: 'CSS · 一张卡片', code: SAMPLE_CSS });
+    var c = new UI.codeview(boxC, { lang: 'cs', title: 'C# · 令牌只在这里解一次', code: SAMPLE_CS });
+
+    var resultsEl = document.getElementById('results');
+    var summaryEl = document.getElementById('summary');
+    var total = 0;
+    var pass = 0;
+
+    function line(ok, text) {
+      total += 1;
+      if (ok) {
+        pass += 1;
+      }
+      var li = document.createElement('li');
+      li.className = ok ? 'ok' : 'bad';
+      li.textContent = (ok ? '✓ ' : '✗ ') + text;
+      resultsEl.appendChild(li);
+    }
+
+    // 1. 框架自带断言（控件自己 UI.selfTest.extend 的那条）
+    var r = UI.selfTest();
+    r.items.forEach(function (it) {
+      line(it.ok, it.name + (it.ok ? '' : ' → ' + it.error));
+    });
+
+    // 2. 三块样本：去标签后的文本必须与原文逐字相同
+    line(a._code.textContent === SAMPLE_JS, 'JS 染色未改源码（' + SAMPLE_JS.length + ' 字符）');
+    line(b._code.textContent === SAMPLE_CSS, 'CSS 染色未改源码（' + SAMPLE_CSS.length + ' 字符）');
+    line(c._code.textContent === SAMPLE_CS, 'C# 染色未改源码（' + SAMPLE_CS.length + ' 字符）');
+
+    // 3. 行号与实际行数一致
+    line(a._lns.textContent.split('\n').length === 13, 'JS 行号 13 行');
+    line(b._lns.textContent.split('\n').length === 12, 'CSS 行号 12 行');
+    line(c._lns.textContent.split('\n').length === 15, 'C# 行号 15 行');
+
+    // 4. 关键词表真的命中了（C# 的 string 在表里，别漏）
+    var csKw = Array.prototype.map.call(boxC.querySelectorAll('.yr-cv-k'), function (el) {
+      return el.textContent;
+    });
+    line(csKw.indexOf('string') >= 0 && csKw.indexOf('sealed') >= 0, 'C# 关键字命中 string / sealed');
+
+    // 5. C# 逐字串与插值串都当字符串染（$"..." 里带 {} 不能被拆坏）
+    var csStr = Array.prototype.map.call(boxC.querySelectorAll('.yr-cv-s'), function (el) {
+      return el.textContent;
+    }).join('');
+    line(csStr.indexOf('$"令牌') >= 0, 'C# 插值串整体染色');
+
+    // 6. CSS 属性名被认出来
+    var cssProp = Array.prototype.map.call(boxB.querySelectorAll('.yr-cv-f'), function (el) {
+      return el.textContent;
+    });
+    line(cssProp.indexOf('padding') >= 0 && cssProp.indexOf('box-shadow') >= 0, 'CSS 属性名命中 padding / box-shadow');
+
+    // 7. 三块各一个复制按钮，且复制的是原文（不是染色后的 HTML）
+    var btns = host.querySelectorAll('.yr-cv__copy');
+    line(btns.length === 3, '三块各一个复制按钮（' + btns.length + '）');
+    line(a.o.code === SAMPLE_JS, '复制取的是源码原文，不是染色 HTML');
+
+    // 8. 字号可调，且数字要带 fscale——不然用户把缩放档调到 120%，这一块不动，就跟页面脱节了
+    var fsInfo = document.getElementById('fsInfo');
+    var beforeFs = getComputedStyle(a.host).fontSize;
+    a.update({ fs: 16 });
+    var afterFs = getComputedStyle(a.host).fontSize;
+    var calcVal = a.host.style.getPropertyValue('--yr-cv-fs');
+    line(parseFloat(afterFs) > parseFloat(beforeFs),
+      '字号可调：' + beforeFs + ' → ' + afterFs);
+    line(calcVal.indexOf('var(--fscale)') >= 0, '数字字号带缩放档（--yr-cv-fs = ' + calcVal + '）');
+    a.update({ fs: '' });
+
+    // 字号切换按钮
+    var fsBtns = document.querySelectorAll('[data-fs]');
+    Array.prototype.forEach.call(fsBtns, function (btn) {
+      btn.addEventListener('click', function () {
+        var v = btn.getAttribute('data-fs');
+        var val = (v === '' || isNaN(Number(v))) ? v : Number(v);
+        a.update({ fs: val });
+        b.update({ fs: val });
+        c.update({ fs: val });
+        fsInfo.textContent = '当前字号 ' + getComputedStyle(a.host).fontSize +
+          (v === '' ? '（跟随主题档，随缩放联动）' : '');
+      });
+    });
+
+    // ?fs=16 / ?fs=base 直接进到指定字号，便于截图核对行号是否仍逐行对齐
+    var m = /[?&]fs=([^&]*)/.exec(location.search);
+    if (m) {
+      var want = decodeURIComponent(m[1]);
+      Array.prototype.forEach.call(fsBtns, function (btn) {
+        if (btn.getAttribute('data-fs') === want) {
+          btn.click();
+        }
+      });
+    }
+
+    summaryEl.textContent = (pass === total ? '自检通过' : '自检失败') + '：' + total + ' 项';
+    summaryEl.className = 'sum ' + (pass === total ? 'ok' : 'bad');
+  })();
+</script>
+</body>
+</html>

@@ -212,6 +212,13 @@
       "why": "shell 三种内容形态（page 共享内核 / node 挂业务节点 / url 建帧）、吸附分屏与还原、布局快照的存取与缺料跳过"
     },
     {
+      "name": "代码块",
+      "page": "dev/codeview-test.html",
+      "query": "",
+      "ok": "自检通过：(\\d+) 项",
+      "why": "三块真实样本（JS / CSS / C#）：染色只加标签不改字、行号与实际行数一致、关键字与插值串命中、复制取的是源码原文"
+    },
+    {
       "name": "桌面演示 demo",
       "page": "demo/desk.html",
       "query": "selftest=1",

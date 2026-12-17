@@ -1,0 +1,173 @@
+/*!
+ * yrui · codeview
+ * @control     codeview
+ * @name        代码块
+ * @group       容器
+ * @dep         core,util,skin
+ * @size-budget 10 3
+ * @since       0.3.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+.yr-cv {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  background: var(--yr-color-surface-2);
+  /* 行高写在容器上，行号列与代码区一起继承——两处各写一个必然对不齐。
+     无单位，所以字号一变行高跟着变，行号永远对得上。 */
+  line-height: 1.7;
+  /* 字号与字体走两个入口变量：页面只要在 :root 或容器上写一次
+     `--yr-cv-fs` / `--yr-cv-font`，整站代码块就统一了，不用逐个改控件。
+     默认值不写死，取主题的字号档（12px × fscale）与等宽族。 */
+  font-size: var(--yr-cv-fs, var(--yr-font-size-sm));
+  font-family: var(--yr-cv-font, var(--yr-font-mono));
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------------
+ * 顶栏：左边语言名，右边复制按钮
+ * ------------------------------------------------------------------- */
+.yr-cv__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  padding: var(--yr-space-1) var(--yr-space-2);
+  border-block-end: 1px solid var(--yr-color-line);
+  background: var(--yr-color-surface);
+}
+
+.yr-cv__lang {
+  color: var(--yr-color-fg-weak);
+  /* 跟容器字号走，不另写：用户把代码调到 18 时顶栏还是 12，看着就像两页拼的 */
+  font-size: inherit;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.yr-cv__copy {
+  margin-inline-start: auto;
+  padding: 0 var(--yr-space-2);
+  /* min 而不是定高：字号调大时按钮自己长，不然文字顶出边框 */
+  min-block-size: var(--yr-space-5);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface);
+  color: var(--yr-color-fg-weak);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.yr-cv__copy:hover {
+  border-color: var(--yr-color-accent);
+  color: var(--yr-color-accent);
+  background: var(--yr-color-accent-weak);
+}
+
+.yr-cv__copy:focus-visible {
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+/* 复制成功：变绿一下，用户才知道点上了（否则按钮没反应，他会连点） */
+.yr-cv__copy.is-done {
+  border-color: var(--yr-color-ok);
+  color: var(--yr-color-ok);
+  background: var(--yr-color-ok-weak);
+}
+
+/* ---------------------------------------------------------------------
+ * 内容区
+ *
+ * 横向纵向都滚。行号列 `position: sticky` 钉在起始边：纵向跟着滚（同一个
+ * 滚动容器，天然同步，不用一行 JS），横向滚出去时它留在原位。
+ * ------------------------------------------------------------------- */
+.yr-cv__scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.yr-cv__grid {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: min-content;
+  /* 代码永远从左往右读：RTL 界面里代码块不镜像，行号也跟着在左 */
+  direction: ltr;
+}
+
+.yr-cv__lns {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: var(--yr-space-2) var(--yr-space-2) var(--yr-space-2) var(--yr-space-3);
+  text-align: end;
+  color: var(--yr-color-fg-weak);
+  background: var(--yr-color-surface-2);
+  border-inline-end: 1px solid var(--yr-color-line);
+  white-space: pre;
+  tab-size: 2;
+  opacity: 0.65;
+  user-select: none;
+}
+
+.yr-cv__pre {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: var(--yr-space-2);
+  background: transparent;
+  color: var(--yr-color-fg);
+  white-space: pre;
+  tab-size: 2;
+}
+
+/* 长行走折行模式时才允许换行；默认不换，代码折行比左右滚更难读 */
+.yr-cv__pre.is-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.yr-cv__pre code {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+/* ---------------------------------------------------------------------
+ * 染色
+ *
+ * 五类，全部走主题变量：深色模式自动跟，不用另写一套。
+ * 只染这五类是有意的——再加就没法一眼分辨主次了。
+ * ------------------------------------------------------------------- */
+.yr-cv-k {
+  color: var(--yr-color-accent);
+}
+
+.yr-cv-s {
+  color: var(--yr-color-ok);
+}
+
+.yr-cv-c {
+  color: var(--yr-color-fg-weak);
+  font-style: italic;
+}
+
+.yr-cv-n {
+  color: var(--yr-color-warn);
+}
+
+.yr-cv-f {
+  color: var(--yr-color-fg);
+  font-weight: 600;
+}
+
+/* 空代码：给一句提示，别留个空框让人以为坏了 */
+.yr-cv__empty {
+  padding: var(--yr-space-4);
+  color: var(--yr-color-fg-weak);
+  font-size: var(--yr-font-size-sm);
+  text-align: center;
+}

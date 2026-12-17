@@ -541,6 +541,74 @@
       app: 'apps/customer.html'
     },
 
+    // ---- 容器：代码块（文档里贴给客户看的那一段） ----
+    {
+      id: 'codeview', text: '代码块', char: '码', group: '容器', w: 900, h: 1020,
+      blurb: 'JS / CSS / C# 三色染色、行号、一键复制；复制的是源码原文，粘出去就能跑',
+      page: {
+        children: [
+          { id: 'cv1', type: 'codeview', style: gap('18px'), props: {
+            lang: 'js',
+            title: 'JavaScript · 批量审核勾选的行',
+            code: [
+              '// 勾中的行批量改状态；一行没勾就先提示，别静默失败',
+              'function approve(grid) {',
+              '  var picked = grid.getSelected();',
+              '  if (!picked.length) {',
+              "    YR.UI.tip.toast('先勾一行', { type: 'warn' });",
+              '    return 0;',
+              '  }',
+              '  for (var i = 0; i < picked.length; i += 1) {',
+              "    picked[i].state = '已审核';",
+              '  }',
+              '  grid.redraw();',
+              '  return picked.length;',
+              '}'
+            ].join('\n')
+          } },
+          { id: 'cv2', type: 'codeview', style: gap('18px'), props: {
+            lang: 'css',
+            title: 'CSS · 一张卡片',
+            code: [
+              '/* 卡片：白底 + 一圈细线 + 贴地影，深色模式下自动跟着变 */',
+              '.yr-card {',
+              '  padding: var(--yr-space-4);',
+              '  border: 1px solid var(--yr-color-line);',
+              '  border-radius: var(--yr-radius-md);',
+              '  background: var(--yr-color-surface);',
+              '  box-shadow: var(--yr-shadow-1);',
+              '}',
+              '',
+              '.yr-card:hover {',
+              '  border-color: var(--yr-color-accent);',
+              '}'
+            ].join('\n')
+          } },
+          { id: 'cv3', type: 'codeview', style: gap(), props: {
+            lang: 'cs',
+            title: 'C# · 令牌只在这里解一次',
+            code: [
+              '// 令牌只在这里解一次，别处只管用；解不出来就返回 null',
+              'public sealed class TokenStore',
+              '{',
+              '    private readonly Dictionary<string, string> _map = new();',
+              '',
+              '    public string? Resolve(string token)',
+              '    {',
+              '        if (string.IsNullOrWhiteSpace(token))',
+              '        {',
+              '            return null;',
+              '        }',
+              '        Console.WriteLine($"令牌 {token} 已过期");',
+              '        return _map.TryGetValue(token, out var user) ? user : null;',
+              '    }',
+              '}'
+            ].join('\n')
+          } }
+        ]
+      }
+    },
+
     // ---- 整页级的两条：不是单个控件，是"一页长什么样" ----
     {
       id: 'customer', text: '客户台账', char: '账', group: '示例',
