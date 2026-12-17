@@ -124,7 +124,7 @@
 
 <header>
   <h1>表单验证</h1>
-  <span class="dim">规则写在哪、正则怎么给、错了怎么指回字段 —— 全在这一页</span>
+  <span class="dim">21 个现成工厂、文案统一在一处、错了怎么指回字段 —— 全在这一页</span>
   <span class="grow"></span>
   <button type="button" id="b-theme" class="yr-btn yr-btn--sm">切主题</button>
 </header>
@@ -159,8 +159,12 @@
     <button type="button" id="b-copy" class="yr-btn yr-btn--sm">复制规则代码</button>
     <ul class="tip">
       <li>规则就是一个普通函数：<code>(值, 整表值) =&gt; 文案</code>。返回 <code>''</code> 表示过，返回一句话表示不过 —— 那句话会原样显示在字段下面。</li>
-      <li><strong>没有 <code>pattern</code> 这种配置项</strong>。要正则就自己写在函数里
-        （下面 <code>like(正则, 错文案)</code> 干的就是这件事），这样文案、空值放行、trim 都能自己定。</li>
+      <li>常用的都做成了工厂，<strong>21 个，在 <code>src/form/rules.js</code></strong>：<code>req len re num posInt money
+        range same diff before after uniq phone tel mail idcard credit url ip pass</code>。</li>
+      <li>除非自己拼正则，平时不用碰 <code>RegExp</code>。控件层那个 <code>pattern</code> 配置项还在，但它只会说一句
+        “格式不对”，文案改不了、也不会跟别的字段比 —— 要这些就用规则函数。</li>
+      <li>文案口径统一在 <code>src/form/msg.js</code> 的 <code>UI.msgDict</code>，改一处全站跟着变；
+        单个控件要特例就传 <code>msg: { required: '请填手机号' }</code>。</li>
       <li>一个字段可以给一个函数，也可以给<strong>数组</strong>（如 <code>[必填, 格式]</code>）：按顺序跑，第一个不过就停，后面的不再跑。</li>
     </ul>
   </section>
@@ -170,6 +174,8 @@
 <script src="../src/core/core.js"></script>
 <script src="../src/core/util.js"></script>
 <script src="../src/skin/skin.js"></script>
+<script src="../src/form/msg.js"></script>
+<script src="../src/form/rules.js"></script>
 <script src="../src/form/input.js"></script>
 <script src="../src/form/date.js"></script>
 <script src="../src/form/form.js"></script>
@@ -178,88 +184,46 @@
   'use strict';
 
   var UI = YR.UI;
+  var R = UI.rules;
 
   // ---------------------------------------------------------------------
-  // 一、两条可复用的规则工厂。凡是"必填"和"套正则"都用它们，别每个字段重写一遍。
+  // 一、这次不自己写工厂了，全部用框架自带的 UI.rules。
+  //     它不是"配置项"，就是一堆函数工厂：吃一段文案，吐一条规则。
   // ---------------------------------------------------------------------
-
-  /**
-   * 必填。只管有没有值，不管格式。
-   * @param {string} name 字段名，用来拼文案
-   * @returns {Function} 规则函数
-   */
-  function need(name) {
-    var fn = function (v) {
-      var s = String(v == null ? '' : v).trim();
-      return s ? '' : '请填' + name;
-    };
-    // 记下"这个函数是怎么造出来的"。右边展示要用：闭包里那个 name 打印出来是裸变量，
-    // 不标一句来源，看的人会以为它没定义。
-    fn.why = 'need(' + JSON.stringify(name) + ')';
-    return fn;
-  }
-
-  /**
-   * 套正则。空值直接放行 —— 必填交给 need 管，两件事分开写才不会互相盖。
-   * @param {RegExp} re 正则
-   * @param {string} msg 不过时的文案
-   * @returns {Function} 规则函数
-   */
-  function like(re, msg) {
-    var fn = function (v) {
-      var s = String(v == null ? '' : v).trim();
-      if (!s) {
-        return '';
-      }
-      return re.test(s) ? '' : msg;
-    };
-    fn.why = 'like(' + String(re) + ', ' + JSON.stringify(msg) + ')';
-    return fn;
-  }
 
   // ---------------------------------------------------------------------
   // 二、字段规则表。键 = data-field 的值，值 = 规则函数或函数数组。
+  //     一条不给文案就用默认（如"要 2 到 20 个字"），给了就用给的。
   // ---------------------------------------------------------------------
 
   var RULES = {
 
-    // 客户名：必填 + 2~20 个字。`.` 不计换行，正好用来卡长度
-    cust: [need('客户名'), like(/^.{2,20}$/, '2 到 20 个字')],
+    // 客户名：必填 + 2~20 个字
+    cust: [R.req('请填客户名'), R.len(2, 20)],
 
-    // 手机号：中国大陆 11 位，1 开头，第二位 3~9
-    phone: [need('手机号'), like(/^1[3-9]\d{9}$/, '要 11 位数字，1 开头')],
+    // 手机号：必填 + 11 位 1 开头，第二位 3~9
+    phone: [R.req('请填手机号'), R.phone()],
 
-    // 邮箱：给一个够用又不至于把人挡在外面的写法
-    mail: [like(/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/, '邮箱格式不对，例如 a@b.com')],
+    // 邮箱：可以不填，填了就得像个邮箱
+    mail: [R.mail('邮箱格式不对，例如 a@b.com')],
 
-    // 统一社会信用代码：18 位。字符集按 GB 32100 去了 I O S V Z
-    uscc: [
-      need('信用代码'),
-      like(/^[0-9A-HJ-NPQRTUWXY]{2}\d{6}[0-9A-HJ-NPQRTUWXY]{10}$/, '18 位，数字加字母，不含 I O S V Z')
-    ],
+    // 统一社会信用代码：18 位，字符集按 GB 32100 去了 I O S V Z
+    uscc: [R.req('请填信用代码'), R.credit('18 位，数字加字母，不含 I O S V Z')],
 
-    // 金额：先卡"最多两位小数"，再卡"要大于 0"。两条各说各的，用户知道错在哪
+    // 金额：最多两位小数 + 要大于 0。两条各说各的，用户知道错在哪
     money: [
-      need('金额'),
-      like(/^\d+(\.\d{1,2})?$/, '只能填数字，最多两位小数'),
+      R.req('请填金额'),
+      R.money('只能填数字，最多两位小数'),
       function (v) {
         return Number(v) > 0 ? '' : '要大于 0';
       }
     ],
 
-    // 二次确认：跨字段比对。第二个参数就是整表的值
-    money2: [
-      function (v, all) {
-        var a = String(v == null ? '' : v).trim();
-        if (!a) {
-          return '请再填一次金额';
-        }
-        return a === String(all.money == null ? '' : all.money).trim() ? '' : '两次金额不一致';
-      }
-    ],
+    // 二次确认：跨字段比对，第二个参数就是整表的值
+    money2: [R.req('请再填一次金额'), R.same('money', '两次金额不一致')],
 
-    // 日期：必填就够，范围约束示意在下面注释里
-    day: [need('签约日期')]
+    // 日期：必填就够
+    day: [R.req('请选签约日期')]
   };
 
   // ---------------------------------------------------------------------
@@ -397,19 +361,26 @@
     });
     out.push('};');
     out.push('');
-    out.push('<b>// 二、两个工厂的实现。need 管有没有值，like 管格式对不对。</b>');
-    out.push('<b>//     分开写的好处：必填和格式各报各的，用户一眼知道错在哪一步。</b>');
-    out.push(text(need));
+    out.push('<b>// 二、上面这些工厂是框架自带的，全在 src/form/rules.js，一共 21 个：</b>');
+    out.push('<b>//     req len re num posInt money range same diff before after</b>');
+    out.push('<b>//     uniq phone tel mail idcard credit url ip pass</b>');
+    out.push('<b>//     约定统一：除 req 外，空值一律放行 —— 必填和格式各报各的。</b>');
+    out.push('UI.rules.req = ' + text(R.req));
     out.push('');
-    out.push(text(like));
+    out.push('UI.rules.same = ' + text(R.same));
     out.push('');
-    out.push('<b>// 三、挂到表单上，剩下的事框架干</b>');
+    out.push('<b>// 三、文案口径在 src/form/msg.js，改一处全站统一：</b>');
+    out.push('UI.msgDict = ' + JSON.stringify(UI.msgDict, null, 2).replace(/\n/g, '\n  ') + ';');
+    out.push('<b>//     单个控件要特例，就传 msg：new UI.input(el, { required: true,</b>');
+    out.push('<b>//       msg: { required: \'请填手机号\' } })</b>');
+    out.push('');
+    out.push('<b>// 四、挂到表单上，剩下的事框架干</b>');
     out.push('var form = new UI.form(\'#box\', {');
     out.push('  labels: { cust: \'客户名\', phone: \'手机号\', /* … */ },');
     out.push('  rules: RULES');
     out.push('});');
     out.push('');
-    out.push('<b>// 四、校验 / 提交。validate 只校验，submit 校验通过才发 submit 事件</b>');
+    out.push('<b>// 五、校验 / 提交。validate 只校验，submit 校验通过才发 submit 事件</b>');
     out.push('var r = form.validate();        <i>// { ok, errors, first }</i>');
     out.push('if (!r.ok) {');
     out.push('  form.focusKey(r.first.key);   <i>// 跳到第一个错项</i>');

@@ -260,14 +260,16 @@
   Input.prototype.validate = function () {
     var v = this.el.value;
     var o = this.opts;
+    // 文案走 msg 字典，控件不写死——项目里要改口径只改一处
+    var m = UI.msg ? UI.msg : function (k, oo, vs, fb) { return fb; };
     if (o.required && v.trim() === '') {
-      return { ok: false, msg: '不能为空' };
+      return { ok: false, msg: m('required', o, null, '不能为空') };
     }
     if (o.pattern && v !== '' && !new RegExp(o.pattern).test(v)) {
-      return { ok: false, msg: '格式不对' };
+      return { ok: false, msg: m('pattern', o, null, '格式不对') };
     }
     if (o.type === 'number' && v !== '' && isNaN(Number(v))) {
-      return { ok: false, msg: '要填数字' };
+      return { ok: false, msg: m('number', o, null, '要填数字') };
     }
     return { ok: true, msg: '' };
   };
@@ -331,7 +333,8 @@
       { name: 'clear', type: 'boolean', required: false, desc: '搜索类是否带清除按钮，默认 true' },
       { name: 'required', type: 'boolean', required: false, desc: '必填校验' },
       { name: 'pattern', type: 'string', required: false, desc: '正则校验' },
-      { name: 'disabled', type: 'boolean', required: false, desc: '禁用' }
+      { name: 'disabled', type: 'boolean', required: false, desc: '禁用' },
+      { name: 'msg', type: 'object', required: false, desc: '校验文案覆盖 `{required, pattern, number}`' }
     ];
   };
 

@@ -631,7 +631,8 @@
     }
     var v = this.getValue();
     var empty = this.o.multiple ? !v.length : (v === '' || v === null || v === undefined);
-    return empty ? { ok: false, msg: '此项必填' } : { ok: true, msg: '' };
+    var m = UI.msg ? UI.msg : function (k, oo, vs, fb) { return fb; };
+    return empty ? { ok: false, msg: m('required', this.o, null, '此项必填') } : { ok: true, msg: '' };
   };
 
   /**

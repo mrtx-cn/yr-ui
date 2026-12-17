@@ -1010,9 +1010,12 @@
       JSON.stringify(this.data);
     }
     catch (e) {
-      return { ok: false, error: e.message };
+      // 以前只回 error，form 读的是 msg，于是界面上永远是一句"不符合要求"，
+      // 真正的 "Converting circular structure to JSON" 被吞了。
+      var m = UI.msg ? UI.msg('json', null, null, '数据格式不对') : '数据格式不对';
+      return { ok: false, msg: m + '：' + e.message, error: e.message };
     }
-    return { ok: true, error: '' };
+    return { ok: true, msg: '', error: '' };
   };
 
   /**
@@ -1047,7 +1050,8 @@
     return [
       { name: 'value', type: 'object', required: false, desc: '初值：对象或数组' },
       { name: 'readonly', type: 'boolean', required: false, desc: '只给看不给改' },
-      { name: 'indent', type: 'number', required: false, desc: '树每层缩进像素，默认 18' }
+      { name: 'indent', type: 'number', required: false, desc: '树每层缩进像素，默认 18' },
+      { name: 'msg', type: 'object', required: false, desc: '校验文案覆盖 `{json}`' }
     ];
   };
 

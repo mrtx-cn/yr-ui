@@ -722,11 +722,12 @@
    */
   DateCtl.prototype.validate = function () {
     var v = this._v;
+    var m = UI.msg ? UI.msg : function (k, oo, vs, fb) { return fb; };
     if (this.o.required && !v) {
-      return { ok: false, msg: '此项必填' };
+      return { ok: false, msg: m('required', this.o, null, '必填') };
     }
     if (v && !this._inRange(v)) {
-      return { ok: false, msg: '超出可选范围' };
+      return { ok: false, msg: m('range', this.o, null, '超出可选范围') };
     }
     return { ok: true, msg: '' };
   };

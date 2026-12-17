@@ -206,20 +206,26 @@
    * @returns {{ok: boolean, msg: string}}
    */
   Check.prototype.validate = function (rule) {
+    var o = this.opts;
     var r = rule || {};
+    var m = UI.msg ? UI.msg : function (k, oo, vs, fb) { return fb; };
+    // 参数优先，没传就读控件自身的 required / min——表单整表校验是不带参调的，
+    // 原来只认参数，等于勾选的必填在 form 里从来没生效过。
+    var need = r.required != null ? r.required : !!o.required;
+    var min = r.min != null ? r.min : (o.min || 0);
     var v = this._read();
-    if (this.opts.mode === 'checkbox') {
+    if (o.mode === 'checkbox') {
       var n = v.length;
-      if (r.required && n === 0) {
-        return { ok: false, msg: '至少选一项' };
+      if (need && n === 0) {
+        return { ok: false, msg: m('required', o, null, '至少选一项') };
       }
-      if (r.min && n < r.min) {
-        return { ok: false, msg: '至少选 ' + r.min + ' 项' };
+      if (min && n < min) {
+        return { ok: false, msg: m('min', o, { n: min }, '至少选 ' + min + ' 项') };
       }
       return { ok: true, msg: '' };
     }
-    if (r.required && (v === '' || v === false)) {
-      return { ok: false, msg: '必选' };
+    if (need && (v === '' || v === false)) {
+      return { ok: false, msg: m('required', o, null, '必选') };
     }
     return { ok: true, msg: '' };
   };
@@ -280,7 +286,10 @@
       { name: 'name', type: 'string', required: false, desc: '原生 name，表单提交与单选分组用' },
       { name: 'options', type: 'array', required: true, desc: '选项清单，每项 { value, label, disabled }' },
       { name: 'value', type: 'any', required: false, desc: '初值：复选传数组、单选传值、开关传布尔' },
-      { name: 'disabled', type: 'boolean', required: false, desc: '整组禁用' }
+      { name: 'disabled', type: 'boolean', required: false, desc: '整组禁用' },
+      { name: 'required', type: 'boolean', required: false, desc: '必选校验，表单整表校验会读它' },
+      { name: 'min', type: 'number', required: false, desc: '复选至少勾几项，0 表示不限' },
+      { name: 'msg', type: 'object', required: false, desc: '校验文案覆盖 `{required, min}`' }
     ];
   };
 
@@ -288,7 +297,7 @@
     title: '勾选',
     group: '表单',
     layout: { mode: 'flow', minW: 100, minH: 32, resizable: ['w'] },
-    defs: { mode: 'checkbox', name: '', options: [], value: null, disabled: false },
+    defs: { mode: 'checkbox', name: '', options: [], value: null, disabled: false, required: false, min: 0 },
     events: [{ key: 'change', label: '选择改变' }]
   });
 

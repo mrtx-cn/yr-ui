@@ -353,7 +353,7 @@
       if (typeof it.inst.validate === 'function') {
         var got = it.inst.validate();
         if (got && got.ok === false) {
-          one = got.msg || '不符合要求';
+          one = got.msg || got.error || '不符合要求';
         }
       }
       if (!one) {

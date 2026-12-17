@@ -764,7 +764,8 @@
    */
   Editor.prototype.validate = function () {
     if (this.opts.required && !this.getText().trim()) {
-      return { ok: false, msg: '请填写内容' };
+      var m = UI.msg ? UI.msg : function (k, oo, vs, fb) { return fb; };
+      return { ok: false, msg: m('required', this.opts, null, '必填') };
     }
     return { ok: true, msg: '' };
   };
@@ -828,7 +829,8 @@
       { name: 'tools', type: 'array', required: false, desc: '工具栏按钮：bold/italic/ul/ol/link' },
       { name: 'required', type: 'boolean', required: false, desc: '必填校验' },
       { name: 'readonly', type: 'boolean', required: false, desc: '只读' },
-      { name: 'disabled', type: 'boolean', required: false, desc: '禁用' }
+      { name: 'disabled', type: 'boolean', required: false, desc: '禁用' },
+      { name: 'msg', type: 'object', required: false, desc: '校验文案覆盖 `{required}`' }
     ];
   };
 

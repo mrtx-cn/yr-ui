@@ -727,8 +727,9 @@
    * @returns {{ok:boolean, msg:string}} 结果
    */
   Upload.prototype.validate = function () {
+    var m = UI.msg ? UI.msg : function (k, oo, vs, fb) { return fb; };
     if (this.opts.required && !this._items.length) {
-      return { ok: false, msg: '请选择文件' };
+      return { ok: false, msg: m('file', this.opts, null, '请选择文件') };
     }
     var bad = this._items.filter(function (it) {
       return it.status === 'err';
@@ -800,7 +801,8 @@
       { name: 'data', type: 'object', required: false, desc: '附加表单字段' },
       { name: 'auto', type: 'boolean', required: false, desc: '选完立刻上传，默认 false' },
       { name: 'required', type: 'boolean', required: false, desc: '必填校验' },
-      { name: 'disabled', type: 'boolean', required: false, desc: '禁用' }
+      { name: 'disabled', type: 'boolean', required: false, desc: '禁用' },
+      { name: 'msg', type: 'object', required: false, desc: '校验文案覆盖 `{required, file}`' }
     ];
   };
 
