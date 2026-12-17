@@ -151,14 +151,17 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
       groups[g].forEach(function (m) {
         var d = document.createElement('div');
         d.className = 'mod';
-        d.dataset.id = m.id;
+        // 文档键用文件名（grid / gridreport），不用 m.id：
+        // grid 与 gridreport 的 id 都是 Grid（运行时就是同一个 UI.grid），
+        // 拿 id 当键会让两片串在一起——点"报表扩展"打开的是"数据表格"，报表那 5 个方法一辈子看不到。
+        d.dataset.key = fileKey(m);
         var s = document.createElement('span');
         s.textContent = m.n;
         var em = document.createElement('em');
         em.textContent = m.cn + ' · ' + m.c;
         d.appendChild(s);
         d.appendChild(em);
-        d.onclick = function () { openMod(m.id); };
+        d.onclick = function () { openMod(fileKey(m)); };
         frag.appendChild(d);
       });
     });
@@ -168,20 +171,40 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
 
   // ---------------------------------------------------------------- 模块详情
 
-  function openMod(id) {
-    curMod = id;
+  // 键统一用"文件名去掉目录和 .json"（mod/gridreport.json → gridreport），
+  // 兼容直接拿 id 调（深链里可能写 #Grid）。一个 id 可能对应好几个模块文件
+  // （grid / gridreport 的 id 都叫 gird 那片的 Grid），只有文件名唯一。
+  // 注意 idx.m（注水版缓存）的键就是这个文件名，fetch 用的是原始相对路径 meta.f，两者别混。
+  function fileKey(m) {
+    var f = String((m && m.f) || '');
+    var i = f.lastIndexOf('/');
+    return (i >= 0 ? f.slice(i + 1) : f).toLowerCase().replace(/\.json$/, '');
+  }
+
+  function metaOf(key) {
+    var k = String(key || '').toLowerCase().replace(/\.json$/, '');
+    var list = IDX.mods;
+    for (var i = 0; i < list.length; i++) { if (fileKey(list[i]) === k) { return list[i]; } }
+    for (var j = 0; j < list.length; j++) { if (String(list[j].id).toLowerCase() === k) { return list[j]; } }
+    return null;
+  }
+
+  function openMod(key) {
+    var meta = metaOf(key);
+    if (!meta) { return Promise.resolve(); }
+    var k = fileKey(meta);
+    curMod = k;
     [].forEach.call(treeEl.querySelectorAll('.mod'), function (n) {
-      n.classList.toggle('on', n.dataset.id === id);
+      n.classList.toggle('on', n.dataset.key === k);
     });
-    if (MODS[id]) { paint(id, MODS[id]); return; }
-    var meta = IDX.mods.filter(function (m) { return m.id === id; })[0];
+    if (MODS[k]) { paint(k, MODS[k]); return Promise.resolve(); }
     return fetch(meta.f).then(function (r) { return r.json(); }).then(function (m) {
-      MODS[id] = m;
-      paint(id, m);
+      MODS[k] = m;
+      paint(k, m);
     });
   }
 
-  function paint(id, m) {
+  function paint(key, m) {
     var box = document.createElement('div');
     var h1 = document.createElement('h1');
     h1.textContent = m.name + '　' + m.id;
@@ -190,14 +213,25 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
     lead.className = 'lead';
     lead.textContent = m.desc || '';
     box.appendChild(lead);
+    // 同一个类拆成几片的（grid 声明类、gridreport 往上补方法），在页面上说清楚，
+    // 否则用户看"报表扩展"里只有 5 个方法，会以为表格的其他方法丢了。
+    // 清单里的 n 就是类名（两片都是 Grid），分片里的 id 也是类名，拿它比。
+    var myCls = String(m.id).toLowerCase();
+    var sib = IDX.mods.filter(function (x) {
+      return String(x.n).toLowerCase() === myCls && fileKey(x) !== key;
+    });
     var facts = document.createElement('div');
     facts.className = 'lead';
     facts.textContent = '分组 ' + m.grp + (m.sup ? ('　形态 ' + m.sup) : '　形态 命名空间') + '　成员 ' + m.mem.length;
+    if (sib.length) {
+      facts.textContent += '　｜　与 ' + sib.map(function (x) { return x.n; }).join('、') +
+        ' 是同一个 ' + m.id + '，方法合起来用';
+    }
     box.appendChild(facts);
 
     var kinds = { ctor: '构造函数', smethod: '静态方法', method: '方法', prop: '属性', event: '事件' };
     m.mem.forEach(function (mem) {
-      box.appendChild(memBox(id, mem, kinds));
+      box.appendChild(memBox(key, mem, kinds));
     });
     docEl.innerHTML = ''; // yr-style-ok 同上，只装自建节点
     docEl.appendChild(box);
@@ -438,8 +472,9 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
     }
   }
 
-  function memberOf(modId, name) {
-    var m = MODS[modId];
+  function memberOf(key, name) {
+    var meta = metaOf(key);
+    var m = MODS[meta ? fileKey(meta) : String(key).toLowerCase()];
     if (!m) { return null; }
     for (var i = 0; i < m.mem.length; i++) {
       if (m.mem[i].n === name) { return m.mem[i]; }
@@ -447,15 +482,34 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
     return null;
   }
 
-  function jump(modId, name) {
+  // 深链可能写成 #Grid#exportCsv（类名 + 成员），但 exportCsv 其实在 gridreport 那片里。
+  // 所以按"同名各片"挨个认领一次，成员在哪片就跳哪片。
+  function resolveKey(key, name) {
+    var meta = metaOf(key);
+    if (!meta) { return null; }
+    var k = fileKey(meta);
+    if (!name) { return k; }
+    var myCls = String(meta.n).toLowerCase();
+    var owner = null;
+    IDX.idx.forEach(function (it) {
+      if (owner || it.i.split('#')[1] !== name) { return; }
+      var mm = metaOf(it.m);
+      if (mm && String(mm.n).toLowerCase() === myCls) { owner = fileKey(mm); }
+    });
+    return owner || k;
+  }
+
+  function jump(key, name) {
+    var k = resolveKey(key, name);
+    if (!k) { return; }
     var go = function () {
-      var target = el('m-' + modId + '-' + name);
+      var target = el('m-' + k + '-' + name);
       if (!target) { return; }
       [].forEach.call(docEl.querySelectorAll('.hit'), function (n) { n.classList.remove('hit'); });
       target.classList.add('hit');
       target.scrollIntoView({ block: 'start' });
     };
-    if (!MODS[modId]) { openMod(modId).then(go); } else { openMod(modId); go(); }
+    if (!MODS[k]) { openMod(k).then(go); } else { openMod(k); go(); }
   }
 
   // ---------------------------------------------------------------- 路由（支持 #mod#member 深链）
@@ -565,6 +619,15 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
       ok('模块详情能渲染事件', !!docEl.querySelector('.mem .tag.event'));
       jump('upload', 'upload');
       ok('点结果能跳到成员锚点', !!el('m-upload-upload'));
+      return openMod('gridreport');
+    }).then(function () {
+      // grid 与 gridreport 的 id 都是 Grid。以前文档键用 id，点"表格报表扩展"打开的是
+      // "数据表格"，报表那 5 个方法（toggleGroup/exportCsv…）永远看不到——这两条盯住它
+      ok('报表扩展片打开的是它自己，不是数据表格', !!el('m-gridreport-exportCsv'));
+      ok('报表扩展片点明与数据表格同属一个类', /同一个 Grid/.test(docEl.textContent || ''),
+        (docEl.textContent || '').slice(0, 40));
+      jump('Grid', 'exportCsv'); // 深链写的是类名，成员在报表片里
+      ok('深链 #Grid#exportCsv 落到报表扩展片', !!el('m-gridreport-exportCsv'));
       report();
     }, function (err) {
       ok('模块分片能取到', false, err && err.message);
