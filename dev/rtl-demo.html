@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RTL 对照 · YRUI</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/form/form.css">
+<link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/container/menu.css">
+<link rel="stylesheet" href="../src/container/tree.css">
+<link rel="stylesheet" href="../src/table/pagebar.css">
+<link rel="stylesheet" href="../src/skin/rtl.css">
+<style>
+  body { margin: 0; padding: 22px 26px; background: var(--yr-color-bg); color: var(--yr-color-fg); font: 13px/1.6 var(--yr-font-family); }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .sub { color: var(--yr-color-fg-weak); margin-bottom: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .card { border: 1px solid var(--yr-color-line); border-radius: var(--yr-radius-md); background: var(--yr-color-surface); overflow: hidden; }
+  .cap { font-size: 12px; color: var(--yr-color-fg-weak); padding: 6px 10px; border-bottom: 1px solid var(--yr-color-line); }
+  .pad { padding: 12px; }
+  .yr-win { position: relative; inset: auto; width: 400px; }
+  .yr-win__body { padding: 10px 12px; color: var(--yr-color-fg-weak); }
+  .yr-menu { position: relative; inset: auto; width: 210px; }
+  .yr-tree { position: relative; inset: auto; width: 230px; }
+  table { border-collapse: collapse; font-size: 12px; }
+  th, td { border: 1px solid var(--yr-color-line); padding: 4px 8px; text-align: start; }
+  th { background: var(--yr-color-surface-2); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>RTL 对照：同一段界面，两个方向</h1>
+<div class="sub" id="cap">方向由地址里的 <code>?dir=ltr</code> / <code>?dir=rtl</code> 决定；补丁 <code>rtl.css</code> 两边都引，
+靠 <code>--yr-dir</code> 决定正负——所以同一份 HTML 不用改一个字。</div>
+
+<div class="row">
+  <!-- 窗口：按钮组该在标题的"结束侧"，返回箭头朝前 -->
+  <div class="card">
+    <div class="cap">窗口：按钮组与返回箭头</div>
+    <div class="yr-win">
+      <div class="yr-win__bar">
+        <button class="yr-win__btn" data-act="back" type="button">←</button>
+        <span class="yr-win__title">客户台账</span>
+        <span class="yr-win__btns">
+          <button class="yr-win__btn" data-act="min" type="button">–</button>
+          <button class="yr-win__btn" data-act="max" type="button">□</button>
+          <button class="yr-win__btn" data-act="close" type="button">×</button>
+        </span>
+      </div>
+      <div class="yr-win__body">标题靠起始边，按钮靠结束边——两边都不会挤到标题上。</div>
+    </div>
+  </div>
+
+  <!-- 菜单：子层箭头朝"前进"的那一侧 -->
+  <div class="card">
+    <div class="cap">菜单：子层箭头</div>
+    <div class="pad">
+      <div class="yr-menu">
+        <div class="yr-menu__it"><span class="yr-menu__t">新建</span></div>
+        <div class="yr-menu__it has-sub"><span class="yr-menu__t">导出为</span><span class="yr-menu__ar">›</span></div>
+        <div class="yr-menu__it"><span class="yr-menu__t">打印</span></div>
+        <div class="yr-menu__sep"></div>
+        <div class="yr-menu__it"><span class="yr-menu__t">属性</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 树：展开三角 -->
+  <div class="card">
+    <div class="cap">树：展开三角</div>
+    <div class="pad">
+      <div class="yr-tree">
+        <div class="yr-tree__row"><span class="yr-tree__tw is-open">›</span><span class="yr-tree__t">财务</span></div>
+        <div class="yr-tree__row"><span class="yr-tree__tw">›</span><span class="yr-tree__t">应收</span></div>
+        <div class="yr-tree__row"><span class="yr-tree__tw is-leaf"></span><span class="yr-tree__t">发票</span></div>
+        <div class="yr-tree__row"><span class="yr-tree__tw">›</span><span class="yr-tree__t">应付</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 分页条 -->
+  <div class="card">
+    <div class="cap">分页条：上一页 / 下一页</div>
+    <div class="pad">
+      <div class="yr-pagebar">
+        <span class="yr-pagebar__info">共 42 条</span>
+        <button class="yr-pagebar__b" type="button">‹</button>
+        <button class="yr-pagebar__b" type="button">1</button>
+        <button class="yr-pagebar__b is-on" type="button">2</button>
+        <button class="yr-pagebar__b" type="button">3</button>
+        <button class="yr-pagebar__b" type="button">›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开关 -->
+  <div class="card">
+    <div class="cap">开关：滑块起止</div>
+    <div class="pad">
+      <label class="yr-check yr-check--switch" style="margin-block-end:10px">
+        <input class="yr-check__el" type="checkbox" checked>
+        <span class="yr-check__mark"></span>
+        <span class="yr-check__text">已开启</span>
+      </label>
+      <label class="yr-check yr-check--switch">
+        <input class="yr-check__el" type="checkbox">
+        <span class="yr-check__mark"></span>
+        <span class="yr-check__text">已关闭</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 表格文字方向 -->
+  <div class="card">
+    <div class="cap">表格：文字与列序（逻辑属性自动跟随）</div>
+    <div class="pad">
+      <table>
+        <thead><tr><th>客户</th><th>金额</th><th>日期</th></tr></thead>
+        <tbody>
+          <tr><td>宜昌亚荣</td><td>12,800.00</td><td>2026-12-17</td></tr>
+          <tr><td>兴山物流</td><td>3,350.00</td><td>2026-12-16</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // 方向只由地址参数决定：同一份标记，两个方向各截一张，对照着看补丁动了哪几处
+  var q = /[?&]dir=(ltr|rtl)/.exec(location.search);
+  var dir = q ? q[1] : 'rtl';
+  document.documentElement.setAttribute('dir', dir);
+  document.getElementById('cap').insertAdjacentHTML('afterbegin', '当前：<strong>' + dir.toUpperCase() + '</strong>　');
+
+  // ?xray=1：把几个箭头元素的计算变换写进标题，无头 dump-dom 直接读——
+  // 截图里判断"箭头到底翻没翻"太靠眼力，这个开关让结论可读、可复查。
+  if (/[?&]xray=1/.test(location.search)) {
+    var picks = ['.yr-menu__ar', '.yr-tree__tw', '.yr-tree__tw.is-open',
+      '.yr-pagebar__b:first-of-type', '.yr-pagebar__b:last-of-type', '.yr-win__btn[data-act="back"]'];
+    var head = 'html@' + document.documentElement.getAttribute('dir') +
+      ' --yr-dir=' + getComputedStyle(document.documentElement).getPropertyValue('--yr-dir').trim();
+    document.title = head + ' || ' + picks.map(function (sel) {
+      var el = document.querySelector(sel);
+      return sel + '=' + (el ? getComputedStyle(el).transform : '(缺)');
+    }).join(' | ');
+  }
+})();
+</script>
+</body>
+</html>

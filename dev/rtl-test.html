@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RTL 方向补丁 · YRUI</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/shell/icons.css">
+<link rel="stylesheet" href="../src/form/form.css">
+<link rel="stylesheet" href="../src/form/check.css">
+<link rel="stylesheet" href="../src/form/date.css">
+<link rel="stylesheet" href="../src/container/dialog.css">
+<link rel="stylesheet" href="../src/container/menu.css">
+<link rel="stylesheet" href="../src/container/tree.css">
+<link rel="stylesheet" href="../src/table/grid.css">
+<link rel="stylesheet" href="../src/table/pagebar.css">
+<link rel="stylesheet" href="../src/skin/rtl.css">
+<style>
+  body { margin: 0; padding: 20px 24px 40px; font: 13px/1.65 var(--yr-font-family); background: var(--yr-color-bg); color: var(--yr-color-fg); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--yr-color-fg-weak); margin-bottom: 12px; max-width: 760px; }
+  #chk { border: 1px solid var(--yr-color-line); border-radius: 8px; padding: 10px 12px; background: var(--yr-color-surface); }
+  #chk .sum { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  #chk .ok { color: var(--yr-color-ok); }
+  #chk .no { color: var(--yr-color-danger); }
+  #chk li { margin: 2px 0; }
+  em { font-style: normal; color: var(--yr-color-fg-weak); }
+  .probe { position: relative; display: block; width: 420px; height: 96px; margin: 8px 0; overflow: hidden; background: var(--yr-color-surface-2); }
+  .probe .yr-menu, .probe .yr-date__panel { position: relative; inset: auto; }
+</style>
+</head>
+<body>
+<h1>RTL 方向补丁 <code>rtl.css</code></h1>
+<div class="sub">1.0.0 起控件 CSS 全用逻辑属性，RTL 下自动是对的；这份补丁只处理逻辑属性表达不了的三类：
+位移量（<code>transform</code> 里的 px 与 %）、四角圆角（radius 没有逻辑简写）、用字符画的箭头。
+本页把每一类都摆成一个探针，量计算值——同一份规则在 LTR 下不该改变任何观感，所以第 4 条是反面对照。</div>
+
+<div id="chk"><div class="sum">跑着呢…</div></div>
+
+<!-- 探针一：抽屉（面板宽 300，RTL 下应从屏幕外左侧滑入 => translateX(-300)） -->
+<div class="yr-dlg is-drawer probe" style="display:flex;position:relative;inset:auto;padding:0;justify-content:flex-end">
+  <div class="yr-dlg__panel" id="drawer" style="width:300px;height:100%">抽屉面板</div>
+</div>
+
+<!-- 探针二：菜单飞出视口往里靠的那一下（RTL 下 e 值为正） -->
+<div class="yr-menu is-flip-x probe" id="menuRtl" style="width:160px;height:40px">RTL 菜单</div>
+
+<!-- 探针三：同一个类放进 dir=ltr 的容器，应当回到 menu.css 的原值（e 为负），
+     同时那一段的 --yr-dir 要回到 1——整页 RTL 里夹一段 LTR 不能连它一起翻 -->
+<div dir="ltr" class="probe" id="ltrbox">
+  <div class="yr-menu is-flip-x" id="menuLtr" style="position:relative;inset:auto;width:160px;height:40px">LTR 菜单</div>
+</div>
+
+<!-- 探针四：开关滑块 -->
+<label class="yr-check yr-check--switch" style="margin:8px 0">
+  <input class="yr-check__el" type="checkbox" checked>
+  <span class="yr-check__mark" id="swMark"></span>
+  <span class="yr-check__text">开关</span>
+</label>
+
+<!-- 探针五：字符箭头（菜单子层、树、表格树形列） -->
+<span class="yr-menu__ar" id="arMenu">›</span>
+<span class="yr-tree__tw" id="arTree" style="display:inline-block">›</span>
+<span class="yr-tree__tw is-open" id="arTreeOpen" style="display:inline-block">›</span>
+<span class="yr-grid__tw" id="arGrid" style="display:inline-block"></span>
+<span class="yr-grid__tw is-open" id="arGridOpen" style="display:inline-block"></span>
+
+<!-- 探针六：分页条（上一页 / 下一页分别是首、末个按钮） -->
+<div class="yr-pagebar" id="pbar">
+  <span class="yr-pagebar__info">共 42 条</span>
+  <button class="yr-pagebar__b" type="button">‹</button>
+  <button class="yr-pagebar__b" type="button">1</button>
+  <button class="yr-pagebar__b is-on" type="button">2</button>
+  <button class="yr-pagebar__b" type="button">›</button>
+</div>
+
+<!-- 探针七：日期面板头部（上一个月 / 下一个月） -->
+<div class="yr-date__head" id="dhead">
+  <button class="yr-date__nav" type="button">‹</button>
+  <button class="yr-date__title" type="button">2026-12</button>
+  <button class="yr-date__nav" type="button">›</button>
+</div>
+
+<!-- 探针八：窗口返回按钮 -->
+<button class="yr-win__btn" data-act="back" id="backBtn" type="button">←</button>
+
+<!-- 探针九：校验汇总条里每个错项（物理 text-align: left 的唯一一处） -->
+<button class="yr-form__sumitem" id="sumItem" type="button">第 3 行：金额必填</button>
+
+<!-- 探针十：桌面图标区该聚在起始边（RTL 下即右侧） -->
+<div class="yr-icons" id="icons" style="width:520px;height:150px">
+  <button class="yr-icon" type="button"><span class="yr-icon__box">A</span><span class="yr-icon__text">一</span></button>
+  <button class="yr-icon" type="button"><span class="yr-icon__box">B</span><span class="yr-icon__text">二</span></button>
+  <button class="yr-icon" type="button"><span class="yr-icon__box">C</span><span class="yr-icon__text">三</span></button>
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var rows = [];
+  var fail = 0;
+  var box = document.getElementById('chk');
+
+  /**
+   * 记一条断言。
+   * @param {string} name 断言名
+   * @param {boolean} ok 是否通过
+   * @param {string} detail 实测值
+   * @returns {void}
+   */
+  function one(name, ok, detail) {
+    if (!ok) { fail++; }
+    rows.push({ name: name, ok: ok, detail: detail });
+  }
+
+  function paint() {
+    var html = '<div class="sum ' + (fail ? 'no' : 'ok') + '">' +
+      (fail ? '有 ' + fail + ' 项不过' : '全部通过') + ' / 共 ' + rows.length + ' 项</div><ol>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<li class="' + (rows[i].ok ? 'ok' : 'no') + '">' +
+        (rows[i].ok ? '✓' : '✗') + ' ' + rows[i].name + ' <em>— ' + rows[i].detail + '</em></li>';
+    }
+    box.innerHTML = html + '</ol>';
+  }
+
+  /**
+   * 取元素的计算变换矩阵。
+   * @param {Element} el 元素
+   * @param {string} [pseudo] 伪元素（如 '::after'）
+   * @returns {DOMMatrix} 变换矩阵（无变换时为单位阵）
+   */
+  function mtx(el, pseudo) {
+    var t = getComputedStyle(el, pseudo || null).transform;
+    return (t && t !== 'none') ? new DOMMatrix(t) : new DOMMatrix();
+  }
+
+  /**
+   * 四舍五入到整数，便于写进说明。
+   * @param {number} n 数值
+   * @returns {number} 整数
+   */
+  function r0(n) { return Math.round(n); }
+
+  function run() {
+    var root = document.documentElement;
+
+    // 1. 方向令牌：整页 RTL 时必须是 -1（skin.css 的 [dir="rtl"] 在管这一条）
+    var dir = getComputedStyle(root).getPropertyValue('--yr-dir').trim();
+    one('方向令牌 --yr-dir 为 -1', dir === '-1', '实测 ' + (dir || '(空)'));
+
+    // 2. 抽屉从起始边滑入：面板宽 300，RTL 下 translateX 应为 -300
+    var d = mtx(document.getElementById('drawer'));
+    one('抽屉位移走反方向（-100%）', r0(d.e) === -300, 'translateX = ' + r0(d.e));
+
+    // 3. 抽屉圆角只留在贴屏幕的那一侧
+    var dp = getComputedStyle(document.getElementById('drawer'));
+    var s0 = parseFloat(dp.borderStartStartRadius) || 0;
+    var e0 = parseFloat(dp.borderStartEndRadius) || 0;
+    one('抽屉圆角跟着起始边（起始侧有角、结束侧直角）', s0 > 0 && e0 === 0,
+      '起始侧 ' + s0 + 'px / 结束侧 ' + e0 + 'px');
+
+    // 4. 菜单往里靠：RTL 下为正（+space-1），LTR 对照下为负——同一条规则两个方向
+    var mR = mtx(document.getElementById('menuRtl'));
+    var mL = mtx(document.getElementById('menuLtr'));
+    one('菜单翻边偏移在 RTL / LTR 下方向相反', r0(mR.e) === -r0(mL.e) && r0(mR.e) > 0,
+      'RTL ' + r0(mR.e) + ' / LTR ' + r0(mL.e));
+
+    // 5. 整页 RTL 里夹的一段 LTR：方向变量必须回到 1（否则镜像规则会错打在它身上）
+    var ltrDir = getComputedStyle(document.getElementById('ltrbox')).getPropertyValue('--yr-dir').trim();
+    one('局部 LTR 区块的方向令牌回到 1', ltrDir === '1', '实测 ' + (ltrDir || '(空)'));
+
+    // 6. 开关滑块跑到轨道另一端（RTL 下为负）
+    var sw = mtx(document.getElementById('swMark'), '::after');
+    one('开关滑块位移走反方向', r0(sw.e) < 0, 'translateX = ' + r0(sw.e));
+
+    // 6-8. 字符箭头镜像（a 分量 = -1 即水平翻转）
+    ['arMenu', 'arTree', 'arGrid'].forEach(function (id) {
+      var m = mtx(document.getElementById(id));
+      one('箭头镜像 ' + id, r0(m.a) === -1 && r0(m.d) === 1, 'a = ' + r0(m.a) + ' / d = ' + r0(m.d));
+    });
+
+    // 9-10. 展开态：箭头尖端必须**朝下**。判据不看矩阵分量（scaleX(-1) rotate(90deg)
+// 的矩阵是 (0,1,1,0)，rotate(-90deg) 是 (0,-1,1,0)，两者很容易看反），
+// 直接把字形"右"方向 (1,0) 投进矩阵：y > 0 才算朝下，即"已展开"。
+    ['arTreeOpen', 'arGridOpen'].forEach(function (id) {
+      var m = mtx(document.getElementById(id));
+      var tip = m.transformPoint(new DOMPoint(1, 0));
+      one('展开态箭头尖朝下 ' + id, tip.y > 0.9 && Math.abs(tip.x) < 0.1,
+        '尖端方向 (' + tip.x.toFixed(2) + ', ' + tip.y.toFixed(2) + ')');
+    });
+
+    // 11-12. 分页条首末按钮（上一页 / 下一页）
+    var pb = document.querySelectorAll('#pbar .yr-pagebar__b');
+    var pf = mtx(pb[0]);
+    var pl = mtx(pb[pb.length - 1]);
+    one('分页条上一页箭头镜像', r0(pf.a) === -1, 'a = ' + r0(pf.a));
+    one('分页条下一页箭头镜像', r0(pl.a) === -1, 'a = ' + r0(pl.a));
+
+    // 13-14. 日期面板首末导航
+    var dn = document.querySelectorAll('#dhead .yr-date__nav');
+    var df = mtx(dn[0]);
+    var dl = mtx(dn[dn.length - 1]);
+    one('日期面板上一月箭头镜像', r0(df.a) === -1, 'a = ' + r0(df.a));
+    one('日期面板下一月箭头镜像', r0(dl.a) === -1, 'a = ' + r0(dl.a));
+
+    // 15. 窗口返回按钮
+    var bk = mtx(document.getElementById('backBtn'));
+    one('窗口返回按钮箭头镜像', r0(bk.a) === -1, 'a = ' + r0(bk.a));
+
+    // 17. 校验汇总条的文字对齐：start 在 RTL 下等于 right（计算值可能保留 start 关键字）
+    var ta = getComputedStyle(document.getElementById('sumItem')).textAlign;
+    one('校验汇总条对齐到起始边', ta === 'right' || ta === 'start', 'text-align = ' + ta);
+
+    // 17. 桌面图标区聚在起始边（RTL 下即右侧）
+    var ib = document.getElementById('icons').getBoundingClientRect();
+    var ic = document.querySelector('#icons .yr-icon').getBoundingClientRect();
+    one('桌面图标区靠起始边排', (ic.left - ib.left) > 100,
+      '首个图标距左 ' + r0(ic.left - ib.left) + 'px（容器宽 ' + r0(ib.width) + 'px）');
+
+    // 18. 整页在 RTL 下不该出现横向滚动条（逻辑属性写错的典型症状）
+    var over = root.scrollWidth - root.clientWidth;
+    one('页面无横向溢出', over <= 1, 'scrollWidth - clientWidth = ' + over + 'px');
+
+    // 19. 兜底：rtl.css 没加载时上面大半会红，这条把"补丁确实生效"单独标出来
+    var hasRtl = false;
+    var links = document.querySelectorAll('link[rel="stylesheet"]');
+    for (var i = 0; i < links.length; i++) {
+      if (/rtl\.css/.test(links[i].getAttribute('href') || '')) { hasRtl = true; }
+    }
+    one('补丁样式已加载', hasRtl, hasRtl ? 'rtl.css 已引入' : 'rtl.css 未引入');
+
+    paint();
+  }
+
+  if (document.readyState === 'complete') { run(); }
+  else { window.addEventListener('load', run); }
+})();
+</script>
+</body>
+</html>

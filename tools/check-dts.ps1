@@ -37,6 +37,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+
+# tsc 是 .cmd 批处理，启动时先调 chcp 切代码页。某些终端会话的 PATH 里没有 System32
+# （只带用户级路径就启动、或由别的进程直接拉起 pwsh 时常见），于是 tsc 会报
+# `'chcp' is not recognized` 并以非零码退出——看起来像"类型错误"，其实是环境缺路。
+# 这里把系统目录补回去，让门禁只对类型本身负责。
+foreach ($sysDir in @("$env:SystemRoot\System32", "$env:SystemRoot", "$env:SystemRoot\System32\Wbem")) {
+    if ($sysDir -and (Test-Path -LiteralPath $sysDir) -and ($env:PATH -notlike "*$sysDir*")) {
+        $env:PATH = $sysDir + ';' + $env:PATH
+    }
+}
+
 $dts = Join-Path $root 'api\yr-ui.d.ts'
 $use = Join-Path $root 'tools\dts-usage.ts'
 $cfgPath = Join-Path $root 'tools\pack.config.json'
