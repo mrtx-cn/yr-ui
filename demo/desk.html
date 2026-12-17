@@ -260,6 +260,57 @@
     font-size: var(--yr-font-size-sm);
     line-height: 1.7;
   }
+  /* 评估条：小白第一眼要的不是代码，是"我要写多少、难不难、敢不敢接" */
+  .src-judge {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--yr-space-2);
+    margin-block-end: var(--yr-space-4);
+  }
+  .src-judge > div {
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+  }
+  .src-judge span {
+    display: block;
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  .src-judge b {
+    display: block;
+    margin-block: 2px;
+    font-size: calc(var(--src-fs, 15px) * 1.4);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  /* 控件本体那一大坨：默认折起来，别用三千行把人吓走 */
+  .src-fold {
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+  }
+  .src-fold > summary {
+    padding: var(--yr-space-2) var(--yr-space-3);
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+    cursor: pointer;
+  }
+  .src-fold > summary:hover {
+    color: var(--yr-color-accent);
+  }
+  .src-fold > .src-code {
+    border: 0;
+    border-block-start: 1px solid var(--yr-color-line);
+    border-radius: 0;
+  }
+  .src-mini {
+    margin: 0 0 var(--yr-space-2);
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+    line-height: 1.7;
+  }
   /* ?selftest=1 时把检查结果摊在右上角 */
   #chk {
     position: fixed;
@@ -616,20 +667,21 @@
       pane.className = 'src-body';
       body.appendChild(pane);
 
-      // 字号是给"读代码"用的，跟编辑器那档独立，记在自己的键里
+      // 字号是给"读代码"用的，跟编辑器那档独立，记在自己的键里。
+      // 默认 15px：程序员都近视，13px 读代码是在为难人
       var FS_KEY = 'demo-src-fs';
-      var fs = 14;
+      var fs = 15;
       try {
-        fs = Number(localStorage.getItem(FS_KEY)) || 13;
+        fs = Number(localStorage.getItem(FS_KEY)) || 15;
       } catch (e) {
-        fs = 14;
+        fs = 15;
       }
       var applyFs = function () {
         body.style.setProperty('--src-fs', fs + 'px');
       };
       applyFs();
       bMinus.addEventListener('click', function () {
-        fs = Math.max(10, fs - 1);
+        fs = Math.max(12, fs - 1);
         applyFs();
         try {
           localStorage.setItem(FS_KEY, String(fs));
@@ -647,8 +699,20 @@
         }
       });
 
+      // ---- 评估条：小白第一眼看的是"要我写多少、难不难"，代码放后面 ----
+      var cellW = judgeCell('你要写的', '—', '行');
+      var cellF = judgeCell('框架担的', '…', '行 · 不用你写');
+      var cellH = judgeCell('难度', '★☆☆', '摆控件：改改字就行');
+      var judge = document.createElement('div');
+      judge.className = 'src-judge';
+      judge.appendChild(cellW.el);
+      judge.appendChild(cellF.el);
+      judge.appendChild(cellH.el);
+      pane.appendChild(judge);
+
       // ---- 第一段：这一窗是怎么摆的 ----
       var schemaText = '';
+      var dataLi = null;
       if (it.app) {
         // 整页样板不是 schema 摆出来的，是手写的一整个页面：摆法就在它自己的代码里
         var s2b = document.createElement('div');
@@ -659,6 +723,30 @@
           '页面就是下面这个文件（' + srcLabel(rel) + '），双击也能单独打开给客户看。';
         s2b.appendChild(p2b);
         pane.appendChild(s2b);
+        cellW.num.textContent = '整个页面';
+        cellW.sub.textContent = '不是从零写，是拿这张样板改';
+        cellH.num.textContent = '★★☆';
+        cellH.sub.textContent = '先换数据、再调布局，不用碰框架';
+        // 整页样板不是拿来"读"的，是拿来"改"的：告诉小白动哪三处就成了自己的
+        var s4 = document.createElement('div');
+        s4.className = 'src-sec';
+        var h4s = document.createElement('h4');
+        h4s.textContent = '拿它当底，只动这三处';
+        var ul = document.createElement('ul');
+        ul.className = 'src-mini';
+        ul.style.paddingInlineStart = '20px';
+        dataLi = document.createElement('li');
+        dataLi.textContent = '数据：文件顶上那几个大写数组，换掉就是你的数';
+        var li2 = document.createElement('li');
+        li2.textContent = '文案：页头标题、按钮上的字，在 apps 目录那个 .html 里直接改';
+        var li3 = document.createElement('li');
+        li3.textContent = '配色：别去改 CSS，改 src/skin/skin.css 的令牌，全站跟着变';
+        ul.appendChild(dataLi);
+        ul.appendChild(li2);
+        ul.appendChild(li3);
+        s4.appendChild(h4s);
+        s4.appendChild(ul);
+        pane.appendChild(s4);
       }
       else if (it.page) {
         var s1 = document.createElement('div');
@@ -666,10 +754,30 @@
         var h1 = document.createElement('h4');
         h1.appendChild(document.createTextNode('这一窗是怎么摆的 '));
         var em1 = document.createElement('em');
-        em1.textContent = '（desk-data.js 里 ' + it.id + ' 那一项，改这里就能改样子）';
+        em1.textContent = '（desk-data.js 里 ' + it.id +
+          ' 那一项，一条控件就是一行；间距 style 省了，那是这页自己排的）';
         h1.appendChild(em1);
         s1.appendChild(h1);
-        schemaText = JSON.stringify(it.page, null, 2);
+        schemaText = compactPage(it.page);
+        var ownLines = schemaText.split('\n');
+        var nOwn = 0;
+        var longest = 0;
+        var nCtl = 0;
+        for (var li = 0; li < ownLines.length; li++) {
+          longest = Math.max(longest, ownLines[li].length);
+          // 一条挤一行是"最省"的写法；真写起来长行要折，按 80 字折一次才算得准
+          nOwn += Math.max(1, Math.ceil(ownLines[li].length / 80));
+        }
+        for (var ci = 0; ci < (it.page.children || []).length; ci++) {
+          if (it.page.children[ci] && it.page.children[ci].type) {
+            nCtl++;
+          }
+        }
+        var hard = judgeHard(nOwn, longest);
+        cellW.num.textContent = nOwn + ' 行';
+        cellW.sub.textContent = nCtl + ' 个控件 · 按 80 字折行算，最长一行 ' + longest + ' 字';
+        cellH.num.textContent = hard.star;
+        cellH.sub.textContent = hard.word;
         s1.appendChild(codeBlock(schemaText));
         pane.appendChild(s1);
       }
@@ -679,26 +787,64 @@
         var p0 = document.createElement('p');
         p0.className = 'src-note';
         p0.textContent = (it.blurb || '') +
-          '　这一扇是自己造 DOM 挂到窗口上的（node 形态），没有 schema 可抄，' +
-          '看下面 openItem 那一段就明白是怎么拼的。';
+          '　这一扇是自己造 DOM 挂到窗口上的（node 形态），没有 schema；' +
+          '代码就是下面这段函数，会拼 HTML 就会写。';
         s0.appendChild(p0);
+        // 这段函数就在 desk-data.js 里，原样摆出来——比"去看 openItem"实在
+        var domText = '';
+        try {
+          domText = String(it.dom || '');
+        } catch (e) {
+          domText = '';
+        }
+        if (domText) {
+          var dn = domText.split('\n').length;
+          cellW.num.textContent = dn + ' 行';
+          cellW.sub.textContent = '这一扇的 DOM 代码，在 desk-data.js 里';
+          cellH.sub.textContent = '手写 DOM：会拼 HTML 就会';
+          s0.appendChild(codeBlock(domText));
+        }
+        else {
+          cellW.num.textContent = '0 行';
+          cellW.sub.textContent = '这一扇是拼出来的，没有单独代码';
+        }
         pane.appendChild(s0);
       }
 
-      // ---- 第二段：控件本体 ----
+      // ---- 第二段：最小能跑（小白真正要的东西：一页十八行，不是三千行实现）----
+      var mini = miniPage(it);
+      if (mini) {
+        var s3 = document.createElement('div');
+        s3.className = 'src-sec';
+        var h3 = document.createElement('h4');
+        h3.textContent = '最小能跑：一页就这么多行';
+        var p3 = document.createElement('p');
+        p3.className = 'src-mini';
+        p3.textContent = '存成 .html 双击就出界面。比上面多出来的十几行是 HTML 头，' +
+          '抄一次就不用再抄；剩下跟上面一样，没有一行属于"框架内部"。想改哪儿，就改 props 里那几个字。';
+        s3.appendChild(h3);
+        s3.appendChild(p3);
+        s3.appendChild(codeBlock(mini));
+        pane.appendChild(s3);
+      }
+
+      // ---- 第三段：控件本体（折起来：用的人不用读实现）----
       var s2 = document.createElement('div');
       s2.className = 'src-sec';
-      var h2 = document.createElement('h4');
-      h2.textContent = !rel ? '这一扇背后的代码'
-        : (String(rel).indexOf('apps/') === 0 ? '整页应用的代码：' : '控件本体：') + srcLabel(rel);
-      s2.appendChild(h2);
+      var fold = document.createElement('details');
+      fold.className = 'src-fold';
+      var sum = document.createElement('summary');
+      sum.textContent = '控件本体（' + (rel ? srcLabel(rel) : '无') +
+        '）· 用的人不用读，想知道它怎么长出来的再点开';
+      fold.appendChild(sum);
       var holder = document.createElement('div');
       holder.textContent = '读取中…';
-      s2.appendChild(holder);
+      fold.appendChild(holder);
+      s2.appendChild(fold);
       pane.appendChild(s2);
 
-      sh.open({ id: id, title: '源码 · ' + it.text, node: body, w: 900, h: 640,
-        x: 120 + (sh.list().length % 5) * 24, y: 60 + (sh.list().length % 5) * 20 });
+      sh.open({ id: id, title: '源码 · ' + it.text, node: body, w: 920, h: 720,
+        x: 120 + (sh.list().length % 5) * 24, y: 50 + (sh.list().length % 5) * 20 });
 
       // "复制全文"= 摆法 + 源码，两段一起拿走：抄的时候不用来回切窗
       bCopy.addEventListener('click', function () {
@@ -720,6 +866,18 @@
       var paint = function (text) {
         var lines = text.replace(/\r\n/g, '\n').split('\n').length;
         meta.textContent = lines + ' 行 · ' + (text.length / 1024).toFixed(1) + ' KB';
+        sum.textContent = '控件本体 ' + srcLabel(rel) + ' · ' + lines +
+          ' 行 · 用的人不用读，想看实现再点开';
+        cellF.num.textContent = lines.toLocaleString('zh-CN') + ' 行';
+        cellF.sub.textContent = '框架担了，不用你写';
+        // 整页样板：把"改哪几个数组"说到名字上，别只说"顶上的常量"
+        if (dataLi) {
+          var names = topData(text);
+          if (names.length) {
+            dataLi.textContent = '数据：文件顶上的 ' + names.join(' / ') +
+              ' 这几个数组，换掉就是你的数';
+          }
+        }
         holder.textContent = '';
         holder.appendChild(codeBlock(text));
       };
@@ -735,6 +893,9 @@
        */
       var giveUp = function (why) {
         meta.textContent = '读不到';
+        // 读不到也得把这一格填上：小白要的是"框架担了多少"，不是"这格空着"
+        cellF.num.textContent = '不用你写';
+        cellF.sub.textContent = '细则读不到（file:// 不让读本地文件），从编辑器进能看';
         holder.className = 'src-note';
         holder.textContent = '读不到 ' + srcLabel(rel) + '：' + (why || '这个环境不让页面读本地文件') +
           '。两条路——① 从编辑器「帮助 → 示例与演示」进（那里源码在同一个源下，能直读）；' +
@@ -785,6 +946,143 @@
         }, 2500);
       });
       return sh.get(id);
+    }
+
+    /**
+     * 评估条上的一格：标题、大数、一句说明。
+     * @param {string} title 标题
+     * @param {string} num 大数（先给占位，数出来了再填）
+     * @param {string} sub 说明
+     * @returns {Object} { el, num, sub }
+     */
+    function judgeCell(title, num, sub) {
+      var box = document.createElement('div');
+      var t = document.createElement('span');
+      t.textContent = title;
+      var n = document.createElement('b');
+      n.textContent = num;
+      var s = document.createElement('span');
+      s.textContent = sub;
+      box.appendChild(t);
+      box.appendChild(n);
+      box.appendChild(s);
+      return { el: box, num: n, sub: s };
+    }
+
+    /**
+     * 这点东西算不算难——给小白一句人话，别只丢个行数让他自己猜。
+     * @param {number} lines 自己要写的行数
+     * @param {number} longest 最长那一行多少字
+     * @returns {Object} { star, word }
+     */
+    function judgeHard(lines, longest) {
+      if (longest > 120) {
+        return { star: '★★☆', word: '行不多，但有长行要拆开写（列定义就那样）' };
+      }
+      if (lines <= 25) {
+        return { star: '★☆☆', word: '摆控件：照着改字就行' };
+      }
+      if (lines <= 60) {
+        return { star: '★★☆', word: '半页：会摆就会，只是条目多几条' };
+      }
+      return { star: '★★☆', word: '条目挺多：先照抄整段，再删不要的' };
+    }
+
+    /**
+     * 把一页的摆法压成"一条控件一行"的样子。
+     * 展开的 JSON 一条控件要占七八行，一百多行会把小白吓退；可真实写起来，
+     * 一条控件就是一行——给他看这个，他才量得准自己接不接得住。
+     * @param {Object} page page 节点
+     * @returns {string} 文本
+     */
+    function compactPage(page) {
+      var kids = (page && page.children) || [];
+      var out = ['{', '  children: ['];
+      for (var i = 0; i < kids.length; i++) {
+        // `style` 是这页为了排得好看临时加的间距/分隔线，不属于"控件怎么摆"，
+        // 抄到别的页面里尺寸也不一样，所以省掉——省了这截，一条才塞得进一行
+        var one = {};
+        for (var k in kids[i]) {
+          if (Object.prototype.hasOwnProperty.call(kids[i], k) && k !== 'style') {
+            one[k] = kids[i][k];
+          }
+        }
+        out.push('    ' + JSON.stringify(one) + (i < kids.length - 1 ? ',' : ''));
+      }
+      out.push('  ]');
+      out.push('}');
+      return out.join('\n');
+    }
+
+    /**
+     * 从文件头几屏里抽出"数据常量"的名字（`var AMOUNT = [...]` 这种）。
+     * 小白拿样板改，第一件事就是换这几个数组，所以要说全名，不能只说"顶上的常量"。
+     * @param {string} text 源码全文
+     * @returns {Array<string>} 常量名
+     */
+    function topData(text) {
+      var lines = String(text).split('\n').slice(0, 90);
+      var out = [];
+      for (var i = 0; i < lines.length; i++) {
+        var m = /^var ([A-Z][A-Z0-9_]*) =/.exec(lines[i].trim());
+        if (m && out.indexOf(m[1]) < 0) {
+          out.push(m[1]);
+        }
+      }
+      return out;
+    }
+
+    /**
+     * 这一窗里第一个真控件（DOM 节点没有 type，跳过）。
+     * @param {Object} node page 节点
+     * @returns {Object|null} 控件节点
+     */
+    function firstCtl(node) {
+      var kids = (node && node.children) || [];
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i] && kids[i].type) {
+          return kids[i];
+        }
+      }
+      return null;
+    }
+
+    /**
+     * 拼一段"最小能跑"的整页：复制成 .html、双击就出界面。
+     * 这是小白真正要评估的东西——不是控件几千行实现，是"我自己要写几行"。
+     * @param {Object} it 桌面项
+     * @returns {string} 源码文本；拼不出来给空串
+     */
+    function miniPage(it) {
+      var first = it.page && firstCtl(it.page);
+      var rel = SRC[it.id] || '';
+      if (!first || !rel) {
+        return '';
+      }
+      var js = rel.replace(/^\.\.\//, '');
+      var css = js.replace(/\.js$/, '.css');
+      var one = JSON.stringify({ type: first.type, props: first.props || {} }, null, 2)
+        .replace(/\n/g, '\n    ');
+      return '<!DOCTYPE html>\n' +
+        '<html lang="zh-CN">\n' +
+        '<head>\n' +
+        '<meta charset="utf-8">\n' +
+        '<title>最小一页 · ' + it.text + '</title>\n' +
+        '<link rel="stylesheet" href="src/core/core.css">\n' +
+        '<link rel="stylesheet" href="src/skin/skin.css">\n' +
+        '<link rel="stylesheet" href="' + css + '">\n' +
+        '</head>\n' +
+        '<body style="padding:24px">\n' +
+        '<div id="app"></div>\n' +
+        '<script src="src/core/core.js"><\/script>\n' +
+        '<script src="' + js + '"><\/script>\n' +
+        '<script>\n' +
+        '  YR.UI.page({ children: [\n' +
+        '    ' + one + '\n' +
+        '  ] }, \'#app\');\n' +
+        '<\/script>\n' +
+        '</body>\n' +
+        '</html>';
     }
 
     /**
@@ -1120,10 +1418,43 @@
         }
         return note && note.textContent.indexOf('--allow-file-access-from-files') >= 0 ? 'code' : 'empty';
       }, 'code');
-      one('摆法那一段总在（schema 能照抄）', function () {
+      // 三段：摆法 + 最小能跑 + 控件本体（本体折着也算一段，判据只认"在不在"）
+      one('摆法、最小例、本体三段都在（能照抄）', function () {
         var el = winEl('src-input');
         return el ? el.querySelectorAll('.src-sec').length : -1;
-      }, 2);
+      }, 3);
+      one('评估条三格都有数（我要写多少 / 框架担多少 / 难不难）', function () {
+        var el = winEl('src-input');
+        if (!el) {
+          return -1;
+        }
+        var cells = el.querySelectorAll('.src-judge > div');
+        var filled = 0;
+        for (var i = 0; i < cells.length; i++) {
+          var b = cells[i].querySelector('b');
+          if (b && b.textContent && b.textContent !== '—' && b.textContent !== '…') {
+            filled++;
+          }
+        }
+        return filled;
+      }, 3);
+      one('控件本体默认折着（不点开不给人看三千行）', function () {
+        var el = winEl('src-input');
+        var fold = el && el.querySelector('.src-fold');
+        return fold ? fold.open : -1;
+      }, false);
+      one('最小能跑那页不超过 30 行', function () {
+        var el = winEl('src-input');
+        var secs = el ? el.querySelectorAll('.src-sec') : [];
+        for (var i = 0; i < secs.length; i++) {
+          var h = secs[i].querySelector('h4');
+          if (h && h.textContent.indexOf('最小能跑') === 0) {
+            var n = secs[i].querySelectorAll('.src-line').length;
+            return n > 0 && n <= 30;
+          }
+        }
+        return false;
+      }, true);
       one('源码窗开着三档字号按钮', function () {
         var el = winEl('src-input');
         var n = el ? el.querySelectorAll('.src-bar button').length : -1;
