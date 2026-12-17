@@ -15,7 +15,11 @@
   var YR = global.YR || (global.YR = {});
   var UI = YR.UI || (YR.UI = {});
 
-  UI.version = '0.1.0';
+  // 版本号唯一真源是 tools\pack.config.json 的 version；这里必须与它逐字一致，
+  // tools\check-size.ps1 会拿源码、配置、dist\manifest.json 三处对比，不一致直接判红。
+  // 曾经这里停在 0.1.0、配置已经是 0.2.0-dev，升级后浏览器缓存不会刷新
+  // （分片 URL 带 ?v=<version>），会出现旧 JS 配新页面，而且报错时版本号还是假的。
+  UI.version = '0.2.0-dev';
 
   // ---------------------------------------------------------------------
   // 一、扩展点（扩展接口约定.md 第一节）

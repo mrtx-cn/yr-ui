@@ -41,6 +41,43 @@ $manifest = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manife
 Say ("版本 {0}　生成于 {1}" -f $manifest.version, $manifest.generatedAt) 'DarkGray'
 Say ''
 
+# ---------- 〇、版本号三处必须一致 ----------
+# 为什么要管：分片 URL 带 ?v=<version>，版本号不对升级后浏览器会拿旧缓存配新页面；
+# 排查线上问题时看到假版本号，等于没有版本号。真源是 pack.config.json，
+# 源码里的 default 与 dist\manifest.json 都必须是它。
+$verProblems = New-Object System.Collections.Generic.List[string]
+$cfgVer = ''
+$cfgPath = Join-Path $root 'tools\pack.config.json'
+if (Test-Path -LiteralPath $cfgPath) {
+    $cfg = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8))
+    $cfgVer = [string]$cfg.version
+} else {
+    $verProblems.Add('tools\pack.config.json 不存在，版本真源丢了')
+}
+$corePath = Join-Path $root 'src\core\core.js'
+$srcVer = ''
+if (Test-Path -LiteralPath $corePath) {
+    $coreText = [System.IO.File]::ReadAllText($corePath, [Text.Encoding]::UTF8)
+    $mm = [regex]::Match($coreText, "UI\.version\s*=\s*'([^']*)'")
+    if ($mm.Success) { $srcVer = $mm.Groups[1].Value } else { $verProblems.Add('src\core\core.js 里找不到 UI.version 赋值') }
+} else {
+    $verProblems.Add('src\core\core.js 不存在')
+}
+if ($cfgVer -and $srcVer -and $srcVer -ne $cfgVer) {
+    $verProblems.Add(("源码 UI.version 是 {0}，pack.config.json 是 {1}" -f $srcVer, $cfgVer))
+}
+if ($cfgVer -and $manifest.version -and ([string]$manifest.version) -ne $cfgVer) {
+    $verProblems.Add(("dist\manifest.json 是 {0}，pack.config.json 是 {1}（产物该重出了）" -f $manifest.version, $cfgVer))
+}
+if ($verProblems.Count -gt 0) {
+    Say '版本号不一致：' 'Red'
+    foreach ($p in $verProblems) { Say ("  · " + $p) 'Red' }
+    Say '把三处对齐到 pack.config.json 的 version 后重跑（产物用 tools\pack.ps1 重出）。' 'Red'
+    exit 4
+}
+Say ("版本号一致：{0}（源码 / pack.config.json / dist\manifest.json）" -f $cfgVer) 'Green'
+Say ''
+
 # ---------- 一、逐控件比 @size-budget ----------
 # 预算的权威来源是源码文件头，不是文档表格；文档表格与这里不一致时以文件头为准。
 $over = New-Object System.Collections.Generic.List[string]

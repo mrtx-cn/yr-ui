@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- **`测试组交付说明.md`**：交给外部测试组前的一页纸——三条验证通道（selftest 自动自检 / gecko-gate
+  Gecko 门禁 / 人工必测清单）、环境矩阵（内核、分辨率、缩放、主题、方向）、已知问题与「不是 bug」
+  对照表、缺陷反馈该带哪五样。项数一律不写死（断言会随版本增减，记死数会把「项数变了」误判成回归）。
 - **RTL 方向补丁落地：`src\skin\rtl.css` + 独立产物 `dist\yrui.rtl.min.css`**（1.2.0 排期项，接口在
   1.0.0 已预留）。勘查结论让这件事比预想小得多：`src\` 下 25 个 CSS（约 99 KB）从 1.0.0 起物理写法
   已经是 **0 处**（`margin-left/right`、`padding-left/right`、`border-left/right`、`left:/right:`、`float`、
@@ -88,6 +91,12 @@
     门禁退出码 1 且逐条点名；d.ts 严格模式编译通过、样例编译通过。
 
 ### Fixed
+- **版本号三处各说各话**：源码里 `UI.version = '0.1.0'`、`tools\pack.config.json` 是 `0.2.0-dev`、
+  CHANGELOG 已发布 `0.2.0`。这不只是难看——分片 URL 带 `?v=<version>`，版本号不对，升级后浏览器
+  会拿**旧 JS 配新页面**；排查线上问题时看到的版本号也是假的，等于没有版本号。三处已对齐到
+  `pack.config.json`（唯一真源），`dist\` 全部重出（压缩产物里 `i.version="0.2.0-dev"`、banner 同步）。
+  `tools\check-size.ps1` 新增一道校验：源码 / 配置 / `dist\manifest.json` 三条不一致直接判红（退出码 4）。
+  反证：把配置临时改成 `9.9.9`，门禁逐条点名「源码是 0.2.0-dev」「manifest 是 0.2.0-dev（产物该重出了）」。
 - **API 文档页把"同名分片"串成一片**：`grid` 与 `gridreport` 的模块 id 都是 `Grid`（运行时就是同一个
   类，报表扩展只往原型上补方法），而页面拿 id 当文档键，于是左侧树两项点哪个都打开"数据表格"，
   报表那 5 个方法（`toggleGroup` / `toggleAllGroups` / `exportCsv` / `exportJson` / `download`）
