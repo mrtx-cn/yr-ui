@@ -53,7 +53,7 @@
     // ---- 表单 ----
     {
       id: 'input', text: '输入框', char: '输', group: '表单',
-      blurb: '三种基本形态：普通、多行、必填（右边红点是校验）',
+      blurb: '三种基本形态：普通、多行、必填（必填那条空着提交会被拦）',
       page: {
         children: [
           { id: 'a1', type: 'input', props: { placeholder: '普通输入框' }, style: gap() },
