@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 活样本 — JSON 编辑器</title>
+<script>
+  // 主题在样式表之前定，避免先亮后暗闪一下（与 demo\ 其他页同一套做法）
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/json.css">
+<style>
+  body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    font-size: 15px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: var(--yr-space-3);
+    margin-block-end: var(--yr-space-4);
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+  }
+  .dim {
+    color: var(--yr-color-fg-weak);
+    font-size: 14px;
+  }
+  .grow {
+    flex: 1;
+  }
+  .pane {
+    max-inline-size: 860px;
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    padding: var(--yr-space-4);
+    background: var(--yr-color-bg-weak);
+  }
+  .hint {
+    margin-block-end: var(--yr-space-3);
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border-inline-start: 3px solid var(--yr-color-brand);
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg-weak);
+    font-size: 14px;
+    line-height: 1.75;
+  }
+  .hint b {
+    color: var(--yr-color-fg);
+  }
+  #box {
+    block-size: 520px;
+  }
+  .bar {
+    display: flex;
+    gap: var(--yr-space-2);
+    margin-block-start: var(--yr-space-3);
+    flex-wrap: wrap;
+  }
+  #say {
+    min-block-size: 1.4em;
+    margin-block-start: var(--yr-space-2);
+    font-size: 14px;
+    color: var(--yr-color-brand-strong);
+  }
+  #say.bad {
+    color: var(--yr-color-danger);
+  }
+  .tip {
+    margin: var(--yr-space-3) 0 0;
+    padding-inline-start: 1.2em;
+    color: var(--yr-color-fg-weak);
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .tip code {
+    color: var(--yr-color-brand-strong);
+    font-family: ui-monospace, Consolas, monospace;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>JSON 编辑器</h1>
+  <span class="dim">运维和客户改配置用的那种：左边按层点、也能整段粘，改完全段带走</span>
+  <span class="grow"></span>
+  <button type="button" id="b-theme" class="yr-btn yr-btn--sm">切主题</button>
+</header>
+
+<section class="pane">
+  <div class="hint">
+    <b>「复制」在工具条最右端</b>（格式化后面）。它复制的是<b>整段两格缩进的 JSON</b>，
+    不是屏幕上这棵树的 DOM —— 树视图里根本没办法框选，所以这颗按钮是这个控件唯一的"带走"出口。
+  </div>
+
+  <div id="box"></div>
+
+  <div class="bar">
+    <button type="button" id="b-load" class="yr-btn yr-btn--sm yr-btn--brand">填一份站点配置</button>
+    <button type="button" id="b-empty" class="yr-btn yr-btn--sm">清空</button>
+    <button type="button" id="b-ro" class="yr-btn yr-btn--sm">切只读</button>
+  </div>
+  <div id="say"></div>
+
+  <ul class="tip">
+    <li>树视图里改值、文本视图里粘一段，两种共用同一份数据，切来切去不丢。</li>
+    <li>复制走三层：<code>nw.Clipboard</code> → <code>navigator.clipboard</code> → textarea 加
+      <code>execCommand</code>。桌面壳里第一层最靠得住，浏览器里第三层兜底。</li>
+    <li>复制成功时按钮变绿、写「已复制」，状态行会说清复制了多少行。失败会明说被拒了，
+      不会假装成功。</li>
+  </ul>
+</section>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/json.js"></script>
+<script>
+  (function () {
+    'use strict';
+    var box = new YR.UI.json('#box', {
+      value: { site: 'www.mrtx.cn', port: 8443 }
+    });
+
+    var say = document.getElementById('say');
+
+    /**
+     * 状态行。
+     * @param {string} msg 文案
+     * @param {boolean} [bad] 是不是错
+     * @returns {void}
+     */
+    function note(msg, bad) {
+      say.textContent = msg;
+      say.classList.toggle('bad', !!bad);
+    }
+
+    var SITE = {
+      site: 'www.mrtx.cn',
+      https: { port: 8443, cert: 'mrtx-ca', minTls: '1.2' },
+      proxy: {
+        enable: true,
+        upstream: 'http://127.0.0.1:5443',
+        headers: ['X-Real-IP', 'X-Forwarded-Proto']
+      },
+      limits: { bodyMB: 32, timeoutSec: 60 },
+      tags: ['生产', 'V30']
+    };
+
+    document.getElementById('b-load').addEventListener('click', function () {
+      box.setValue(SITE);
+      note('填好了。点工具条最右端的「复制」试试。');
+    });
+
+    document.getElementById('b-empty').addEventListener('click', function () {
+      box.setValue({});
+      note('清空了。');
+    });
+
+    document.getElementById('b-ro').addEventListener('click', function () {
+      var on = !box.opts.readonly;
+      box.setReadonly(on);
+      note(on ? '已切成只读：能看能复制，改不了。' : '已解除只读。');
+    });
+
+    document.getElementById('b-theme').addEventListener('click', function () {
+      var dark = document.documentElement.dataset.yrTheme !== 'dark';
+      document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+      try {
+        localStorage.setItem('yr-theme', dark ? 'dark' : 'light');
+      } catch (e) {
+        // 存不了就算了
+      }
+    });
+
+    // 给截图 / 自检用
+    if (new URLSearchParams(location.search).get('fill') === 'site') {
+      document.getElementById('b-load').click();
+    }
+  })();
+</script>
+</body>
+</html>

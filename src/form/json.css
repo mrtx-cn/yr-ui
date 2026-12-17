@@ -51,6 +51,12 @@
   color: var(--yr-color-accent-fg);
 }
 
+/* 复制成功：变绿一下。点上去没半点回应，人会以为坏了，会连点好几下 */
+.yr-json__btn.is-ok {
+  border-color: var(--yr-color-ok);
+  color: var(--yr-color-ok);
+}
+
 .yr-json__sep {
   inline-size: 1px;
   block-size: calc(var(--yr-size-icon) + var(--yr-space-1) / 2);

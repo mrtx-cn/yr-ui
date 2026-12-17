@@ -241,6 +241,12 @@
       self.formatText();
     });
     bar.appendChild(this._bFmt);
+    // 复制：把整段 JSON 搬出去。运维改完要拿到别处用，或者贴给开发看，
+    // 这一步不该让人去手工框选——树视图里根本框不全。
+    this._bCopy = mkBtn('复制', '把整段 JSON 复制出去（两格缩进那种，粘到别处能用）', function () {
+      self.copy();
+    });
+    bar.appendChild(this._bCopy);
     this.host.appendChild(bar);
 
     // ---- 主体：树与文本两套，切的时候只翻 display，别每次重建 ----
@@ -287,6 +293,61 @@
     this.renderTree();
     return this;
   };
+
+  /**
+   * 老路复制：借一个屏幕外的 textarea 走 execCommand。`file://` 下 clipboard 常被拒，得留这条。
+   * @param {string} text 原文
+   * @returns {boolean} 成不成
+   */
+  function oldClip(text) {
+    var ta = document.createElement('textarea');
+    var ok = false;
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  /**
+   * 写系统剪贴板。nw 壳里先走它自带的，再走浏览器那套，最后走 textarea 老路。
+   * 这段本该收到 core 里只留一份（util.js 现在不归这边改），先在控件里放一份。
+   * @param {string} text 要写进去的原文
+   * @param {Function} cb 回回调，参数是成不成
+   * @returns {void}
+   */
+  function putClip(text, cb) {
+    var g = typeof window === 'undefined' ? globalThis : window;
+    var nwClip = g.nw && g.nw.Clipboard;
+    if (nwClip) {
+      try {
+        nwClip.get().set(text, 'text');
+        cb(true);
+        return;
+      } catch (e) {
+        // 落回浏览器那套
+      }
+    }
+    var nav = g.navigator;
+    if (nav && nav.clipboard && nav.clipboard.writeText) {
+      nav.clipboard.writeText(text).then(function () {
+        cb(true);
+      }, function () {
+        cb(oldClip(text));
+      });
+      return;
+    }
+    cb(oldClip(text));
+  }
 
   /**
    * 造一颗小按钮。
@@ -917,6 +978,48 @@
     this._ta.value = JSON.stringify(this.data, null, 2);
     this._text = this._ta.value;
     this._paintStat();
+  };
+
+  /**
+   * 把当前整段 JSON 复制进剪贴板。
+   * 复制的是缩进两格的那种，不是屏幕上这棵树的 DOM —— 粘到别处必须是能直接用的 JSON。
+   * 树视图里根本没办法框选，所以这颗按钮是这个控件唯一的"带走"出口。
+   * @returns {void}
+   */
+  JsonCtl.prototype.copy = function () {
+    var self = this;
+    var text = '';
+    var rows = 0;
+    try {
+      text = JSON.stringify(this.getValue(), null, 2);
+    } catch (e) {
+      text = this._text || '';
+    }
+    if (!text) {
+      this._say('没有内容可复制', true);
+      return;
+    }
+    rows = text.split('\n').length;
+    putClip(text, function (ok) {
+      if (!self._bCopy) {
+        return;
+      }
+      if (ok) {
+        self._say('已复制 ' + rows + ' 行 JSON');
+        self._bCopy.textContent = '已复制';
+        self._bCopy.classList.add('is-ok');
+      } else {
+        self._say('复制失败：剪贴板被拒了，只能手动框选', true);
+      }
+      clearTimeout(self._copyTimer);
+      self._copyTimer = setTimeout(function () {
+        if (!self._bCopy) {
+          return;
+        }
+        self._bCopy.textContent = '复制';
+        self._bCopy.classList.remove('is-ok');
+      }, 1200);
+    });
   };
 
   /**
