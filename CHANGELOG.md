@@ -45,8 +45,13 @@
 - **`tools\selftest.config.json` 加「RTL 方向补丁」页**（`dev\rtl-test.html`，20 项）。全量自检
   30 → **31 页、约 1087 项**全绿，十环全过，四个入口包体积不变。README 的逐页项数明细顺势删掉、改成总数：
   项数由每页运行时自报，少数页随本机状态浮动（打包器页有派生清单 23 项、干净克隆 20 项），写死必然对不上。
-- **`tools\selftest.config.json` 再加「RTL 脚本侧」页**（`dev\rtl-js-test.html`，24 项），全量 **32 页、1115 项**全绿。
+- **`tools\selftest.config.json` 再加「RTL 脚本侧」页**（`dev\rtl-js-test.html`，24 项），全量 **32 页、1123 项**全绿。
   `.\tools\selftest.ps1 -Only '*RTL*'` 现在两页一起量，共 44 项。
+- **容器自检页补两条标签拖拽断言**（`dev\container-test.html`，59 → 61 项）：LTR 基线。RTL 侧在
+  `rtl-js-test.html` 反向验，这里钉"不改方向时行为不变"——一边红是场景问题，两边同时红才是规则被改了。
+  两条分别验"落到目标右半边 = 插到后面"（DOM 变 `b,a,c`）与"拖完 `yr:reorder` 的顺序与界面一致"。
+  做法照搬 RTL 页：合成 `pointerdown` / `pointermove` / `pointerup`，`setPointerCapture` 打空桩。
+  顺手做了反证——把期望值改错，该页确实变红，说明断言有牙。
 
 ### Fixed
 - **展开三角"只把角度取反"是错的**：`rotate(-90deg)` 会把"朝右的 `›`"转成朝上，看起来像收起。

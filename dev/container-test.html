@@ -603,6 +603,56 @@
         return still;
       }, '2');
 
+      // 拖拽排序：LTR 基线。RTL 那一侧的口径在 rtl-js-test.html 里反向验，
+      // 这里钉住"不改方向时行为不变"——两边都红才说明真改了规则。
+      one('拖标签能换位：落到目标右半边 = 插到它后面（LTR）', function () {
+        tb.setItems([{ id: 'a', title: '甲' }, { id: 'b', title: '乙' }, { id: 'c', title: '丙' }], 'a');
+        var ta = tb.bar.querySelector('.yr-tabs__tab[data-id="a"]');
+        var tbt = tb.bar.querySelector('.yr-tabs__tab[data-id="b"]');
+        var cap = ta.setPointerCapture;
+        ta.setPointerCapture = function () {};   // 合成指针没有可捕获的 id，capture 会抛
+        var ra = ta.getBoundingClientRect();
+        var rb = tbt.getBoundingClientRect();
+        ta.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, button: 0, pointerId: 1, clientX: ra.left + 6, clientY: ra.top + 6
+        }));
+        ta.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, button: 0, pointerId: 1,
+          clientX: rb.left + rb.width * 0.75, clientY: rb.top + rb.height / 2
+        }));
+        ta.setPointerCapture = cap;
+        return Array.prototype.map.call(tb.bar.querySelectorAll('.yr-tabs__tab'), function (n) {
+          return n.dataset.id;
+        }).join(',');
+      }, 'b,a,c');
+
+      one('拖完发 yr:reorder，事件里的顺序与界面一致', function () {
+        tb.setItems([{ id: 'a', title: '甲' }, { id: 'b', title: '乙' }, { id: 'c', title: '丙' }], 'a');
+        var got = '';
+        var h = function (e) { got = e.detail.order.join(','); };
+        tb.host.addEventListener('yr:reorder', h);
+        var tc = tb.bar.querySelector('.yr-tabs__tab[data-id="c"]');
+        var tbt = tb.bar.querySelector('.yr-tabs__tab[data-id="a"]');
+        var cap = tc.setPointerCapture;
+        tc.setPointerCapture = function () {};
+        var rc = tc.getBoundingClientRect();
+        var ra = tbt.getBoundingClientRect();
+        tc.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, button: 0, pointerId: 1, clientX: rc.left + 6, clientY: rc.top + 6
+        }));
+        tc.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, button: 0, pointerId: 1,
+          clientX: ra.left + ra.width * 0.25, clientY: ra.top + ra.height / 2
+        }));
+        tc.setPointerCapture = cap;
+        tc.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, button: 0, pointerId: 1,
+          clientX: ra.left + ra.width * 0.25, clientY: ra.top + ra.height / 2
+        }));
+        tb.host.removeEventListener('yr:reorder', h);
+        return got;
+      }, 'c,a,b');
+
       var ly = d.layout;
       var g0 = ly.host.querySelectorAll('.yr-layout__gutter')[0];
       var navBox = ly.host.querySelector('.yr-layout__pane[data-id="nav"]');
