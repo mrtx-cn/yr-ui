@@ -18,6 +18,10 @@
 .PARAMETER Check
     只查不写：公开成员缺描述、@param 缺说明、模块缺说明就返回 1，给 CI 门禁用。
 
+.PARAMETER DtsCheck
+    只核对 `api\yr-ui.d.ts` 是否与当前源码一致，不写任何文件；不一致返回 1。
+    给 `tools\check-dts.ps1` 用：原来只看时间戳、只提醒不判红，d.ts 能落后一整天没人发现。
+
 .EXAMPLE
     powershell -File tools\gen-api.ps1
 
@@ -27,13 +31,21 @@
 .EXAMPLE
     powershell -File tools\gen-api.ps1 -Dts
 
+.EXAMPLE
+    powershell -File tools\gen-api.ps1 -DtsCheck
+
 .NOTES
-    退出码：0 通过 / 1 -Check 查出问题。
+    退出码：0 通过 / 1 -Check 查出问题、或 -DtsCheck 发现 d.ts 不同步。
 #>
 param(
     [switch]$Dts,
-    [switch]$Check
+    [switch]$Check,
+    [switch]$DtsCheck
 )
+
+# -DtsCheck 要把 d.ts 算出来才能比，所以生成分支照走，只是不落盘
+if ($DtsCheck) { $Dts = $true }
+$dtsStale = $false
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -488,7 +500,7 @@ foreach ($mod in $mods) {
         mem  = $mod.mem
     }
     $modPath = Join-Path $apiDir ('mod\' + $mod.id + '.json')
-    [IO.File]::WriteAllText($modPath, (To-JsonText $modJson), $encNoBom)
+    if (-not $DtsCheck) { [IO.File]::WriteAllText($modPath, (To-JsonText $modJson), $encNoBom) }
 
     [void]$indexMods.Add([ordered]@{
         id = $mod.id
@@ -565,7 +577,7 @@ $index = [ordered]@{
 }
 
 $indexPath = Join-Path $apiDir 'index.json'
-[IO.File]::WriteAllText($indexPath, (To-JsonText $index), $encNoBom)
+if (-not $DtsCheck) { [IO.File]::WriteAllText($indexPath, (To-JsonText $index), $encNoBom) }
 
 # api.json.js：index + 全部模块的注水版，供 file:// 双击直开（与测试与数据.md 双通路一致）
 $allMods = [ordered]@{}
@@ -581,7 +593,7 @@ $noteSize = To-JsonText ([ordered]@{
     })
 $jsPath = Join-Path $apiDir 'api.json.js'
 $jsText = "/* YRUI API 注水版，由 tools\gen-api.ps1 生成，不要手改。file:// 下双击 api.html 时用它。 */`nwindow.YRUI_API = " + $noteSize + ";`n"
-[IO.File]::WriteAllText($jsPath, $jsText, $encNoBom)
+if (-not $DtsCheck) { [IO.File]::WriteAllText($jsPath, $jsText, $encNoBom) }
 
 # ---------------------------------------------------------------- 可选 .d.ts
 
@@ -697,18 +709,50 @@ if ($Dts) {
     [void]$dtsLines.Add('  }')
     [void]$dtsLines.Add('}')
     $dtsPath = Join-Path $apiDir 'yr-ui.d.ts'
-    [IO.File]::WriteAllText($dtsPath, (($dtsLines -join "`n") + "`n"), $encNoBom)
+    $newText = (($dtsLines -join "`n") + "`n")
+    if ($DtsCheck) {
+        # 只比对不落盘。判据是"同一份生成器的输出"，所以不会假阳性：
+        # 源码 JSDoc 动过（加方法、改签名、改描述）就会不同。
+        $oldText = ''
+        if (Test-Path -LiteralPath $dtsPath) { $oldText = [IO.File]::ReadAllText($dtsPath, $utf8) }
+        if ($newText -ne $oldText) {
+            $oldSet = @{}
+            foreach ($l in ($oldText -split "`n")) { $oldSet[$l] = $true }
+            $added = @(($newText -split "`n") | Where-Object { $_.Trim() -and -not $oldSet.ContainsKey($_) })
+            Say ('  api\yr-ui.d.ts 与源码不同步（应为 {0} 行，现值 {1} 行）' -f ($newText -split "`n").Count, ($oldText -split "`n").Count) 'Red'
+            Say '    应重跑： powershell -File tools\gen-api.ps1 -Dts' 'DarkYellow'
+            $show = @($added | Where-Object { $_ -match '\(' })
+            if ($show.Count -eq 0) { $show = $added }
+            foreach ($l in ($show | Select-Object -First 10)) { Say ('      + ' + $l.Trim()) 'DarkYellow' }
+            if ($show.Count -gt 10) { Say ('      … 另有 {0} 行' -f ($show.Count - 10)) 'DarkYellow' }
+            $dtsStale = $true
+        } else {
+            Say '  [OK]   api\yr-ui.d.ts 与源码一致' 'Green'
+        }
+    } else {
+        [IO.File]::WriteAllText($dtsPath, $newText, $encNoBom)
+    }
 }
 
 # ---------------------------------------------------------------- 汇总
 
 $memCount = (($mods | ForEach-Object { $_.mem.Count }) | Measure-Object -Sum).Sum
-$idxSize = (Get-Item -LiteralPath $indexPath).Length
-$jsSize = (Get-Item -LiteralPath $jsPath).Length
+# -DtsCheck 不落盘，文件可能是旧的、也可能第一次就没有，取大小要容错
+$idxSize = if (Test-Path -LiteralPath $indexPath) { (Get-Item -LiteralPath $indexPath).Length } else { 0 }
+$jsSize = if (Test-Path -LiteralPath $jsPath) { (Get-Item -LiteralPath $jsPath).Length } else { 0 }
 # 数键别写 $kwOrdered.Keys.Count：PS 5.1 对 OrderedDictionary 的 Keys 集合
 # 有时候拿不到真数（踩过：索引里明明一千多个键，这行打出"2 个关键词"，
 # 白让我怀疑了半天数据）。@() 先落成数组再数，稳。
 
+
+# -DtsCheck 是给门禁用的：只吐结论，不吐"生成了什么"的汇总，免得和 check-dts 的标题打架
+if ($DtsCheck) {
+    if ($dtsStale) {
+        Say '类型声明不同步：先跑 gen-api.ps1 -Dts 重生成，再跑 check-dts.ps1。' 'Red'
+        exit 1
+    }
+    exit 0
+}
 
 Say "YRUI API 生成　根目录：$root"
 Say ('-' * 62)

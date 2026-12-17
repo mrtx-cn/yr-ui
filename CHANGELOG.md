@@ -60,6 +60,16 @@
   验证三件：① 用原来必假红的后台启动方式复跑 `check-all.ps1`，**十环全绿**；
   ② 与 `certutil -hashfile` 逐字节比对一致；③ 篡改 `vendor\SOURCES.md` 里登记的一位 hash，
   门禁精准报"`vendor\framework7\framework7-bundle.min.css` sha256 不符：登记 f0af…，实际 70af…"，只报 1 项，还原即绿。
+- **`api\yr-ui.d.ts` 补上漏掉的 `util.isRtl` 与 `Upload.preview`**，并给门禁装上"同步"这道牙。
+  d.ts 只在 `gen-api.ps1 -Dts` 时生成，平时跑 `gen-api` 不同步；`check-dts.ps1` 原来只有一句
+  "src 比 d.ts 新就提醒"——**提醒不算红**，于是 d.ts 停在 12-16 23:48 一整天没人发现，
+  第三方 TS 用户拿不到 `UI.util.isRtl`、也没有 `upload.preview`，而门禁一路绿。
+  现在：`gen-api.ps1` 加 `-DtsCheck`（把 d.ts 算一遍、与仓库里的逐字比、**一个文件都不写**），
+  `check-dts.ps1` 先跑它，不同步直接判红并点名缺哪几行；时间戳降级为补充提示
+  （会被 checkout / 复制刷新，不能当判据）。
+  验证三件：① 正常跑退出码 0、输出无重复；② 手工删掉 `isRtl(el?: any): boolean;` 一行 → 退出码 1，
+  精准打出 `+ isRtl(el?: any): boolean;`；③ 还原后文件 hash 与改前一致。
+  API 元数据顺带补齐：26 模块 / **431** 条成员 / hash `abc76e76`（原 430 条）。
 
 ### Fixed
 - **展开三角"只把角度取反"是错的**：`rotate(-90deg)` 会把"朝右的 `›`"转成朝上，看起来像收起。

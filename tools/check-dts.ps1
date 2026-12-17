@@ -62,12 +62,26 @@ foreach ($f in @($dts, $use)) {
     if (-not (Test-Path -LiteralPath $f)) { Say ('缺文件：' + $f) 'Red'; exit 1 }
 }
 
-# 新鲜度：源码动过、.d.ts 没跟着重生成，这里编的是一份旧声明
+# 同步性：源码动过、.d.ts 没跟着重生成，这里编的就是一份旧声明——tsc 编得再干净也没意义
+# （真实漏过一次：`util.isRtl` 与 `Upload.preview` 加进源码后 .d.ts 停在一天前，
+#  第三方 TS 用户看不到这两个 API，而门禁照样绿——因为下面只剩时间戳"提醒"、不判红。）
+# 现在直接让生成器算一份、与仓库里的逐字比：判据是"同一份生成器的输出"，不会假阳性。
+# 结论由 gen-api 自己打（它也用 Write-Host，这里一并输出），所以成功时不重复说一遍。
+$gen = Join-Path $root 'tools\gen-api.ps1'
+$stale = $false
+if (Test-Path -LiteralPath $gen) {
+    & $gen -DtsCheck 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { $stale = $true }
+} else {
+    Say '  [注意] 没找到 tools\gen-api.ps1，跳过同步检查' 'DarkYellow'
+}
+
+# 时间戳只作补充提示：时间戳会被 checkout / 复制刷新，不能当判据
 $dtsTime = (Get-Item -LiteralPath $dts).LastWriteTime
 $newest = Get-ChildItem -LiteralPath (Join-Path $root 'src') -Recurse -File -Filter *.js -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if ($newest -and $newest.LastWriteTime -gt $dtsTime.AddSeconds(1)) {
-    Say ('  [注意] src\' + $newest.Name + ' 比 .d.ts 新（' + $newest.LastWriteTime.ToString('MM-dd HH:mm') + '），可能忘了重跑 gen-api -Dts') 'DarkYellow'
+if (-not $stale -and $newest -and $newest.LastWriteTime -gt $dtsTime.AddSeconds(1)) {
+    Say ('  [注意] src\' + $newest.Name + ' 比 .d.ts 新（' + $newest.LastWriteTime.ToString('MM-dd HH:mm') + '），内容比对通过就不影响使用') 'DarkYellow'
 }
 
 # 找 tsc：显式参数 → 环境变量 → 配置文件候选 → PATH
@@ -121,8 +135,13 @@ if ($code2 -eq 0) { Say '   ✓ 样例编译通过' 'Green' } else { $out2 | For
 
 Say ''
 Say ('-' * 62)
+if ($stale) {
+    # 声明落后时 tsc 可能照样绿（编的是旧声明），不能让它把门禁糊过去
+    Say '类型声明检查未过：.d.ts 与源码不同步，先跑 tools\gen-api.ps1 -Dts 重生成。' 'Red'
+    exit 1
+}
 if ($code1 -eq 0 -and $code2 -eq 0) {
-    Say '类型声明检查通过：两道都干净。' 'Green'
+    Say '类型声明检查通过：两道都干净，声明与源码同步。' 'Green'
     exit 0
 }
 Say '类型声明检查未过：上面红的先修，改完重跑 tools\gen-api.ps1 -Dts。' 'Red'

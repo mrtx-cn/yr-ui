@@ -343,6 +343,8 @@ declare namespace YR {
       constructor(host: any, opts?: any);
       /** 建 DOM 并挂事件。连调两次不重复建。 */
       mount(): Upload;
+      /** 弹一层看大图、放视频。 没走 `UI.dialog`：对话框是给"要不要作废"这种事用的，带标题带按钮带焦点陷阱； 看一张图只要一块黑底和 Esc。图片按视口缩、视频交给原生控制条。 */
+      preview(id: string): Upload;
       /** 收一批文件：先过一遍前端校验，收下的进列表，拒掉的打一行提示并发 reject。 */
       addFiles(files: any): object[];
       /** 逐个发完还没发的文件。 */
@@ -641,7 +643,7 @@ declare namespace YR {
       /** 飞行中请求的清单，排障用。 */
       pending(): object[];
     };
-    /** 公共工具：DOM 片段与转义、编号与字节格式化、事件派发、内联 SVG 图标表。 */
+    /** 公共工具：DOM 片段与转义、编号与字节格式化、事件派发、方向判定、内联 SVG 图标表。 */
     const util: {
       /** 时间戳格式化为 UTC 字符串。 */
       fmtUTC(ts: number, pattern?: string): string;
@@ -669,6 +671,8 @@ declare namespace YR {
       debounce(fn: (...args: any[]) => any, wait?: number): (...args: any[]) => any;
       /** 节流（尾部补一次，保证最后一次输入不丢）。 */
       throttle(fn: (...args: any[]) => any, wait?: number): (...args: any[]) => any;
+      /** 元素当前是不是从右往左排版（RTL）。 读计算后的 `direction`，所以子容器单独写 `dir="ltr"` 也认——这正是 "整页 RTL 里夹一段 LTR"必须正确的那条（见 `src\skin\rtl.css`）。 */
+      isRtl(el?: any): boolean;
       /** 取图标 SVG 内容（24×24，描边走 currentColor）。 */
       icon(name: string): string;
       /** 造一个完整 svg 元素，供控件直接用。 */
