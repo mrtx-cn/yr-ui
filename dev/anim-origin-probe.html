@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>窗口进场原点 · 探针</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/skin/anim.css">
+<style>
+  body { margin: 0; font: 13px/1.7 ui-monospace, Consolas, monospace; }
+  #stage { position: relative; inline-size: 900px; block-size: 620px; border: 1px solid #bbb; }
+  #out { padding: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="out">运行中…</div>
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script>
+  var out = document.getElementById('out');
+  function log(s) { out.textContent += '\n' + s; }
+  window.onerror = function (m) { log('ERROR: ' + m); };
+  try {
+    out.textContent = '运行中…';
+    var stage = document.getElementById('stage');
+    var sh = new YR.UI.shell(stage, { w: 400, h: 300 });
+    // 模拟"点了桌面左下的图标"：先发一次 pointerdown，再开窗
+    var rc = stage.getBoundingClientRect();
+    document.dispatchEvent(new PointerEvent('pointerdown', {
+      clientX: rc.left + 60, clientY: rc.top + 500, bubbles: true
+    }));
+    var win = sh.open({
+      id: 'p1', title: '探针', x: 200, y: 100, w: 400, h: 300,
+      node: document.createElement('div')
+    });
+    log('rect        = ' + JSON.stringify(win.rect));
+    log('--yr-ox     = ' + win.el.style.getPropertyValue('--yr-ox'));
+    log('--yr-oy     = ' + win.el.style.getPropertyValue('--yr-oy'));
+    log('origin      = ' + getComputedStyle(win.el).transformOrigin);
+    log('animation   = ' + getComputedStyle(win.el).animationName);
+    log('class       = ' + win.el.className);
+    // 期望：60px / 400px 宽 = 15%，500px / 300px 高 = 133.3%（点落在窗口下方）
+  } catch (e) {
+    log('THROW: ' + e.message);
+  }
+</script>
+</body>
+</html>

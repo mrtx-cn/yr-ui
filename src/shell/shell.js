@@ -31,6 +31,87 @@
    * @param {number} H 宿主高
    * @returns {{x:number,y:number,w:number,h:number}}
    */
+  /**
+   * 记最后一次按下指针的位置，给开窗时的"从哪长出来"用。
+   * 只存坐标不存元素：元素可能已被替换或移除，坐标永远拿得到。
+   * 键盘触发没有 pointerdown，超过 DOWN_TTL 就当作没有这条线索，回落到窗口中心。
+   */
+  var DOWN_TTL = 600;
+  var lastDown = null;
+  var downTracked = false;
+
+  function nowMs() {
+    return (global.performance && global.performance.now) ? global.performance.now() : Date.now();
+  }
+
+  function trackDown() {
+    if (downTracked) {
+      return;
+    }
+    downTracked = true;
+    document.addEventListener('pointerdown', function (e) {
+      lastDown = { x: e.clientX, y: e.clientY, at: nowMs() };
+    }, true);
+  }
+
+  /**
+   * 写 `--yr-ox` / `--yr-oy`：窗口进场时的缩放中心。
+   * 换算到窗口自身盒子（0% 左/上，100% 右/下）。点击点落在窗口之外就是负数或大于 100，
+   * 视觉上等于"从那个方向张开"；夹在 -60~160，免得缩放中心被甩到看不见的地方。
+   * 只影响 `.is-enter` 那一段缩放，摘类即失效，碰不到拖拽（拖拽走 translate，与 origin 无关）。
+   * @param {Object} win 窗口对象，须已跑过 _applyRect（要 win.rect）
+   * @param {Element} host 宿主元素
+   * @returns {void}
+   */
+  function setOrigin(win, host) {
+    if (!win || !win.el || !win.rect || !host) {
+      return;
+    }
+    var px = 50;
+    var py = 50;
+    if (lastDown && (nowMs() - lastDown.at) < DOWN_TTL) {
+      var hr = host.getBoundingClientRect();
+      var r = win.rect;
+      px = (lastDown.x - hr.left - r.x) / r.w * 100;
+      py = (lastDown.y - hr.top - r.y) / r.h * 100;
+      px = Math.max(-60, Math.min(160, px));
+      py = Math.max(-60, Math.min(160, py));
+    }
+    win.el.style.setProperty('--yr-ox', px.toFixed(1) + '%');
+    win.el.style.setProperty('--yr-oy', py.toFixed(1) + '%');
+  }
+
+  /**
+   * 挂进场动画类。
+   * animation 的优先级高于行内 style：`is-enter` 若长期留在元素上，
+   * 之后拖拽窗口写 `el.style.transform` 就会被动画终帧压住，窗口拖不动。
+   * 所以动画结束必须摘掉；没有动效包时 animationend 永不触发，靠定时器兜底。
+   * @param {Element} el 目标元素
+   * @returns {void}
+   */
+  function animEnter(el) {
+    if (!el || !el.classList) {
+      return;
+    }
+    el.classList.add('is-enter');
+    var done = false;
+    var clear = function () {
+      if (done) {
+        return;
+      }
+      done = true;
+      el.classList.remove('is-enter');
+    };
+    el.addEventListener('animationend', function on(e) {
+      if (e.target !== el) {
+        return;
+      }
+      el.removeEventListener('animationend', on);
+      clear();
+    });
+    setTimeout(clear, 400);
+  }
+
   function snapBox(side, W, H) {
     if (side === 'left') {
       return { x: 0, y: 0, w: Math.round(W / 2), h: H };
@@ -88,6 +169,7 @@
     this._shown = null;
     this._offs = [];
     this._mounted = false;
+    trackDown();
     this.mount();
   }
 
@@ -369,6 +451,8 @@
     this._render(win);
     this._applyRect(win);
     this.host.appendChild(win.el);
+    setOrigin(win, this.host);
+    animEnter(win.el);
     this._syncEmpty();
     this.activate(win.id);
     if (this._mobile) {
@@ -1163,6 +1247,10 @@
     }
     if (win.el) {
       UI.offAll(win.el);
+      // 必须立刻摘：`close()` 之后节点就"不在文档里"是 shell 的对外契约，
+      // win-test 里"关窗后节点不留在文档里""控件实例随之注销"两条就是守着它。
+      // 出场动画因此不在这里做——为 120ms 的淡出拖住 DOM，会让业务侧的
+      // document 判断和"立刻重开同 id"都踩到脏节点，不值。
       if (win.el.parentNode) {
         win.el.parentNode.removeChild(win.el);
       }

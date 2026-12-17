@@ -4,7 +4,7 @@
  * @name        图标分区
  * @group       桌面壳
  * @dep         core,util,skin
- * @size-budget 5.5 1.5
+ * @size-budget 6.5 2.2
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -15,6 +15,31 @@
   var UI = YR.UI || (YR.UI = {});
 
   var LONG_PRESS = 500;
+
+  /**
+   * 造角标节点。口径：
+   * 数字 → 显示数字，超过 99 变「99+」；0 / 空 / false 一律不显示（和 iOS 一样，
+   * 没消息还挂个红点就是噪音）；true 或 'dot' → 只一个点，不报数。
+   * 角标是纯视觉补充，统一 `aria-hidden`：读屏要靠图标自己的 text 说清楚，
+   * 让屏读去念一个孤零零的「3」反而更糊涂。
+   * @param {number|string|boolean} v 角标值
+   * @returns {Element|null} 角标节点，不显示时 null
+   */
+  function badgeEl(v) {
+    if (v === undefined || v === null || v === false || v === '' || v === 0 || v === '0') {
+      return null;
+    }
+    var b = document.createElement('span');
+    b.className = 'yr-icon__badge';
+    b.setAttribute('aria-hidden', 'true');
+    if (v === true || v === 'dot') {
+      b.classList.add('is-dot');
+      return b;
+    }
+    var n = typeof v === 'number' ? v : Number(v);
+    b.textContent = isNaN(n) ? String(v) : (n > 99 ? '99+' : String(n));
+    return b;
+  }
 
   /**
    * 桌面图标网格。竖屏 3 列、横屏 4 列（按容器宽高比判，不看 UA）；
@@ -237,11 +262,57 @@
       var label = document.createElement('span');
       label.className = 'yr-icon__text';
       label.textContent = String(it.text === undefined ? it.id : it.text);
+      // 角标挂在方块上（方块是定位锚点），不是挂在整格上
+      var bdg = badgeEl(it.badge);
+      if (bdg) {
+        box.appendChild(bdg);
+      }
       cell.appendChild(box);
       cell.appendChild(label);
       self.host.appendChild(cell);
     });
     return this;
+  };
+
+  /**
+   * 改一个图标的角标，不重排、不重绘整片。
+   * 同时写回 `_items`：render() 是拿清单重建的，只改 DOM 的话，
+   * 下一次拖拽排序角标就没了——这是这类"局部改"最容易漏的一步。
+   * @param {string} id 图标 id
+   * @param {number|string|boolean} value 口径同 badgeEl（0 / 空 / false 表示去掉）
+   * @returns {boolean} 找到并改了没有
+   */
+  Icons.prototype.setBadge = function (id, value) {
+    var key = String(id);
+    var cell = null;
+    var i;
+    for (i = 0; i < this.host.children.length; i += 1) {
+      if (this.host.children[i].getAttribute('data-id') === key) {
+        cell = this.host.children[i];
+        break;
+      }
+    }
+    if (!cell) {
+      return false;
+    }
+    var box = cell.querySelector('.yr-icon__box');
+    if (!box) {
+      return false;
+    }
+    var old = box.querySelector('.yr-icon__badge');
+    if (old) {
+      box.removeChild(old);
+    }
+    var b = badgeEl(value);
+    if (b) {
+      box.appendChild(b);
+    }
+    for (i = 0; i < this._items.length; i += 1) {
+      if (String(this._items[i].id) === key) {
+        this._items[i].badge = value;
+      }
+    }
+    return true;
   };
 
   /**
@@ -290,7 +361,9 @@
   Icons.describe = function () {
     return [
       { name: 'items', type: 'array', required: true,
-        desc: '图标清单，每项 { id, text, icon, char }；char 是格子里那个字，不给就取 text 首字' },
+        desc: '图标清单，每项 { id, text, icon, char, badge }；char 是格子里那个字，不给就取 text 首字' },
+      { name: 'badge', type: 'number', required: false,
+        desc: '图标角标（写在 items 每项上）：数字显示数量、超过 99 自动变 99+、0 不显示；true 或 "dot" 是纯红点' },
       { name: 'portrait', type: 'number', required: false, desc: '竖屏列数，默认 3' },
       { name: 'landscape', type: 'number', required: false, desc: '横屏列数，默认 4' }
     ];

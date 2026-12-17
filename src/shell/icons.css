@@ -4,7 +4,7 @@
  * @name        图标分区样式
  * @group       桌面壳
  * @dep         core,skin
- * @size-budget 0 1.5
+ * @size-budget 0 2.2
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -40,6 +40,8 @@
 .yr-icon__box {
   display: grid;
   place-items: center;
+  /* 角标的锚点。方块自己有 position 之后，角标才能压在它右上角 */
+  position: relative;
   /* 贴片比图标大一圈（36 × 36），灰底上小方片会显得寒酸 */
   inline-size: calc(var(--yr-space-6) + var(--yr-space-1));
   block-size: calc(var(--yr-space-6) + var(--yr-space-1));
@@ -87,4 +89,38 @@
 .yr-icon:active .yr-icon__box {
   border-color: var(--yr-color-accent);
   background: var(--yr-color-accent-weak);
+}
+
+/* ---------- 角标 ----------
+   位置和 iOS 主屏一样：压在方块右上角、探出去一格的四分之一。
+   探出去是刻意的——完全收在方块里会被圆角和投影吃半边，看着像贴纸贴歪了。
+   外面那圈 1px 描边用桌面底色：角标盖在方块上、方块又压在桌面上，
+   没有这圈会和图标自身的高光糊在一起。 */
+.yr-icon__badge {
+  position: absolute;
+  inset-block-start: calc(var(--yr-space-1) * -1);
+  inset-inline-end: calc(var(--yr-space-1) * -1);
+  display: grid;
+  place-items: center;
+  min-inline-size: calc(var(--yr-space-3) + var(--yr-space-1));
+  block-size: calc(var(--yr-space-3) + var(--yr-space-1));
+  padding-inline: var(--yr-space-1);
+  border-radius: var(--yr-radius-pill);
+  box-shadow: 0 0 0 1px var(--yr-color-bg);
+  background: var(--yr-color-danger);
+  color: var(--yr-color-danger-fg);
+  font-size: var(--yr-font-size-xs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  /* 角标不吃指针：点它应该等于点图标，不该因为压在边角就点不动 */
+  pointer-events: none;
+}
+
+/* 点状角标：只表示"有新东西"，不报数。给它一个正圆，别继承数字那套胶囊宽度 */
+.yr-icon__badge.is-dot {
+  min-inline-size: 0;
+  inline-size: var(--yr-space-2);
+  block-size: var(--yr-space-2);
+  padding-inline: 0;
 }

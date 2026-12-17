@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图标角标 · 样品</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/icons.css">
+<style>
+  html, body { margin: 0; }
+  body {
+    min-block-size: 100vh;
+    background: var(--yr-color-bg);
+    color: var(--yr-color-fg);
+    font-family: var(--yr-font-family);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--yr-space-3);
+    padding: var(--yr-space-4);
+    border-block-end: 1px solid var(--yr-color-line);
+    background: var(--yr-color-surface);
+    font-size: var(--yr-font-size-base);
+  }
+  header b { font-size: var(--yr-font-size-lg); }
+  header .sp { flex: 1 1 auto; }
+  header button {
+    block-size: var(--yr-size-ctl-h-sm);
+    padding: 0 var(--yr-space-3);
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    color: var(--yr-color-fg);
+    font: inherit;
+    cursor: pointer;
+    transition: transform var(--yr-motion-fast) var(--yr-motion-ease);
+  }
+  header button:hover { border-color: var(--yr-color-accent); color: var(--yr-color-accent); }
+  header button:active { transform: scale(0.96); transition-duration: 0s; }
+  section { padding: var(--yr-space-3) var(--yr-space-4) var(--yr-space-4); }
+  h2 {
+    margin: var(--yr-space-4) 0 var(--yr-space-1);
+    font-size: var(--yr-font-size-base);
+    font-weight: 600;
+  }
+  h2 span {
+    margin-inline-start: var(--yr-space-2);
+    color: var(--yr-color-fg-weak);
+    font-weight: 400;
+    font-size: var(--yr-font-size-sm);
+  }
+  .note { margin: 0 0 var(--yr-space-2); color: var(--yr-color-fg-weak); font-size: var(--yr-font-size-sm); }
+</style>
+</head>
+<body>
+<header>
+  <b>图标角标</b>
+  <span class="note" style="margin:0">数字 / 点状两种形态，位置和 iOS 主屏一致</span>
+  <span class="sp"></span>
+  <button id="theme" type="button">切到深色</button>
+</header>
+
+<section>
+  <h2>数字角标<span>1 / 9 / 12 / 99 / 100 → 自动变 99+</span></h2>
+  <p class="note">0 不显示：没消息还挂个红点，等于噪音。</p>
+  <div id="g-num"></div>
+</section>
+
+<section>
+  <h2>点状角标<span>只表示"有新东西"，不报数</span></h2>
+  <p class="note">给 true 或 "dot" 都行，出来是同一个正圆。</p>
+  <div id="g-dot"></div>
+</section>
+
+<section>
+  <h2>动态改<span>点图标 +1，走 setBadge，不重排整片</span></h2>
+  <p class="note">顺带验证一个坑：改完再拖拽排序，角标不能丢——因为它同时写回了数据清单。</p>
+  <div id="g-live"></div>
+</section>
+
+<section>
+  <h2>压在真实桌面图标上<span>就是 desk.html 上那批图标</span></h2>
+  <p class="note">浅深两色都看一遍：暗色下红角标和深色方块对比更强，亮色下靠那圈底色描边分家。</p>
+  <div id="g-desk"></div>
+</section>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/shell/icons.js"></script>
+<script>
+  var num = new YR.UI.icons('#g-num', {
+    items: [
+      { id: 'n1', text: '待办', char: '待', badge: 1 },
+      { id: 'n9', text: '消息', char: '消', badge: 9 },
+      { id: 'n12', text: '审批', char: '审', badge: 12 },
+      { id: 'n99', text: '公告', char: '公', badge: 99 },
+      { id: 'n100', text: '日志', char: '日', badge: 100 },
+      { id: 'n0', text: '空（0）', char: '空', badge: 0 }
+    ]
+  });
+
+  var dot = new YR.UI.icons('#g-dot', {
+    items: [
+      { id: 'd1', text: 'true', char: '真', badge: true },
+      { id: 'd2', text: '"dot"', char: '点', badge: 'dot' },
+      { id: 'd3', text: '无角标', char: '无' }
+    ]
+  });
+
+  var live = new YR.UI.icons('#g-live', {
+    items: [{ id: 'lv', text: '点我 +1', char: '加', badge: 0 }]
+  });
+  var lvCount = 0;
+  YR.UI.on(live.host, 'yr:pick', function (ev) {
+    if (ev.data.id !== 'lv') {
+      return;
+    }
+    lvCount += 1;
+    live.setBadge('lv', lvCount);
+  });
+
+  var desk = new YR.UI.icons('#g-desk', {
+    items: [
+      { id: 'k1', text: '订单台账', char: '单', badge: 7 },
+      { id: 'k2', text: '客户工作台', char: '客', badge: 'dot' },
+      { id: 'k3', text: '数据表格', char: '表' },
+      { id: 'k4', text: '对话框', char: '框', badge: 128 },
+      { id: 'k5', text: '经营看板', char: '看', badge: 3 }
+    ]
+  });
+
+  // 主题切换：走 skin 的 API（直接改 dataset 会和 skin 内部状态脱节，下次 init 就被盖回去）
+  var themeBtn = document.getElementById('theme');
+  var skin = YR.UI.skin;
+  if (location.search.indexOf('light') >= 0) {
+    skin.setTheme('light');
+  }
+  if (location.search.indexOf('dark') >= 0) {
+    skin.setTheme('dark');
+  }
+  themeBtn.textContent = skin.theme() === 'dark' ? '切到浅色' : '切到深色';
+  themeBtn.addEventListener('click', function () {
+    var next = skin.theme() === 'dark' ? 'light' : 'dark';
+    skin.setTheme(next);
+    this.textContent = next === 'dark' ? '切到浅色' : '切到深色';
+  });
+
+  // 让四个分区的列数跟着宽度走，别都挤成 3 列
+  [num, dot, live, desk].forEach(function (ic) {
+    ic.opts.portrait = 6;
+    ic.opts.landscape = 6;
+    ic._cols();
+  });
+</script>
+</body>
+</html>

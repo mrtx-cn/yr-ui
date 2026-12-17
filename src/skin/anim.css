@@ -5,6 +5,19 @@
  * 交互反馈（按压缩放、focus 描边、开关滑块位移）不属于本文件，它们留在控件 CSS 里，
  * 去掉会让手感变死（12.1 的反例）。
  * 因此本文件里的类都是"加不加都能用"的增强：没有它，元素直接以终局状态出现。
+ *
+ * ---------- 曲线口径：macOS，不是 Material ----------
+ * 苹果全程没有回弹（overshoot）。窗口、面板、菜单都是单向 ease-out，
+ * 靠"短、快、位移小"出质感。本文件不使用 scale 超过 1 的关键帧，
+ * 也不用 cubic-bezier(...) 里 y 大于 1 的曲线——那会做出果冻感，是安卓的味道。
+ * 时长分级沿用 --yr-motion-fast / --yr-motion-base：
+ * 进场用 base，出场用 fast（苹果惯例：关比开快一档）。
+ *
+ * ---------- fill-mode 口径 ----------
+ * 含 transform 的动画一律不写 fill-mode（默认 none）。
+ * 原因：animation 的优先级高于行内 style，若用 both / forwards 保持终帧，
+ * 会把元素上的 transform 锁成终帧值，之后拖拽窗口写 el.style.transform 就失效了。
+ * 纯 opacity 的动画（fade / breathe）可以 both，它不参与几何。
  */
 
 /* ---------- 入场：淡入 ---------- */
@@ -13,11 +26,10 @@
   to { opacity: 1; }
 }
 
-/* ---------- 入场：弹入（果冻感，Z104 pgJelly 的收敛版） ---------- */
+/* ---------- 入场：弹入（苹果式，无回弹；旧版 0.92→1.03→1 的果冻感已弃用） ---------- */
 @keyframes yr-anim-pop {
-  0% { opacity: 0; transform: scale(0.92); }
-  60% { opacity: 1; transform: scale(1.03); }
-  100% { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ---------- 提示：呼吸（让"有新东西"这件事被看见） ---------- */
@@ -26,23 +38,98 @@
   50% { opacity: 0.55; }
 }
 
+/* ---------- 窗口：进场 ----------
+   只有缩放 + 淡入，不带位移：方向感交给 transform-origin 说话。
+   缩放 0.92 而不是更小，是"张开"而不是"飞进来"——再小就成特效了。
+   展开中心由 shell.js 按"你点的那一下"写进 --yr-ox/--yr-oy（点窗口外就是负数/超过 100）。 */
+@keyframes yr-anim-win-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 出场动画一律不做。原因不是省代码，是契约：
+   shell.close() 之后节点必须立刻不在文档里，dialog.close() 之后必须立刻 hidden，
+   这是 win-test 两条断言守着的东西。为 120ms 的淡出把 DOM 拖住，
+   会让业务侧的 document 判断和"立刻重开同 id"踩到脏节点。 */
+
+/* ---------- 对话框面板：进场 ----------
+   幅度比窗口再小一档：它压在大遮罩上，晃大了会晕。 */
+@keyframes yr-anim-dlg-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- 遮罩：只淡，绝不缩放 ----------
+   遮罩一旦缩放，人眼会以为整页在动。 */
+@keyframes yr-anim-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------- 抽屉面板：进场（从右侧贴边滑入，整片位移，不缩放） ---------- */
+@keyframes yr-anim-drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+/* ---------- 菜单：展开 ----------
+   苹果菜单极快，位移只有一个半格。慢一点就显木。 */
+@keyframes yr-anim-menu-in {
+  from { opacity: 0; transform: translateY(calc(var(--yr-space-1) * -1.5)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ==================================================================
+ * 类绑定
+ * ================================================================== */
+
 .yr-anim-fade {
   animation: yr-anim-fade calc(var(--yr-motion-base) * 2) ease-out both;
 }
 
 .yr-anim-pop {
-  animation: yr-anim-pop calc(var(--yr-motion-base) * 3) cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation: yr-anim-pop calc(var(--yr-motion-base) * 2) var(--yr-motion-ease);
 }
 
 .yr-anim-breathe {
   animation: yr-anim-breathe calc(var(--yr-motion-base) * 12) ease-in-out infinite;
 }
 
+/* 窗口：进场。is-enter 由 shell.js 在 appendChild 后同帧挂上，
+   动画结束由 animationend 摘掉，不靠 fill-mode 留痕。
+   origin 只在进场这一段生效：is-enter 一摘，缩放中心回到默认，拖拽完全不受影响。 */
+.yr-win.is-enter {
+  animation: yr-anim-win-in var(--yr-motion-base) var(--yr-motion-ease);
+  transform-origin: var(--yr-ox, 50%) var(--yr-oy, 50%);
+}
+
+/* 对话框：进场。is-open 与 hidden=false 同帧，animation 仍从 from 帧起播。 */
+.yr-dlg.is-open .yr-dlg__panel {
+  animation: yr-anim-dlg-in var(--yr-motion-base) var(--yr-motion-ease);
+}
+
+/* 对话框：遮罩进场。只淡。 */
+.yr-dlg.is-open {
+  animation: yr-anim-mask-in var(--yr-motion-base) ease-out;
+}
+
+/* 菜单：展开。is-open 与 hidden=false 同帧。 */
+.yr-menu.is-open {
+  animation: yr-anim-menu-in var(--yr-motion-fast) ease-out;
+}
+
+/* 页签内容与 tooltip 故意不做动效：macOS 上这两处都是瞬切，
+   给 tooltip 加淡入反而会让它显得迟钝（鼠标划过去就出，划走就收）。 */
+
 /* 业务强制关（YR.UI.anim(false) 会给 html 挂 data-yr-anim="off"）：
    文件已经在页上了也要停住，不然"关掉了还在动"是最典型的假开关 */
 html[data-yr-anim="off"] .yr-anim-fade,
 html[data-yr-anim="off"] .yr-anim-pop,
-html[data-yr-anim="off"] .yr-anim-breathe {
+html[data-yr-anim="off"] .yr-anim-breathe,
+html[data-yr-anim="off"] .yr-win.is-enter,
+html[data-yr-anim="off"] .yr-dlg.is-open,
+html[data-yr-anim="off"] .yr-dlg.is-open .yr-dlg__panel,
+html[data-yr-anim="off"] .yr-menu.is-open {
   animation: none;
 }
 
@@ -51,7 +138,11 @@ html[data-yr-anim="off"] .yr-anim-breathe {
 @media (prefers-reduced-motion: reduce) {
   .yr-anim-fade,
   .yr-anim-pop,
-  .yr-anim-breathe {
+  .yr-anim-breathe,
+  .yr-win.is-enter,
+  .yr-dlg.is-open,
+  .yr-dlg.is-open .yr-dlg__panel,
+  .yr-menu.is-open {
     animation: none;
   }
 }

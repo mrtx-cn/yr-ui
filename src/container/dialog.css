@@ -19,13 +19,20 @@
   justify-content: center;
   padding: var(--yr-space-4);
   background: var(--yr-color-mask);
-  opacity: 0;
-  transition: opacity var(--yr-motion-base) var(--yr-motion-ease);
+  /* 苹果的模态遮罩是一层毛玻璃：底下的东西还看得出轮廓，但被压住。
+     半径给一格半（6px）；再大就把底下的形状糊成一片色块，看着反而更闷。 */
+  backdrop-filter: blur(calc(var(--yr-space-1) * 1.5));
 }
+
+/* 进/出场的动效不在这里：hidden 从 none 翻成 flex 的那一帧 transition 一律不播，
+   所以开合动画统一交给 anim.css 的 @keyframes（animation 同帧起播）。
+   本文件只保证"没有动效包时也能用"——元素直接以终局状态出现。 */
 
 .yr-dlg.is-bare {
   padding: 0;
   background: none;
+  /* 裸容器（只借定位与点外关闭）不糊底：它底下就是要看清的内容 */
+  backdrop-filter: none;
   pointer-events: none;
 }
 
@@ -37,10 +44,6 @@
 
 .yr-dlg.is-bare .yr-dlg__panel {
   pointer-events: auto;
-}
-
-.yr-dlg.is-open {
-  opacity: 1;
 }
 
 .yr-dlg__panel {
@@ -55,15 +58,9 @@
   box-shadow: var(--yr-shadow-3);
   color: var(--yr-color-fg);
   outline: none;
-  transform: scale(0.98);
-  transition: transform var(--yr-motion-base) var(--yr-motion-ease);
 }
 
-.yr-dlg.is-open .yr-dlg__panel {
-  transform: none;
-}
-
-/* 抽屉：右侧贴边、整高、只给左边圆角；动画走位移，与面板的缩放错开 */
+/* 抽屉：右侧贴边、整高、只给左边圆角；动效走位移，与居中面板的缩放错开 */
 .yr-dlg.is-drawer {
   justify-content: flex-end;
   padding: 0;
@@ -73,11 +70,6 @@
   width: calc(var(--yr-size-ctl-h) * 13);
   height: 100%;
   border-radius: var(--yr-radius-lg) 0 0 var(--yr-radius-lg);
-  transform: translateX(100%);
-}
-
-.yr-dlg.is-drawer.is-open .yr-dlg__panel {
-  transform: none;
 }
 
 .yr-dlg__head {
@@ -143,7 +135,9 @@
   color: var(--yr-color-fg);
   font: inherit;
   cursor: pointer;
-  transition: background var(--yr-motion-fast) var(--yr-motion-ease);
+  transition:
+    background var(--yr-motion-fast) var(--yr-motion-ease),
+    transform var(--yr-motion-fast) var(--yr-motion-ease);
 }
 
 .yr-dlg__btn:hover {
@@ -173,13 +167,6 @@ html.yr-dlg-lock body {
   overflow: hidden;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .yr-dlg,
-  .yr-dlg__panel {
-    transition: none;
-  }
-}
-
 /* 窄容器：面板占满可用宽度；抽屉在窄屏不改成底部弹出，省一套位移规则 */
 @media (max-width: 34em) {
   .yr-dlg {
@@ -191,12 +178,16 @@ html.yr-dlg-lock body {
   }
 }
 
-/* 触屏没有 hover：关窗与底部按钮按下要有反应 */
+/* 触屏没有 hover：关窗与底部按钮按下要有反应。
+   底部按钮用"压暗 + 轻微内缩"，不换底色——换底色会让实色的主按钮/危险按钮直接发白，
+   看着像被禁用了，反而不像"按下去了"。 */
 .yr-dlg__x:active {
   background: var(--yr-color-surface-2);
   color: var(--yr-color-fg);
 }
 
 .yr-dlg__btn:active {
-  background: var(--yr-color-surface-2);
+  filter: brightness(0.95);
+  transform: scale(0.97);
+  transition-duration: 0s;
 }

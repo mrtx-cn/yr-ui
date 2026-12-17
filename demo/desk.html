@@ -19,6 +19,7 @@
 </script>
 <link rel="stylesheet" href="../src/core/core.css">
 <link rel="stylesheet" href="../src/skin/skin.css">
+  <link rel="stylesheet" href="../src/skin/anim.css">
 <link rel="stylesheet" href="../src/form/input.css">
 <link rel="stylesheet" href="../src/form/combo.css">
 <link rel="stylesheet" href="../src/form/check.css">
@@ -35,6 +36,7 @@
 <link rel="stylesheet" href="../src/container/menu.css">
 <link rel="stylesheet" href="../src/container/dialog.css">
 <link rel="stylesheet" href="../src/container/tip.css">
+<link rel="stylesheet" href="../src/container/codeview.css">
 <link rel="stylesheet" href="../src/shell/icons.css">
 <link rel="stylesheet" href="../src/shell/pager.css">
 <link rel="stylesheet" href="../src/shell/shell.css">
@@ -84,10 +86,16 @@
     font-family: inherit;
     font-size: var(--yr-font-size-sm);
     cursor: pointer;
+    /* 按下立刻缩、松开才回弹：过渡给恢复用，:active 里时长压到 0（与窗口按钮同一套口径） */
+    transition: transform var(--yr-motion-fast) var(--yr-motion-ease);
   }
   #bar button:hover {
     border-color: var(--yr-color-accent);
     color: var(--yr-color-accent);
+  }
+  #bar button:active {
+    transform: scale(0.96);
+    transition-duration: 0s;
   }
   /* 桌面：图标铺底，窗口由 shell 挂上来盖在上面 */
   #desk {
@@ -136,10 +144,15 @@
     font-family: inherit;
     font-size: var(--yr-font-size-sm);
     cursor: pointer;
+    transition: transform var(--yr-motion-fast) var(--yr-motion-ease);
   }
   .demo-body .btn:hover {
     border-color: var(--yr-color-accent);
     color: var(--yr-color-accent);
+  }
+  .demo-body .btn:active {
+    transform: scale(0.96);
+    transition-duration: 0s;
   }
   /* 表格那几扇窗要撑满 */
   .demo-grid {
@@ -462,6 +475,7 @@
 <script src="../src/container/menu.js"></script>
 <script src="../src/container/dialog.js"></script>
 <script src="../src/container/tip.js"></script>
+<script src="../src/container/codeview.js"></script>
 <script src="../src/shell/icons.js"></script>
 <script src="../src/shell/pager.js"></script>
 <script src="../src/shell/shell.js"></script>
@@ -627,6 +641,7 @@
       pager: '../src/shell/pager.js', layout: '../src/container/layout.js', tabs: '../src/container/tabs.js',
       tree: '../src/container/tree.js', icons: '../src/shell/icons.js', dialog: '../src/container/dialog.js',
       menu: '../src/container/menu.js', tip: '../src/container/tip.js',
+  codeview: '../src/container/codeview.js',
       // 这两扇不是单个控件："客户台账"是整页示例，"三形态"是窗口本身
       customer: '../editor/demo.js', triple: '../src/shell/shell.js',
       // 样板应用：整页的东西，代码在 apps/ 自己那一个文件里
@@ -1607,11 +1622,13 @@
       return out;
     }
 
+    // 角标示范：四种形态各挂一个——数字、较大的数字、纯红点、显式 0（0 不显示）
+    var BADGE = { form: 3, grid: 12, dialog: 'dot', tip: 0 };
     var icons = new UI.icons('#icons', {
       landscape: 5,
       portrait: 3,
       items: ED.DESK.map(function (it) {
-        return { id: it.id, text: it.text, char: it.char };
+        return { id: it.id, text: it.text, char: it.char, badge: BADGE[it.id] };
       })
     });
     // 事件发在宿主元素上（点格子冒泡到 host），名字带 yr: 前缀，载荷挂在 detail.data 里

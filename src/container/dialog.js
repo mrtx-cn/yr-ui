@@ -323,6 +323,9 @@
     }
     this._open = false;
     this.el.classList.remove('is-open');
+    // 立刻 hidden：`close()` 之后对话框就"已隐藏"是对外契约，
+    // 而 display:none 一落，任何出场动画都会当场停住——所以出场动画不做，
+    // 只保留进场（进场才是"弹出有回应"的观感来源）。
     this.el.hidden = true;
     if (this.o.mask) {
       lock(-1);

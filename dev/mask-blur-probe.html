@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>遮罩毛玻璃 · 探针</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/container/dialog.css">
+<style>
+  body { margin: 0; font: 13px/1.7 ui-monospace, Consolas, monospace; }
+  /* 底下的内容要做成高对比条纹：遮罩糊没糊，一眼就能判 */
+  #bg {
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(45deg,
+      #e11 0 24px, #11e 24px 48px, #1a1 48px 72px, #ee1 72px 96px);
+  }
+  #out { position: fixed; left: 12px; bottom: 12px; z-index: 99999; color: #fff; background: #000a; padding: 8px 10px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div class="yr-dlg is-open" id="dlg">
+  <div class="yr-dlg__panel">
+    <div class="yr-dlg__body">遮罩底下的条纹应该糊成一片柔光，但仍看得出彩色走向。</div>
+    <div class="yr-dlg__foot">
+      <button class="yr-dlg__btn" type="button">取消</button>
+      <button class="yr-dlg__btn is-primary" type="button">确定</button>
+    </div>
+  </div>
+</div>
+<div id="out">运行中…</div>
+<script>
+  var out = document.getElementById('out');
+  try {
+    var dlg = document.getElementById('dlg');
+    // 对照实验：?noblur=1 时把毛玻璃关掉，用来判断"没变暗"是不是 backdrop-filter 拖累的整层合成
+    if (location.search.indexOf('noblur') >= 0) {
+      dlg.style.backdropFilter = 'none';
+    }
+    var cs = getComputedStyle(dlg);
+    out.textContent = 'backdrop-filter = ' + (cs.backdropFilter || cs.webkitBackdropFilter || '(空)')
+      + '\nbackground      = ' + cs.backgroundColor
+      + '\nopacity         = ' + cs.opacity;
+  } catch (e) {
+    out.textContent = 'THROW: ' + e.message;
+  }
+</script>
+</body>
+</html>

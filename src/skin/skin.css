@@ -25,6 +25,8 @@
   --yr-color-warn-weak: #fdf3e3;
   --yr-color-danger: #ce2525;
   --yr-color-danger-weak: #fdecec;
+  /* 红底上的字永远是白的：不跟 accent-fg 走，暗色主题下那个会翻成深色，压在红上就脏了 */
+  --yr-color-danger-fg: #ffffff;
   --yr-color-mask: rgba(15, 19, 27, 0.42);
   /* 纸永远是白的：暗色主题下打印预览的纸张也不跟着变，否则看着像印了黑纸 */
   --yr-print-paper: #ffffff;
@@ -49,6 +51,7 @@
   --yr-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans SC",
     "PingFang SC", "Microsoft YaHei", sans-serif;
   --yr-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --yr-font-size-xs: calc(10px * var(--fscale));
   --yr-font-size-sm: calc(12px * var(--fscale));
   --yr-font-size-base: calc(14px * var(--fscale));
   --yr-font-size-lg: calc(16px * var(--fscale));

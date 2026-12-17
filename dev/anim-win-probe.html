@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>窗口动效探针</title>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/shell/shell.css">
+<link rel="stylesheet" href="../src/skin/anim.css">
+<style>
+  body { margin: 0; font: 15px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; background: #0b0b0c; color: #e8e8ea; }
+  #stage { position: fixed; inset: 0 0 340px 0; background: #101014; }
+  #out { position: fixed; inset: auto 0 0 0; height: 340px; overflow: auto; padding: 14px 18px;
+         background: #17171a; border-top: 2px solid #333; white-space: pre-wrap; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="out">运行中…</div>
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/shell/shell.js"></script>
+<script>
+var out = document.getElementById('out');
+var lines = [];
+function log(s) {
+  lines.push(s);
+  out.textContent = lines.join('\n');
+}
+window.onerror = function (msg, src, line, col, err) {
+  out.textContent = 'ERROR: ' + msg + '\n' + (err && err.stack ? err.stack : '') + '\n@ ' + src + ':' + line;
+  return false;
+};
+
+try {
+  var UI = (window.YR && window.YR.UI) ? window.YR.UI : window.UI;
+  log('全局对象：YR=' + (typeof window.YR) + '  UI=' + (typeof UI));
+  log('UI.shell 类型 = ' + typeof UI.shell);
+  var stage = document.getElementById('stage');
+  var sh = new UI.shell(stage, { w: 440, h: 260, x: 40, y: 40, minW: 200, minH: 120 });
+  var win = sh.open({ id: 'probe', title: '探针窗口', url: 'about:blank' });
+  log('开窗成功，win.el = ' + (win && win.el ? '有' : '无'));
+
+  function snap(tag) {
+    var cs = getComputedStyle(win.el);
+    log(tag
+      + '\n   opacity       = ' + cs.opacity
+      + '\n   transform     = ' + cs.transform
+      + '\n   animationName = ' + cs.animationName
+      + '\n   class         = "' + win.el.className + '"');
+  }
+
+  snap('[0ms] 开窗瞬间');
+  setTimeout(function () { snap('[600ms] 动画应已播完'); }, 600);
+  setTimeout(function () {
+    sh.close('probe');
+    setTimeout(function () {
+      var el = document.querySelector('.yr-win');
+      log('[关窗+60ms] 节点：' + (el ? '还在，class="' + el.className + '"（出场动画中）' : '已摘'));
+    }, 60);
+  }, 1400);
+  setTimeout(function () {
+    var el = document.querySelector('.yr-win');
+    log('[关窗+600ms] 节点：' + (el ? '没摘 ← 卡住' : '已摘 ✓'));
+  }, 2000);
+} catch (e) {
+  out.textContent = 'THROW: ' + e.message + '\n' + (e.stack || '');
+}
+</script>
+</body>
+</html>

@@ -110,6 +110,11 @@
   font: inherit;
   line-height: 1;
   cursor: pointer;
+  /* 按下要"立刻"，松开才回弹：过渡留给恢复用，:active 里把时长压到 0（见下方） */
+  transition:
+    background var(--yr-motion-fast) var(--yr-motion-ease),
+    color var(--yr-motion-fast) var(--yr-motion-ease),
+    transform var(--yr-motion-fast) var(--yr-motion-ease);
 }
 
 .yr-win__btn:hover {
@@ -289,13 +294,18 @@
   font-size: var(--yr-font-size-lg);
 }
 
-/* 触屏没有 hover：窗口控件按下去必须看得见——手机上这是唯一能点的地方 */
+/* 触屏没有 hover：窗口控件按下去必须看得见——手机上这是唯一能点的地方。
+   标题栏按钮本来就小（二十来像素），缩放要给到 0.9 才看得出被按下去。 */
 .yr-win__btn:active {
   background: var(--yr-color-accent-weak);
   color: var(--yr-color-accent);
+  transform: scale(0.9);
+  transition-duration: 0s;
 }
 
 .yr-win__btn[data-act="close"]:active {
   background: var(--yr-color-danger-weak);
   color: var(--yr-color-danger);
+  transform: scale(0.9);
+  transition-duration: 0s;
 }
