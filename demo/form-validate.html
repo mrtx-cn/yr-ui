@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 活样本 — 表单验证（正则写法在这里）</title>
+<script>
+  // 主题在样式表之前定，避免先亮后暗闪一下（与 demo\ 其他页同一套做法）
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../src/core/core.css">
+<link rel="stylesheet" href="../src/skin/skin.css">
+<link rel="stylesheet" href="../src/form/input.css">
+<link rel="stylesheet" href="../src/form/date.css">
+<link rel="stylesheet" href="../src/form/form.css">
+<style>
+  /* 这一页是给人的样本页，样式写死没关系 */
+  body {
+    margin: 0;
+    padding: var(--yr-space-4);
+    font-size: 15px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: var(--yr-space-3);
+    margin-block-end: var(--yr-space-4);
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+  }
+  .dim {
+    color: var(--yr-color-fg-weak);
+    font-size: 14px;
+  }
+  .grow {
+    flex: 1;
+  }
+  /* 左真表单、右源码：一行两栏，窄屏自动堆 */
+  .two {
+    display: grid;
+    grid-template-columns: minmax(400px, 1fr) minmax(420px, 1fr);
+    gap: var(--yr-space-4);
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .two {
+      grid-template-columns: 1fr;
+    }
+  }
+  .pane {
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-md);
+    padding: var(--yr-space-3);
+    background: var(--yr-color-bg-weak);
+  }
+  .pane h2 {
+    margin: 0 0 var(--yr-space-2);
+    font-size: 16px;
+  }
+  .pane p {
+    margin: 0 0 var(--yr-space-2);
+    color: var(--yr-color-fg-weak);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .bar {
+    display: flex;
+    gap: var(--yr-space-2);
+    margin-block-start: var(--yr-space-3);
+    flex-wrap: wrap;
+  }
+  #say {
+    min-block-size: 1.4em;
+    margin-block-start: var(--yr-space-2);
+    font-size: 14px;
+    color: var(--yr-color-brand-strong);
+  }
+  #say.bad {
+    color: var(--yr-color-danger);
+  }
+  /* 规则源码：等宽 14px，一行一句，方便对着左边看 */
+  #src {
+    margin: 0 0 var(--yr-space-2);
+    padding: var(--yr-space-3);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-bg);
+    border: 1px solid var(--yr-color-line);
+    font: 14px/1.75 ui-monospace, Consolas, "Cascadia Mono", monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-block-size: 74vh;
+    overflow: auto;
+  }
+  #src b {
+    color: var(--yr-color-brand);
+    font-weight: 600;
+  }
+  #src i {
+    color: var(--yr-color-fg-weak);
+    font-style: normal;
+  }
+  .tip {
+    margin: var(--yr-space-2) 0 0;
+    padding-inline-start: 1.2em;
+    color: var(--yr-color-fg-weak);
+    font-size: 14px;
+    line-height: 1.8;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>表单验证</h1>
+  <span class="dim">规则写在哪、正则怎么给、错了怎么指回字段 —— 全在这一页</span>
+  <span class="grow"></span>
+  <button type="button" id="b-theme" class="yr-btn yr-btn--sm">切主题</button>
+</header>
+
+<div class="two">
+
+  <section class="pane">
+    <h2>① 真表单，真校验</h2>
+    <p>四个按钮随便点：提交会逐条跑规则，错的字段自己标红、下面写原因，顶上还给一条汇总，点汇总能跳回去。</p>
+    <div id="box">
+      <div id="c-cust" data-field="cust"></div>
+      <div id="c-phone" data-field="phone"></div>
+      <div id="c-mail" data-field="mail"></div>
+      <div id="c-uscc" data-field="uscc"></div>
+      <div id="c-money" data-field="money"></div>
+      <div id="c-money2" data-field="money2"></div>
+      <div id="c-day" data-field="day"></div>
+    </div>
+    <div class="bar">
+      <button type="button" id="b-go" class="yr-btn yr-btn--sm yr-btn--brand">提交校验</button>
+      <button type="button" id="b-bad" class="yr-btn yr-btn--sm">填一份坏的</button>
+      <button type="button" id="b-good" class="yr-btn yr-btn--sm">填一份好的</button>
+      <button type="button" id="b-clear" class="yr-btn yr-btn--sm">清空</button>
+    </div>
+    <div id="say"></div>
+  </section>
+
+  <section class="pane">
+    <h2>② 这些规则长什么样</h2>
+    <p>下面这段<strong>不是手抄的</strong>：页面运行时把左边真正在跑的那些函数逐个打印出来，所以两边永远不会对不上。</p>
+    <pre id="src"></pre>
+    <button type="button" id="b-copy" class="yr-btn yr-btn--sm">复制规则代码</button>
+    <ul class="tip">
+      <li>规则就是一个普通函数：<code>(值, 整表值) =&gt; 文案</code>。返回 <code>''</code> 表示过，返回一句话表示不过 —— 那句话会原样显示在字段下面。</li>
+      <li><strong>没有 <code>pattern</code> 这种配置项</strong>。要正则就自己写在函数里
+        （下面 <code>like(正则, 错文案)</code> 干的就是这件事），这样文案、空值放行、trim 都能自己定。</li>
+      <li>一个字段可以给一个函数，也可以给<strong>数组</strong>（如 <code>[必填, 格式]</code>）：按顺序跑，第一个不过就停，后面的不再跑。</li>
+    </ul>
+  </section>
+
+</div>
+
+<script src="../src/core/core.js"></script>
+<script src="../src/core/util.js"></script>
+<script src="../src/skin/skin.js"></script>
+<script src="../src/form/input.js"></script>
+<script src="../src/form/date.js"></script>
+<script src="../src/form/form.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var UI = YR.UI;
+
+  // ---------------------------------------------------------------------
+  // 一、两条可复用的规则工厂。凡是"必填"和"套正则"都用它们，别每个字段重写一遍。
+  // ---------------------------------------------------------------------
+
+  /**
+   * 必填。只管有没有值，不管格式。
+   * @param {string} name 字段名，用来拼文案
+   * @returns {Function} 规则函数
+   */
+  function need(name) {
+    var fn = function (v) {
+      var s = String(v == null ? '' : v).trim();
+      return s ? '' : '请填' + name;
+    };
+    // 记下"这个函数是怎么造出来的"。右边展示要用：闭包里那个 name 打印出来是裸变量，
+    // 不标一句来源，看的人会以为它没定义。
+    fn.why = 'need(' + JSON.stringify(name) + ')';
+    return fn;
+  }
+
+  /**
+   * 套正则。空值直接放行 —— 必填交给 need 管，两件事分开写才不会互相盖。
+   * @param {RegExp} re 正则
+   * @param {string} msg 不过时的文案
+   * @returns {Function} 规则函数
+   */
+  function like(re, msg) {
+    var fn = function (v) {
+      var s = String(v == null ? '' : v).trim();
+      if (!s) {
+        return '';
+      }
+      return re.test(s) ? '' : msg;
+    };
+    fn.why = 'like(' + String(re) + ', ' + JSON.stringify(msg) + ')';
+    return fn;
+  }
+
+  // ---------------------------------------------------------------------
+  // 二、字段规则表。键 = data-field 的值，值 = 规则函数或函数数组。
+  // ---------------------------------------------------------------------
+
+  var RULES = {
+
+    // 客户名：必填 + 2~20 个字。`.` 不计换行，正好用来卡长度
+    cust: [need('客户名'), like(/^.{2,20}$/, '2 到 20 个字')],
+
+    // 手机号：中国大陆 11 位，1 开头，第二位 3~9
+    phone: [need('手机号'), like(/^1[3-9]\d{9}$/, '要 11 位数字，1 开头')],
+
+    // 邮箱：给一个够用又不至于把人挡在外面的写法
+    mail: [like(/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/, '邮箱格式不对，例如 a@b.com')],
+
+    // 统一社会信用代码：18 位。字符集按 GB 32100 去了 I O S V Z
+    uscc: [
+      need('信用代码'),
+      like(/^[0-9A-HJ-NPQRTUWXY]{2}\d{6}[0-9A-HJ-NPQRTUWXY]{10}$/, '18 位，数字加字母，不含 I O S V Z')
+    ],
+
+    // 金额：先卡"最多两位小数"，再卡"要大于 0"。两条各说各的，用户知道错在哪
+    money: [
+      need('金额'),
+      like(/^\d+(\.\d{1,2})?$/, '只能填数字，最多两位小数'),
+      function (v) {
+        return Number(v) > 0 ? '' : '要大于 0';
+      }
+    ],
+
+    // 二次确认：跨字段比对。第二个参数就是整表的值
+    money2: [
+      function (v, all) {
+        var a = String(v == null ? '' : v).trim();
+        if (!a) {
+          return '请再填一次金额';
+        }
+        return a === String(all.money == null ? '' : all.money).trim() ? '' : '两次金额不一致';
+      }
+    ],
+
+    // 日期：必填就够，范围约束示意在下面注释里
+    day: [need('签约日期')]
+  };
+
+  // ---------------------------------------------------------------------
+  // 三、把控件和表单挂起来。字段靠 data-field 认，不用手写登记表。
+  // ---------------------------------------------------------------------
+
+  var cust = new UI.input('#c-cust', { placeholder: '宜昌亚荣' });
+  var phone = new UI.input('#c-phone', { placeholder: '13800000000' });
+  var mail = new UI.input('#c-mail', { placeholder: 'a@b.com（可以不填）' });
+  var uscc = new UI.input('#c-uscc', { placeholder: '91420500MA48888888' });
+  var money = new UI.input('#c-money', { placeholder: '12800.00' });
+  var money2 = new UI.input('#c-money2', { placeholder: '再填一次' });
+  var day = new UI.date('#c-day', { placeholder: '选签约日期' });
+
+  var form = new UI.form('#box', {
+    labels: {
+      cust: '客户名',
+      phone: '手机号',
+      mail: '邮箱',
+      uscc: '信用代码',
+      money: '金额',
+      money2: '核对金额',
+      day: '签约日期'
+    },
+    labelWidth: 84,
+    summary: true,
+    rules: RULES
+  });
+
+  var say = document.getElementById('say');
+
+  /**
+   * 状态行说一句话。
+   * @param {string} msg 文案
+   * @param {boolean} [bad] 是不是坏消息
+   * @returns {void}
+   */
+  function note(msg, bad) {
+    say.textContent = msg;
+    say.classList.toggle('bad', !!bad);
+  }
+
+  document.getElementById('b-go').addEventListener('click', function () {
+    var r = form.submit();
+    if (r.ok) {
+      note('全过。真实项目里这时候再发请求：form.on("submit", ...) 里发。');
+      return;
+    }
+    note('有 ' + r.errors.length + ' 处要改，已经跳到第一个了：' + r.errors[0].label + ' — ' + r.errors[0].msg, true);
+  });
+
+  document.getElementById('b-bad').addEventListener('click', function () {
+    form.setValues({
+      cust: '王',
+      phone: '1380000',
+      mail: 'wang@',
+      uscc: '91420500MA4888',
+      money: '12.345',
+      money2: '12.34',
+      day: '2026-12-14'
+    });
+    var r = form.validate();
+    note(r.ok ? '居然全过了（不该发生）' : '七个字段里错了 ' + r.errors.length + ' 个，逐条看左边红字。', true);
+  });
+
+  document.getElementById('b-good').addEventListener('click', function () {
+    form.setValues({
+      cust: '宜昌亚荣软件开发有限公司',
+      phone: '13872686288',
+      mail: 'ygl@mrtx.cn',
+      uscc: '91420500MA48888888',
+      money: '12800.00',
+      money2: '12800.00',
+      day: '2026-12-14'
+    });
+    var r = form.validate();
+    note(r.ok ? '七个字段全过，可以提交。' : '不该有错，检查一下规则表。', !r.ok);
+  });
+
+  document.getElementById('b-clear').addEventListener('click', function () {
+    form.setValues({ cust: '', phone: '', mail: '', uscc: '', money: '', money2: '', day: '' });
+    form.clearErrors();
+    note('清空了，错误提示也一并收起。');
+  });
+
+  // ---------------------------------------------------------------------
+  // 四、把真实在跑的规则打印到右边。用 toString，不做第二份拷贝。
+  // ---------------------------------------------------------------------
+
+  /**
+   * 把函数体压成"给人看"的一段：去掉最外层多余的空白，保留缩进。
+   * @param {Function} fn 函数
+   * @returns {string} 文本
+   */
+  function text(fn) {
+    return String(fn)
+      .replace(/^function\s*/, 'function ')
+      .replace(/\n\s*\}$/, '\n}')
+      .trim();
+  }
+
+  /**
+   * 把一条规则（函数或函数数组）渲染成可读文本。
+   * @param {Function|Array} r 规则
+   * @returns {string} 文本
+   */
+  function dump(r) {
+    var list = Array.isArray(r) ? r : [r];
+    return list.map(function (fn, i) {
+      var head = '    // 第 ' + (i + 1) + ' 条';
+      if (fn.why) {
+        head += '，由 ' + fn.why + ' 生成，展开就是下面这个';
+      }
+      var body = text(fn).replace(/^/gm, '    ');
+      var tail = i < list.length - 1 ? ',' : '';
+      return head + '\n' + body + tail;
+    }).join('\n');
+  }
+
+  /**
+   * 生成右侧整段源码。
+   * @returns {string} 文本
+   */
+  function buildSrc() {
+    var out = [];
+    var keys = Object.keys(RULES);
+    out.push('<b>// 一、字段规则表：键要和 DOM 上的 data-field 对上</b>');
+    out.push('<b>//     每条返回空串＝过，返回一句话＝不过（那句话会显示在字段下面）</b>');
+    out.push('var RULES = {');
+    keys.forEach(function (k, i) {
+      out.push('');
+      out.push('  <b>' + k + '</b>: [');
+      out.push(dump(RULES[k]));
+      out.push('  ]' + (i === keys.length - 1 ? '' : ','));
+    });
+    out.push('};');
+    out.push('');
+    out.push('<b>// 二、两个工厂的实现。need 管有没有值，like 管格式对不对。</b>');
+    out.push('<b>//     分开写的好处：必填和格式各报各的，用户一眼知道错在哪一步。</b>');
+    out.push(text(need));
+    out.push('');
+    out.push(text(like));
+    out.push('');
+    out.push('<b>// 三、挂到表单上，剩下的事框架干</b>');
+    out.push('var form = new UI.form(\'#box\', {');
+    out.push('  labels: { cust: \'客户名\', phone: \'手机号\', /* … */ },');
+    out.push('  rules: RULES');
+    out.push('});');
+    out.push('');
+    out.push('<b>// 四、校验 / 提交。validate 只校验，submit 校验通过才发 submit 事件</b>');
+    out.push('var r = form.validate();        <i>// { ok, errors, first }</i>');
+    out.push('if (!r.ok) {');
+    out.push('  form.focusKey(r.first.key);   <i>// 跳到第一个错项</i>');
+    out.push('}');
+    out.push('form.on(\'submit\', function (e) { <i>// e.detail.values 是整表值</i>');
+    out.push('  YR.UI.net.post(\'/save\', e.detail.values);');
+    out.push('});');
+    return out.join('\n');
+  }
+
+  document.getElementById('src').innerHTML = buildSrc();
+
+  document.getElementById('b-copy').addEventListener('click', function () {
+    var plain = document.getElementById('src').textContent;
+    var done = function () {
+      note('规则代码已复制到剪贴板。');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(plain).then(done, function () {
+        note('复制被浏览器拦了，手动选中右边那段吧。', true);
+      });
+      return;
+    }
+    note('这个壳没有剪贴板接口，手动选中右边那段吧。', true);
+  });
+
+  document.getElementById('b-theme').addEventListener('click', function () {
+    var dark = document.documentElement.dataset.yrTheme !== 'dark';
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+    try {
+      localStorage.setItem('yr-theme', dark ? 'dark' : 'light');
+    } catch (e) {
+      // 存不了就算了，切还是切
+    }
+  });
+
+  // 给截图 / 自检用：?fill=bad|good 直接摆好状态
+  var q = new URLSearchParams(location.search);
+  var pre = q.get('fill');
+  if (pre === 'bad') {
+    document.getElementById('b-bad').click();
+  } else if (pre === 'good') {
+    document.getElementById('b-good').click();
+  }
+})();
+</script>
+</body>
+</html>
