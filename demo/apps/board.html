@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>样板 · 经营看板</title>
+<script>
+  // 主题先定，免得先亮后暗闪一下
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../../src/core/core.css">
+<link rel="stylesheet" href="../../src/skin/skin.css">
+<link rel="stylesheet" href="../../src/container/tip.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="app__hd">
+    <div>
+      <p class="app__brand">宜昌亚荣 · 演示系统</p>
+      <h1 class="app__title">经营看板</h1>
+    </div>
+    <p class="app__sub">
+      老板一周只看这一屏：今年做了多少、钱从哪儿来、谁在买、卡在哪一步。
+      图是现画的 SVG，不引图表库，换主题颜色跟着走。
+    </p>
+    <div class="app__ops">
+      <button type="button" class="btn" id="bTrend">看笔数</button>
+      <button type="button" class="btn" id="bOrder">去订单台账</button>
+    </div>
+  </header>
+
+  <div class="kpi" id="kpi"></div>
+
+  <div class="board">
+    <section class="card board__wide" id="cTrend">
+      <div class="card__hd">
+        成交趋势
+        <span class="app__sp"></span>
+        <span id="trendSum">—</span>
+      </div>
+      <div class="card__bd" id="trend"></div>
+    </section>
+
+    <section class="card" id="cPie">
+      <div class="card__hd">
+        订单状态
+        <span class="app__sp"></span>
+        <span>共 0 单</span>
+      </div>
+      <div class="card__bd card__bd--mid" id="pie"></div>
+    </section>
+
+    <section class="card" id="cRank">
+      <div class="card__hd">
+        客户排行
+        <span class="app__sp"></span>
+        <span>按成交额</span>
+      </div>
+      <div class="card__bd" id="rank"></div>
+    </section>
+
+    <section class="card board__wide" id="cLast">
+      <div class="card__hd">
+        最近订单
+        <span class="app__sp"></span>
+        <span>点一行看提示</span>
+      </div>
+      <div class="card__bd card__bd--flush" id="last"></div>
+    </section>
+  </div>
+
+  <footer class="app__ft">
+    <span>数据是内置演示数据，接口一接就能换成真的</span>
+    <span class="app__sp"></span>
+    <span>图、卡、表全部零依赖自绘</span>
+  </footer>
+</div>
+
+<div class="chk" id="chk" hidden>
+  <h3>本页自检</h3>
+  <ul id="chkList"></ul>
+</div>
+
+<script src="../../src/core/core.js"></script>
+<script src="../../src/core/util.js"></script>
+<script src="../../src/skin/skin.js"></script>
+<script src="../../src/container/tip.js"></script>
+<script src="board.js"></script>
+</body>
+</html>

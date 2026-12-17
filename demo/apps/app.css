@@ -371,3 +371,407 @@ body {
 .pane-box {
   block-size: 100%;
 }
+
+/* ==========================================================================
+ * 视觉层
+ * 骨架让人"能用"，这一层让人"愿意用"：一屏开头四个数、图、排行、头像块。
+ * 客户看演示只给几十秒，先看到"这系统懂业务"，才会去点第二下。
+ * ========================================================================== */
+
+/* KPI 条：四张卡横排，数字给足字号，其余一律弱化 */
+.kpi {
+  display: flex;
+  gap: var(--yr-space-3);
+  padding: 0 var(--yr-space-5) var(--yr-space-4);
+  background: var(--yr-color-surface);
+  border-block-end: 1px solid var(--yr-color-line);
+}
+
+.kpi__c {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding: 12px 14px 12px 17px;
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  overflow: hidden;
+}
+
+/* 左侧一条 3px 亮边：比整块描边克制，颜色只说这一格管什么事 */
+.kpi__c::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  background: var(--yr-color-accent);
+}
+
+.kpi__c--ok::before {
+  background: var(--yr-color-ok);
+}
+
+.kpi__c--warn::before {
+  background: var(--yr-color-warn);
+}
+
+.kpi__c--void::before {
+  background: var(--yr-color-line-strong);
+}
+
+.kpi__k {
+  margin: 0 0 6px;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+}
+
+.kpi__v {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--yr-color-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi__u {
+  margin-inline-start: 4px;
+  font-size: var(--yr-font-size-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--yr-color-fg-weak);
+}
+
+.kpi__d {
+  margin: 8px 0 0;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+}
+
+/* 双色占比条：一条里说清两件事，比画饼图省地方 */
+.kpi__bar {
+  display: flex;
+  block-size: 6px;
+  margin-block-start: 9px;
+  background: var(--yr-color-surface-2);
+  border-radius: var(--yr-radius-pill);
+  overflow: hidden;
+}
+
+.kpi__bar i {
+  display: block;
+  block-size: 100%;
+}
+
+/* 紧凑版：台账页面上头还有查询条和表格，KPI 只好收成一行——
+   表格要给够高度，不然 15 行挤到分页条底下去了 */
+.kpi--tight .kpi__c {
+  padding: 9px 12px 9px 15px;
+}
+
+.kpi--tight .kpi__k {
+  margin-block-end: 3px;
+}
+
+.kpi--tight .kpi__v {
+  font-size: 23px;
+}
+
+.kpi--tight .kpi__d {
+  display: none;
+}
+
+.kpi--tight .kpi__bar {
+  margin-block-start: 7px;
+}
+
+/* 看板：左宽右窄两栏；行高按内容算，整块竖向滚动，别把图压扁 */
+.board {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1.5fr 1fr;
+  align-content: start;
+  gap: var(--yr-space-3);
+  min-block-size: 0;
+  padding: var(--yr-space-4) var(--yr-space-5) var(--yr-space-5);
+  overflow: auto;
+}
+
+.board__wide {
+  grid-column: 1 / -1;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  overflow: hidden;
+}
+
+.card__hd {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+  padding: 10px var(--yr-space-3);
+  font-size: var(--yr-font-size-sm);
+  font-weight: 600;
+  color: var(--yr-color-fg-weak);
+  border-block-end: 1px solid var(--yr-color-line);
+}
+
+.card__hd .app__sp {
+  flex: 1;
+}
+
+.card__bd {
+  flex: 1;
+  min-block-size: 0;
+  padding: var(--yr-space-3);
+  overflow: auto;
+}
+
+.card__bd--flush {
+  padding: 0;
+}
+
+/* 内容比同排的邻居矮时，居中摆着，别顶在上面留一大块空 */
+.card__bd--mid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 图：SVG 自绘，不引图表库（示例页为看一眼图不背 300KB 依赖）。
+   viewBox 由 JS 按实际宽度算成 1:1，这里只管显示成块 */
+.chart {
+  display: block;
+}
+
+/* 排行：名次、条、数，三列对齐，条长即份额 */
+.rank {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.rank__r {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 78px;
+  align-items: center;
+  gap: var(--yr-space-2);
+  font-size: var(--yr-font-size-sm);
+}
+
+.rank__n {
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--yr-color-fg-weak);
+  background: var(--yr-color-surface-2);
+  border-radius: var(--yr-radius-pill);
+}
+
+.rank__r:nth-child(1) .rank__n {
+  color: var(--yr-color-accent-fg);
+  background: var(--yr-color-accent);
+}
+
+.rank__m {
+  min-inline-size: 0;
+}
+
+.rank__t {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank__bar {
+  position: relative;
+  block-size: 6px;
+  margin-block-start: 5px;
+  background: var(--yr-color-surface-2);
+  border-radius: var(--yr-radius-pill);
+  overflow: hidden;
+}
+
+.rank__bar i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-color-accent);
+}
+
+.rank__v {
+  text-align: end;
+  color: var(--yr-color-fg-weak);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 紧凑表：看板里的明细就用它，比 grid 控件轻，也不抢主表的戏 */
+.mini {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--yr-font-size-sm);
+}
+
+.mini th,
+.mini td {
+  padding: 8px 10px;
+  text-align: start;
+  white-space: nowrap;
+  border-block-end: 1px solid var(--yr-color-line);
+}
+
+.mini th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  font-weight: 600;
+  color: var(--yr-color-fg-weak);
+  background: var(--yr-color-surface-2);
+}
+
+.mini tbody tr:hover td {
+  background: var(--yr-color-surface-2);
+}
+
+.mini .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini .mono {
+  font-family: var(--yr-font-mono);
+  color: var(--yr-color-fg-weak);
+}
+
+/* 主体块：客户档案顶上那块"这是谁"，有头像有等级，比一行标题有分量 */
+.ent {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-3);
+  padding: var(--yr-space-3);
+  background: var(--yr-color-surface-2);
+  border-block-end: 1px solid var(--yr-color-line);
+}
+
+.ent__av {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 46px;
+  block-size: 46px;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--yr-color-accent-fg);
+  background: var(--yr-color-accent);
+  border-radius: var(--yr-radius-md);
+}
+
+.ent__m {
+  min-inline-size: 0;
+}
+
+.ent__n {
+  margin: 0;
+  font-size: var(--yr-font-size-lg);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ent__s {
+  margin: 3px 0 0;
+  font-size: var(--yr-font-size-sm);
+  color: var(--yr-color-fg-weak);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 图例：色块 + 名称 + 数值，环图旁边一列 */
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: var(--yr-font-size-sm);
+}
+
+.legend__r {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-2);
+}
+
+.legend__d {
+  flex: 0 0 auto;
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 3px;
+}
+
+.legend__t {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--yr-color-fg-weak);
+}
+
+.legend__v {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 图与图例并排 */
+.split {
+  display: flex;
+  align-items: center;
+  gap: var(--yr-space-4);
+}
+
+.split > :first-child {
+  flex: 0 0 auto;
+}
+
+.split > :last-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* 客户抬头的头像按等级换色：A 亮蓝最扎眼，B 绿，C 退成灰底描边 */
+.ent__av--a {
+  background: var(--yr-color-accent);
+  color: var(--yr-color-accent-fg);
+}
+
+.ent__av--b {
+  background: var(--yr-color-ok);
+  color: #fff;
+}
+
+.ent__av--c {
+  color: var(--yr-color-fg-weak);
+  background: var(--yr-color-surface);
+  border: 1px solid var(--yr-color-line-strong);
+}
+
+/* 状态下拉的等级胶囊（表单里同款，跟表格里的 tag 对齐） */
+.ent__tag {
+  flex: 0 0 auto;
+  padding: 2px 9px;
+  font-size: var(--yr-font-size-sm);
+  font-weight: 600;
+  border-radius: var(--yr-radius-pill);
+  color: var(--yr-color-accent);
+  background: var(--yr-color-accent-weak);
+}

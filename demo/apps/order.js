@@ -247,7 +247,9 @@
       height: '100%',
       selectable: 'multi',
       rowHeight: 36,
-      paging: { size: 15, sizes: [15, 30, 50] },
+      // 12 一页：上头有 KPI 和查询条，桌面窗（1160×770）也放得下，
+      // 不会让第 13 行钻到分页条底下
+      paging: { size: 12, sizes: [12, 24, 48] },
       columns: [
         { field: 'code', title: '单号', width: 138, frozen: 'left' },
         { field: 'at', title: '下单日期', width: 112, formatter: day },
@@ -292,7 +294,111 @@
       paint();
     });
     grid.on('select', paint);
-    grid.on('dataLoaded', paint);
+    grid.on('dataLoaded', function () {
+      paint();
+      paintKpi();
+    });
+
+    /**
+     * KPI 条：跟当前条件走。查完先看"多少单、多少钱、卡在哪儿"，
+     * 再看行——这是老板和业务员看台账的顺序，反过来就得自己数。
+     * @returns {void}
+     */
+    function paintKpi() {
+      var all = list(Q);
+      var n = all.length;
+      var sum = 0;
+      var wait = 0;
+      var done = 0;
+      var i;
+      for (i = 0; i < n; i++) {
+        sum += all[i].amount;
+        if (all[i].status === '待审核') {
+          wait++;
+        }
+        if (all[i].status === '已发货') {
+          done++;
+        }
+      }
+      var box = document.getElementById('kpi');
+      box.textContent = '';
+
+      var cards = [
+        {
+          k: '当前条件下',
+          v: String(n),
+          u: '笔',
+          d: '全部 ' + DB.length + ' 单里的这一批',
+          t: 'accent'
+        },
+        {
+          k: '金额合计',
+          v: '¥ ' + (Math.round(sum / 1000) / 10),
+          u: '万',
+          d: n ? '平均单值 ¥ ' + (Math.round(sum / n / 100) / 100) + ' 万' : '没有命中',
+          t: 'void'
+        },
+        {
+          k: '待审核 · ' + (n ? Math.round((wait / n) * 1000) / 10 + '%' : '—'),
+          v: String(wait),
+          u: '笔',
+          d: n ? '占 ' + Math.round((wait / n) * 1000) / 10 + '% · 该催了' : '—',
+          t: 'warn'
+        },
+        {
+          k: '已发货 · ' + (n ? Math.round((done / n) * 1000) / 10 + '%' : '—'),
+          v: String(done),
+          u: '笔',
+          d: n ? '已发 ' + Math.round((done / n) * 1000) / 10 + '%' : '—',
+          t: 'ok',
+          bar: n ? [
+            { w: (done / n) * 100, col: 'var(--yr-color-ok)' },
+            { w: (wait / n) * 100, col: 'var(--yr-color-warn)' }
+          ] : []
+        }
+      ];
+
+      cards.forEach(function (x) {
+        var card = document.createElement('div');
+        card.className = 'kpi__c kpi__c--' + x.t;
+
+        var k = document.createElement('p');
+        k.className = 'kpi__k';
+        k.textContent = x.k;
+
+        var v = document.createElement('p');
+        v.className = 'kpi__v';
+        v.textContent = x.v;
+        if (x.u) {
+          var u = document.createElement('span');
+          u.className = 'kpi__u';
+          u.textContent = x.u;
+          v.appendChild(u);
+        }
+
+        var d = document.createElement('p');
+        d.className = 'kpi__d';
+        d.textContent = x.d;
+
+        card.appendChild(k);
+        card.appendChild(v);
+        card.appendChild(d);
+
+        if (x.bar && x.bar.length) {
+          var bar = document.createElement('div');
+          bar.className = 'kpi__bar';
+          x.bar.forEach(function (b) {
+            var seg = document.createElement('i');
+            seg.style.inlineSize = b.w + '%';
+            seg.style.background = b.col;
+            bar.appendChild(seg);
+          });
+          card.appendChild(bar);
+        }
+
+        box.appendChild(card);
+      });
+    }
 
     /**
      * 点查询：把控件值搬进条件，回到第一页重取。
@@ -511,7 +617,9 @@
       return r ? r.textContent.slice(0, 40) : '';
     };
 
-    add('首屏真画出 15 行', drawn() === 15, drawn() + ' 行');
+    // 行数不写死：grid 按可视高度裁行，窗口一大一小画的就不一样。
+    // 这条只认"真渲染出了成片的行"，别把判据绑到某个窗口尺寸上
+    add('首屏真画出成片的行', drawn() >= 10, drawn() + ' 行');
     add('总数认得出 260 条', grid.getTotal() === 260, grid.getTotal());
     add('查询区三个条件都在', ['qKw', 'qSt', 'qDate'].filter(function (id) {
       return !!doc.getElementById(id);
@@ -523,7 +631,7 @@
     Promise.resolve(step).then(function () {
       return wait(340);
     }).then(function () {
-      add('第 2 页真画出 15 行', drawn() === 15, 'DOM 里 ' + drawn() + ' 行');
+      add('第 2 页真画出成片的行', drawn() >= 10, 'DOM 里 ' + drawn() + ' 行');
       add('翻到第 2 页换了内容', firstText() !== first, firstText() + ' / ' + first);
       api.Q.status = '待审核';
       return grid.setData() || wait(0);

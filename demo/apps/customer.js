@@ -121,6 +121,16 @@
     return out.length ? out[0] : null;
   }
 
+  /**
+   * 把中文等级压成一位字母，专供头像配色。
+   * 业务上说"重点/普通/潜在"，样式上就好写 a/b/c 三个变体。
+   * @param {string} level 等级
+   * @returns {string} `a` / `b` / `c`
+   */
+  function lvKey(level) {
+    return { 重点: 'a', 普通: 'b', 潜在: 'c' }[level] || 'c';
+  }
+
   // ---------------------------------------------------------------------
   // 二、装配
   // ---------------------------------------------------------------------
@@ -297,7 +307,15 @@
         return c.region === filter;
       }) : CUST;
       list.setData(rows);
-      doc.getElementById('listSum').textContent = rows.length + ' 家';
+      // 抬头不只剩一个总数：顺带把等级分布摊开，重点几家普通几家一眼看清
+      var lv = { 重点: 0, 普通: 0, 潜在: 0 };
+      rows.forEach(function (c) {
+        if (lv[c.level] != null) {
+          lv[c.level]++;
+        }
+      });
+      doc.getElementById('listSum').textContent = rows.length + ' 家 · 重点 ' + lv.重点
+        + ' / 普通 ' + lv.普通 + ' / 潜在 ' + lv.潜在;
     }
 
     /**
@@ -311,7 +329,13 @@
         return;
       }
       curId = id;
-      doc.getElementById('who').textContent = c.name;
+      // 抬头三个人位：头像取名字首字（按等级换色），副行放等级/负责人/地区
+      var av = doc.getElementById('entAv');
+      av.textContent = c.name.slice(0, 1);
+      av.className = 'ent__av ent__av--' + lvKey(c.level);
+      doc.getElementById('entNm').textContent = c.name;
+      // 副行只放"等级 + 负责人"：再塞地址第三栏就溢出来被裁了，地址档案里有
+      doc.getElementById('entSu').textContent = c.level + '客户 · 负责人 ' + c.owner;
       fName.setValue(c.name, true);
       fLevel.setValue(c.level, true);
       fOwner.setValue(c.owner, true);
@@ -392,7 +416,8 @@
       c.note = String(fNote.getValue() || '');
       refreshList();
       tree.setData(buildTree());
-      doc.getElementById('who').textContent = c.name;
+      // 名字或等级改了，抬头跟着走（show() 干的就是这件事，顺手复用）
+      show(c.id);
       UI.tip.toast('已保存：' + c.name, { type: 'ok' });
       return 'ok';
     }
@@ -522,7 +547,7 @@
     var add = function (name, ok, why) {
       out.push({ name: name, ok: !!ok, why: ok ? '' : String(why === undefined ? '' : why) });
     };
-    var who = doc.getElementById('who');
+    var who = doc.getElementById('entNm');
 
     add('目录画出 3 个地区 10 家客户', doc.querySelectorAll('#tree .yr-tree__row').length === 13,
       doc.querySelectorAll('#tree .yr-tree__row').length + ' 行');
