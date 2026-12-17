@@ -185,7 +185,7 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 
-''s Firefox 152 kernel), extension points, readability (WCAG contrast), globalization (no external requests / relative paths / no cookie state / UTC-only time), pack, editor end-to-end, size, and type declarations; `-WithTouch` adds the touch gate (needs Firefox), `-WithBench` the performance gate, `-All` is kept only so older commands still parse.
+Self-tests, run headless against the real code: **25 pages, ~770 assertions** — `powershell -File tools\selftest.ps1` runs every page and prints one table (page / count / verdict). The count is read from each page at run time and is not hard-coded here on purpose: a few pages vary with local state (the packer page reports 23 items when `dist\` has a manifest, 20 on a clean clone), so the total moves by a few items. Every page listed in `tools\selftest.config.json` must match its `ok` pattern, otherwise the run exits 1. Plus 15 manual-review items from `tests\runner.html`. Gates: `check-all.ps1` runs ten on every commit — style (60 files / 26,576 lines, 0 violations, src\), license, browser baseline (no IE traces; every CSS/JS feature checked against the shell's Firefox 152 kernel), extension points, readability (WCAG contrast), globalization (no external requests / relative paths / no cookie state / UTC-only time), pack, editor end-to-end (skips loudly when the editor tools are absent), size, and type declarations; `-WithTouch` adds the touch gate (needs Firefox), `-WithBench` the performance gate, `-All` is kept only so older commands still parse.
 
 ## Quick look
 
