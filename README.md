@@ -15,6 +15,8 @@
 
 **Try it online: <https://mrtx-cn.github.io/yr-ui/>** — nothing to install, nothing to build: click the icons and windows open. Desktop demo, API site (every module has a "see the live sample" button that opens the real thing in the desktop), and the handbook.
 
+![YRUI desktop: badges tick up to 99+ on the icons, and a window grows out of the icon you clicked](docs/img/desk-demo.gif)
+
 **Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `skin`), all **21 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, and six scripted gates (style, license, browser baseline, extension points, pack, size). Remaining: editor (M5), container slots (M4 / E1), RTL patch (1.2.0).
 
 ## Preview
