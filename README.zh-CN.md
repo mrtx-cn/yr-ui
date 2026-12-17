@@ -257,7 +257,7 @@ dist\            组包产物（tools\pack.ps1 生成，不入库）
 
 ## 许可
 
-MIT，见 `LICENSE`。具体是：`src\` 那 26 个控件永久 MIT；`editor\` **不是** MIT 件（源码随仓库分发、可免费用，但不许单独转售，见 `editor\LICENSE.txt`）。`v1.0-mit`（2026-12-15）是最后一个 MIT 版本节点，此后的版本若改授权，不影响此前已发布的版本。口径见 `docs\许可与闭源.md`。
+MIT，见 `LICENSE`（授权范围与不覆盖的部分见 `LICENSE-SCOPE.md`）。具体是：`src\` 那 26 个控件永久 MIT；`editor\` **不是** MIT 件（源码随仓库分发、可免费用，但不许单独转售，见 `editor\LICENSE.txt`）。`v1.0-mit`（2026-12-15）是最后一个 MIT 版本节点，此后的版本若改授权，不影响此前已发布的版本。口径见 `docs\许可与闭源.md`。
 版权所有 (c) 2026 宜昌亚荣软件开发有限公司
 项目主页：https://www.mrtx.cn/yrui
 

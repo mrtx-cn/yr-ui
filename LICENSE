@@ -19,17 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-------------------------------------------------------------------------------
-许可范围说明（Scope）
-
-上面这份 MIT 只覆盖本仓库里的 YRUI 框架代码（src\ 、tools\ 、dev\ 、tests\ 、docs\ 等）。
-
-**不覆盖**：YRUI 编辑器（editor\）。编辑器是宜昌亚荣软件开发有限公司的自研产品，
-**源码随本仓库一起分发、免费使用**（改也行、随你的项目一起给客户也行），但它不是 MIT 件：
-不得单独售卖，也不得拆出来当成独立产品再分发。细则见 editor\LICENSE.txt。
-
-商业变现不靠卡编辑器，靠框架的商用授权与技术服务（www.mrtx.cn/yrui）。
-
-版本节点：`v1.0-mit`（2026-12-15）是本仓库 MIT 授权的最后一个版本节点，该 tag 及之前的一切永久 MIT。
-此后的版本若改变授权，不影响此前已发布版本的既有授权。口径见 docs\许可与闭源.md。
