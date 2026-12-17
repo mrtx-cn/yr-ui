@@ -116,7 +116,7 @@
     },
     {
       id: 'upload', text: '文件上传', char: '传', group: '表单',
-      blurb: '选文件、看进度、删掉重来',
+      blurb: '选文件、看进度、图片视频点缩略图放大看',
       page: {
         children: [
           { id: 'f1', type: 'upload', props: { accept: 'image/*', maxCount: 3, multiple: true },

@@ -16,6 +16,18 @@
   inline-size: 100%;
 }
 
+/* 预览层挂在 body 上，不在 .yr-upload 里，所以变量要在两处都声明一次 */
+.yr-upload,
+.yr-upload-view {
+  /* 预览层是暗房：不跟皮肤走明暗，否则亮色皮肤下遮罩压不住背后的列表。
+     这几个值是本控件私有、只给 .yr-upload* 用的，收敛在一处，别散到规则里。 */
+  --yr-upload-thumb: calc(var(--yr-space-6) + var(--yr-space-2));
+  --yr-upload-vp-fg: #ffffff; /* yr-style-ok CSS01 暗房里只有白字看得清，与皮肤明暗无关 */
+  --yr-upload-vp-scrim: rgba(0, 0, 0, 0.84); /* yr-style-ok CSS02 暗房遮罩，固定值 */
+  --yr-upload-vp-btn: rgba(255, 255, 255, 0.14); /* yr-style-ok CSS02 暗底上的白叉半透底 */
+  --yr-upload-vp-shadow: rgba(0, 0, 0, 0.6); /* yr-style-ok CSS02 白三角压在亮画面上要投影 */
+}
+
 /* 拖拽区：虚线框 + 居中文字，整个区域可点、可聚焦 */
 .yr-upload__drop {
   position: relative;
@@ -91,13 +103,141 @@
 
 .yr-upload__item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(var(--yr-space-5), 8em) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(var(--yr-space-5), 8em) auto auto;
   align-items: center;
   gap: var(--yr-space-2);
   padding-block: var(--yr-space-1);
   padding-inline: var(--yr-space-2);
   border-radius: var(--yr-radius-sm);
   font-size: var(--yr-font-size-sm);
+}
+
+/* 缩略位：固定方块，媒体出画面、别的出扩展名。列表左边一列对齐了才看得快 */
+.yr-upload__thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--yr-upload-thumb);
+  block-size: var(--yr-upload-thumb);
+  padding: 0;
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-surface-2);
+  color: var(--yr-color-fg-weak);
+  font-family: var(--yr-font-mono);
+  font-size: var(--yr-font-size-sm);
+  letter-spacing: 0.04em;
+  overflow: hidden;
+}
+
+.yr-upload__thumb img,
+.yr-upload__thumb video {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 只有图片和视频是按钮，别的只是块牌子——别给不能点的东西加手型 */
+.yr-upload__thumb.is-image,
+.yr-upload__thumb.is-video {
+  cursor: zoom-in;
+}
+
+.yr-upload__thumb.is-image:hover,
+.yr-upload__thumb.is-video:hover,
+.yr-upload__thumb.is-image:focus-visible,
+.yr-upload__thumb.is-video:focus-visible {
+  border-color: var(--yr-color-accent);
+  outline: none;
+  box-shadow: var(--yr-focus-ring);
+}
+
+/* 视频封面上的播放标：三角用两条边框拼，省一个 SVG */
+.yr-upload__play {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 0;
+  block-size: 0;
+  transform: translate(-50%, -50%);
+  border-inline-start: var(--yr-space-2) solid var(--yr-upload-vp-fg);
+  border-block-start: var(--yr-space-1) solid transparent;
+  border-block-end: var(--yr-space-1) solid transparent;
+  filter: drop-shadow(0 0 var(--yr-space-1) var(--yr-upload-vp-shadow));
+  pointer-events: none;
+}
+
+/* 看大图/放视频那一层。抽屉式对话框不够用：这里只需要一块黑底加 Esc */
+.yr-upload-view {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--yr-z-dialog) + 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--yr-space-2);
+  padding: var(--yr-space-5);
+  background: var(--yr-upload-vp-scrim);
+}
+
+.yr-upload-view__box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  min-block-size: 0;
+}
+
+.yr-upload-view__box img,
+.yr-upload-view__box video {
+  max-inline-size: 92vw;
+  max-block-size: 82vh;
+  border-radius: var(--yr-radius-md);
+  box-shadow: var(--yr-shadow-3);
+}
+
+.yr-upload-view__nm {
+  max-inline-size: 82vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--yr-upload-vp-fg);
+  font-size: var(--yr-font-size-sm);
+  opacity: 0.86;
+}
+
+.yr-upload-view__x {
+  position: absolute;
+  inset-block-start: var(--yr-space-4);
+  inset-inline-end: var(--yr-space-4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--yr-space-6);
+  block-size: var(--yr-space-6);
+  padding: var(--yr-space-2);
+  border: 0;
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-upload-vp-btn);
+  color: var(--yr-upload-vp-fg);
+  cursor: pointer;
+}
+
+/* 悬停反色：白底黑叉，比调透明度更实 */
+.yr-upload-view__x:hover,
+.yr-upload-view__x:focus-visible {
+  background: var(--yr-upload-vp-fg);
+  color: var(--yr-upload-vp-scrim);
+  outline: none;
+}
+
+.yr-upload-view__x svg {
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 .yr-upload__item:hover {

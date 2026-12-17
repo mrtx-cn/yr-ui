@@ -4,7 +4,7 @@
  * @name        上传
  * @group       表单
  * @dep         core,util,skin
- * @size-budget 11.5 3.4
+ * @size-budget 14.8 6.1
  * @since       1.1.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
@@ -25,6 +25,8 @@
   // 改扩展名的：名字叫 .jpg，浏览器嗅出来的内容类型还是可执行/脚本/网页。
   // `file.type` 是浏览器按扩展名给的，不可全信，但"名实不符"这一档它反而是唯一线索。
   var BADTYPE = /x-ms(download|dos|i)|x-bat|x-sh|javascript|html/i;
+  // 图片与视频就地出画面：选完一眼认出是哪张，不用靠文件名猜
+  var MEDIA = /^(image|video)\//;
 
   /**
    * 净化文件名，只留给人看的那部分。
@@ -91,6 +93,21 @@
    */
   function emit(self, type, data) {
     return UI.emit(self.host, type, { target: self, type: type, data: data || {} }, type === 'beforeupload');
+  }
+
+  /**
+   * 条目要走了：把本地的 blob 地址还回去。
+   *
+   * 一个 4K 视频的 blob 地址不解，整段内容就跟着活到页面关闭；
+   * 上传十来个再删掉，内存只涨不落。移除、清空、销毁三处都得走到这里。
+   * @param {Object} item 条目
+   * @returns {void}
+   */
+  function drop(item) {
+    if (item && item.src) {
+      global.URL.revokeObjectURL(item.src);
+      item.src = '';
+    }
   }
 
   /**
@@ -251,6 +268,60 @@
   };
 
   /**
+   * 造条目左侧那块缩略位：图片出图、视频出首帧、别的显示扩展名。
+   *
+   * 图片和视频用 `URL.createObjectURL` 指本地文件：不复制内容、不走网络，
+   * 地址随条目走，条目删掉时由 `drop()` 还回去。按钮只在这两种类型上出现——
+   * 弹出层里放个 PDF 也没人看，点了什么都不发生反而像坏了。
+   * @param {Object} item 条目
+   * @returns {Element} button（媒体）或 span（其他）
+   */
+  Upload.prototype._thumb = function (item) {
+    var self = this;
+    var kind = String(item.file.type || '').split('/')[0];
+    var media = MEDIA.test(String(item.file.type || '')) && (kind === 'image' || kind === 'video');
+    var box = document.createElement(media ? 'button' : 'span');
+    box.className = 'yr-upload__thumb' + (media ? ' is-' + kind : '');
+    if (media) {
+      box.type = 'button';
+      box.setAttribute('aria-label', '预览 ' + item.name);
+      box.addEventListener('click', function () {
+        self.preview(item.id);
+      });
+      item.src = global.URL.createObjectURL(item.file);
+      if (kind === 'image') {
+        var img = document.createElement('img');
+        img.alt = '';
+        img.src = item.src;
+        box.appendChild(img);
+      } else {
+        var v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'metadata';
+        v.src = item.src;
+        // 只读 metadata 会给尺寸不给画面：挪一下时间轴，逼解出第一帧当封面
+        v.addEventListener('loadedmetadata', function () {
+          try {
+            v.currentTime = Math.min(0.1, v.duration || 0.1);
+          } catch (e) {
+            // 个别容器不让跳，留黑底加播放标也认得出是视频
+          }
+        });
+        box.appendChild(v);
+        var play = document.createElement('span');
+        play.className = 'yr-upload__play';
+        box.appendChild(play);
+      }
+    } else {
+      // 没有画面就给个类型牌：一列方块看着整齐，也比空白更知道自己选了什么
+      var ext = item.name.indexOf('.') > 0 ? item.name.split('.').pop().toUpperCase() : '';
+      box.textContent = ext && ext.length <= 4 ? ext : '文件';
+    }
+    return box;
+  };
+
+  /**
    * 造一行文件条目。
    * @param {Object} item 条目
    * @returns {Element} li
@@ -287,6 +358,7 @@
       self.remove(item.id);
     });
 
+    li.appendChild(this._thumb(item));
     li.appendChild(nm);
     li.appendChild(sz);
     li.appendChild(bar);
@@ -311,6 +383,99 @@
     el.pct.textContent = item.status === 'done' ? '完成'
       : (item.status === 'err' ? '失败' : (item.status === 'cancel' ? '已取消' : item.pct + '%'));
     el.li.className = 'yr-upload__item is-' + item.status;
+    return this;
+  };
+
+  // 预览层是全局单例：同时只该有一层，换一张就把上一层换掉，不叠罗汉
+  Upload._view = null;
+
+  /**
+   * 关掉预览层，没有就什么也不做。
+   * @returns {void}
+   */
+  Upload._closeView = function () {
+    var v = Upload._view;
+    if (!v) {
+      return;
+    }
+    document.removeEventListener('keydown', v.onKey);
+    if (v.mask.parentNode) {
+      v.mask.parentNode.removeChild(v.mask);
+    }
+    Upload._view = null;
+  };
+
+  /**
+   * 弹一层看大图、放视频。
+   *
+   * 没走 `UI.dialog`：对话框是给"要不要作废"这种事用的，带标题带按钮带焦点陷阱；
+   * 看一张图只要一块黑底和 Esc。图片按视口缩、视频交给原生控制条。
+   * @param {string} id 条目 id
+   * @returns {Upload} this
+   */
+  Upload.prototype.preview = function (id) {
+    var item = this._items.filter(function (it) {
+      return it.id === id;
+    })[0];
+    var kind = item ? String(item.file.type || '').split('/')[0] : '';
+    if (!item || !item.src || (kind !== 'image' && kind !== 'video')) {
+      return this;
+    }
+    Upload._closeView();
+    var mask = document.createElement('div');
+    mask.className = 'yr-upload-view';
+    mask.setAttribute('role', 'dialog');
+    mask.setAttribute('aria-modal', 'true');
+    mask.setAttribute('aria-label', '预览 ' + item.name);
+
+    var box = document.createElement('div');
+    box.className = 'yr-upload-view__box';
+    var media;
+    if (kind === 'image') {
+      media = document.createElement('img');
+      media.alt = item.name;
+    } else {
+      media = document.createElement('video');
+      media.controls = true;
+      media.autoplay = true;
+      media.playsInline = true;
+    }
+    media.src = item.src;
+    box.appendChild(media);
+
+    var nm = document.createElement('div');
+    nm.className = 'yr-upload-view__nm';
+    nm.textContent = item.name;
+
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'yr-upload-view__x';
+    x.setAttribute('aria-label', '关闭预览');
+    x.appendChild(util.iconEl('close'));
+
+    mask.appendChild(box);
+    mask.appendChild(nm);
+    mask.appendChild(x);
+
+    var onKey = function (e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        Upload._closeView();
+      }
+    };
+    // 点黑底关；点画面本身不关——正按着看细节时，手一松就没了很恼人
+    mask.addEventListener('click', function (e) {
+      if (e.target === mask) {
+        Upload._closeView();
+      }
+    });
+    x.addEventListener('click', function () {
+      Upload._closeView();
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(mask);
+    Upload._view = { mask: mask, onKey: onKey };
+    x.focus();
     return this;
   };
 
@@ -516,6 +681,12 @@
     if (out.el && out.el.li.parentNode) {
       out.el.li.parentNode.removeChild(out.el.li);
     }
+    // 正看着它的大图就先关掉，再把 blob 地址还回去——不然那层还指着一个已经注销的地址
+    var v = Upload._view;
+    if (v && v.mask.getAttribute('aria-label') === '预览 ' + out.name) {
+      Upload._closeView();
+    }
+    drop(out);
     emit(this, 'remove', { item: out });
     emit(this, 'change', { items: this.getFiles() });
     return this;
@@ -533,7 +704,9 @@
       if (it.el && it.el.li.parentNode) {
         it.el.li.parentNode.removeChild(it.el.li);
       }
+      drop(it);
     });
+    Upload._closeView();
     this._items = [];
     emit(this, 'change', { items: [] });
     return this;
@@ -598,6 +771,8 @@
       global.clearTimeout(this._msgTimer);
       this._msgTimer = 0;
     }
+    this._items.forEach(drop);
+    Upload._closeView();
     this.host.classList.remove('yr-upload', 'is-disabled');
     this.host.textContent = '';
     this._items = [];
@@ -641,6 +816,30 @@
       auto: false, disabled: false
     },
     events: [{ key: 'change', label: '文件清单变化' }, { key: 'done', label: '上传完成' }, { key: 'remove', label: '移除文件' }]
+  });
+
+  UI.selfTest.extend('upload: 图片出缩略图，点开是预览层，移除后条目干净', function () {
+    var host = document.createElement('div');
+    document.body.appendChild(host);
+    var up = new Upload(host, {});
+    var got = up.addFiles([new File(['x'], 'a.png', { type: 'image/png' })]);
+    var img = host.querySelector('.yr-upload__thumb.is-image img');
+    // 本地文件走 blob: 地址；真去加载会失败（内容是假的），这里只认地址与结构
+    var blob = !!img && img.src.indexOf('blob:') === 0;
+    up.preview(got[0].id);
+    var layer = document.querySelector('.yr-upload-view');
+    // 只数"层在不在"是不够的：子节点忘了 append，层是空的，照样能过
+    var opened = layer ? layer.querySelectorAll('img, video').length : 0;
+    var hasX = layer ? layer.querySelectorAll('.yr-upload-view__x').length : 0;
+    Upload._closeView();
+    var closed = document.querySelectorAll('.yr-upload-view').length;
+    up.remove(got[0].id);
+    var rows = host.querySelectorAll('.yr-upload__item').length;
+    up.destroy();
+    document.body.removeChild(host);
+    if (!blob || opened !== 1 || hasX !== 1 || closed !== 0 || rows !== 0) {
+      throw new Error('预览不对：' + blob + '/' + opened + '/' + hasX + '/' + closed + '/' + rows);
+    }
   });
 
   UI.selfTest.extend('upload: 文件名净化与大小拦收', function () {
