@@ -300,10 +300,37 @@
   .src-fold > summary:hover {
     color: var(--yr-color-accent);
   }
-  .src-fold > .src-code {
+  .src-fold .src-code {
     border: 0;
     border-block-start: 1px solid var(--yr-color-line);
     border-radius: 0;
+  }
+  /* 每段代码自带一颗"复制"：只复制这一段，行号不带。
+     按钮挂在不滚的外层上，代码横滚的时候它不会跟着跑掉 */
+  .src-wrap {
+    position: relative;
+  }
+  .src-wrap > .copy {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-end: 6px;
+    z-index: 2;
+    block-size: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface);
+    color: var(--yr-color-fg-weak);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    opacity: 0.55;
+  }
+  .src-wrap > .copy:hover,
+  .src-wrap > .copy:focus {
+    opacity: 1;
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
   }
   .src-mini {
     margin: 0 0 var(--yr-space-2);
@@ -593,6 +620,8 @@
      * @returns {HTMLElement} 代码块
      */
     function codeBlock(text) {
+      var wrap = document.createElement('div');
+      wrap.className = 'src-wrap';
       var box = document.createElement('div');
       box.className = 'src-code';
       var list = text.replace(/\r\n/g, '\n').split('\n');
@@ -614,7 +643,18 @@
         row.appendChild(code);
         box.appendChild(row);
       });
-      return box;
+      // 一颗"复制"管这一段：复制的是原始文本，行号一个字都不带
+      var cp = document.createElement('button');
+      cp.type = 'button';
+      cp.className = 'copy';
+      cp.textContent = '复制';
+      cp.title = '只复制这一段，行号不带';
+      cp.addEventListener('click', function () {
+        copyText(text, cp);
+      });
+      wrap.appendChild(box);
+      wrap.appendChild(cp);
+      return wrap;
     }
 
     /**
@@ -855,7 +895,7 @@
         if (rel && SRC_CACHE[rel]) {
           buf += '// ---- ' + srcLabel(rel) + ' ----\n' + SRC_CACHE[rel];
         }
-        copyText(buf);
+        copyText(buf, bCopy);
       });
 
       if (!rel) {
@@ -1090,19 +1130,25 @@
      * @param {string} text 要复制的文本
      * @returns {void}
      */
-    function copyText(text) {
+    /**
+     * 复制一段文本。`navigator.clipboard` 在 file:// 下常被拒，所以留一条 textarea 的老路。
+     * @param {string} text 要复制的文本
+     * @param {Element} btn 点了哪颗按钮（给了就在它身上回一句"已复制"）
+     * @returns {void}
+     */
+    function copyText(text, btn) {
       if (!text) {
         return;
       }
       var done = function () {
-        var b = document.activeElement;
-        if (b && b.tagName === 'BUTTON') {
-          var old = b.textContent;
-          b.textContent = '已复制';
-          setTimeout(function () {
-            b.textContent = old;
-          }, 1200);
+        if (!btn) {
+          return;
         }
+        var old = btn.textContent;
+        btn.textContent = '已复制';
+        setTimeout(function () {
+          btn.textContent = old;
+        }, 1200);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(done, function () {
@@ -1455,6 +1501,20 @@
         }
         return false;
       }, true);
+      one('每段代码都带一颗"复制"（只拷这一段）', function () {
+        var el = winEl('src-input');
+        if (!el) {
+          return -1;
+        }
+        var blocks = el.querySelectorAll('.src-code').length;
+        var btns = el.querySelectorAll('.src-wrap > .copy').length;
+        return blocks > 0 && blocks === btns;
+      }, true);
+      one('行号选不中（拖选复制的就是纯代码）', function () {
+        var el = winEl('src-input');
+        var no = el && el.querySelector('.src-line > i');
+        return no ? getComputedStyle(no).userSelect : -1;
+      }, 'none');
       one('源码窗开着三档字号按钮', function () {
         var el = winEl('src-input');
         var n = el ? el.querySelectorAll('.src-bar button').length : -1;
