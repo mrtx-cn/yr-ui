@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>样板 · 销售订单台账</title>
+<script>
+  // 主题先定，免得先亮后暗闪一下
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../../src/core/core.css">
+<link rel="stylesheet" href="../../src/skin/skin.css">
+<link rel="stylesheet" href="../../src/form/input.css">
+<link rel="stylesheet" href="../../src/form/combo.css">
+<link rel="stylesheet" href="../../src/form/date.css">
+<link rel="stylesheet" href="../../src/table/grid.css">
+<link rel="stylesheet" href="../../src/table/pagebar.css">
+<link rel="stylesheet" href="../../src/container/dialog.css">
+<link rel="stylesheet" href="../../src/container/tip.css">
+<link rel="stylesheet" href="../../src/shell/print.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="app__hd">
+    <div>
+      <p class="app__brand">宜昌亚荣 · 演示系统</p>
+      <h1 class="app__title">销售订单</h1>
+    </div>
+    <p class="app__sub">
+      一块表、一排查询条件、导出和打印——管理系统里八成的时间都花在这一屏。全部能真点。
+    </p>
+    <div class="app__ops">
+      <button type="button" class="btn" id="bNew">新建订单</button>
+      <button type="button" class="btn" id="bXls">导出 Excel</button>
+      <button type="button" class="btn" id="bPrint">打印台账</button>
+    </div>
+  </header>
+
+  <div class="app__q">
+    <div class="fld">
+      <span>关键词</span>
+      <div class="fld__c" id="qKw"></div>
+    </div>
+    <div class="fld">
+      <span>状态</span>
+      <div class="fld__c" id="qSt"></div>
+    </div>
+    <div class="fld">
+      <span>下单日期</span>
+      <div class="fld__c fld__c--wide" id="qDate"></div>
+    </div>
+    <div class="app__qops">
+      <button type="button" class="btn btn--primary" id="bFind">查询</button>
+      <button type="button" class="btn" id="bReset">重置</button>
+    </div>
+  </div>
+
+  <main class="app__main">
+    <div id="g"></div>
+  </main>
+
+  <footer class="app__ft">
+    <span id="fSum">共 — 条</span>
+    <span id="fSel">未选</span>
+    <span id="fCur" class="app__sp"></span>
+    <span>数据是内置演示数据，接真后端只改 <code>data.load</code> 一处</span>
+    <button type="button" class="btn btn--sm" id="bShip" disabled>标记已发货</button>
+  </footer>
+</div>
+
+<div class="chk" id="chk" hidden>
+  <h3>本页自检</h3>
+  <ul id="chkList"></ul>
+</div>
+
+<script src="../../src/core/core.js"></script>
+<script src="../../src/core/util.js"></script>
+<script src="../../src/skin/skin.js"></script>
+<script src="../../src/form/input.js"></script>
+<script src="../../src/form/combo.js"></script>
+<script src="../../src/form/date.js"></script>
+<script src="../../src/container/dialog.js"></script>
+<script src="../../src/container/tip.js"></script>
+<script src="../../src/table/grid.js"></script>
+<script src="../../src/table/pagebar.js"></script>
+<script src="../../src/core/xlsx.js"></script>
+<script src="../../src/shell/print.js"></script>
+<script src="order.js"></script>
+</body>
+</html>

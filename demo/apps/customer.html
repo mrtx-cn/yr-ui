@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>样板 · 客户档案工作台</title>
+<script>
+  // 主题先定，免得先亮后暗闪一下
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../../src/core/core.css">
+<link rel="stylesheet" href="../../src/skin/skin.css">
+<link rel="stylesheet" href="../../src/form/input.css">
+<link rel="stylesheet" href="../../src/form/combo.css">
+<link rel="stylesheet" href="../../src/table/grid.css">
+<link rel="stylesheet" href="../../src/table/pagebar.css">
+<link rel="stylesheet" href="../../src/container/tree.css">
+<link rel="stylesheet" href="../../src/container/tabs.css">
+<link rel="stylesheet" href="../../src/container/dialog.css">
+<link rel="stylesheet" href="../../src/container/tip.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="app__hd">
+    <div>
+      <p class="app__brand">宜昌亚荣 · 演示系统</p>
+      <h1 class="app__title">客户档案</h1>
+    </div>
+    <p class="app__sub">
+      左边目录、中间列表、右边档案——点一下换一个客户，改完按保存就落到数据里。
+    </p>
+    <div class="app__ops">
+      <button type="button" class="btn" id="bAdd">新建客户</button>
+      <button type="button" class="btn" id="bFollow">新增跟进</button>
+    </div>
+  </header>
+
+  <main class="app__main app__tri">
+    <section class="work__box work__side">
+      <div class="work__cap">客户目录</div>
+      <div class="work__body" id="tree"></div>
+    </section>
+
+    <section class="work__box work__mid">
+      <div class="work__cap">
+        客户列表
+        <span class="app__sp"></span>
+        <span id="listSum">—</span>
+      </div>
+      <div class="work__body" id="list"></div>
+    </section>
+
+    <section class="work__box work__side2">
+      <div class="work__cap" id="who">未选客户</div>
+      <div class="work__body" id="pane"></div>
+    </section>
+  </main>
+
+  <footer class="app__ft">
+    <span id="fLine">点左边目录或中间一行，右边就换成那个客户</span>
+    <span class="app__sp"></span>
+    <span>数据是内置演示数据，改完只在内存里，刷新就还原</span>
+  </footer>
+</div>
+
+<div class="chk" id="chk" hidden>
+  <h3>本页自检</h3>
+  <ul id="chkList"></ul>
+</div>
+
+<script src="../../src/core/core.js"></script>
+<script src="../../src/core/util.js"></script>
+<script src="../../src/skin/skin.js"></script>
+<script src="../../src/form/input.js"></script>
+<script src="../../src/form/combo.js"></script>
+<script src="../../src/container/tree.js"></script>
+<script src="../../src/container/tabs.js"></script>
+<script src="../../src/container/dialog.js"></script>
+<script src="../../src/container/tip.js"></script>
+<script src="../../src/table/grid.js"></script>
+<script src="../../src/table/pagebar.js"></script>
+<script src="customer.js"></script>
+</body>
+</html>

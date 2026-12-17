@@ -426,6 +426,20 @@
       if (it.triple) {
         return openTriple();
       }
+      if (it.app) {
+        // 整页样板：窗里装的就是一个完整的应用（url 形态，iframe 里自己跑）。
+        // 页内的查询、导出、打印都是真的，不是截图
+        var n1 = sh.list().length;
+        return sh.open({
+          id: id,
+          title: it.text,
+          url: it.app,
+          w: 1160,
+          h: 770,
+          x: 40 + (n1 % 5) * 26,
+          y: 24 + (n1 % 5) * 20
+        });
+      }
       var body = document.createElement('div');
       body.className = 'demo-body';
       var lead = document.createElement('p');
@@ -468,17 +482,31 @@
     /**
      * 每个样本对应哪个源文件。集中一张表，不往 desk-data.js 里塞路径——
      * 那边只管"这一窗摆什么"，路径属于页面自己的事。
+     *
+     * 存的是**相对 demo/ 的路径**（也就是相对本页），fetch 拿到就能读：
+     * 控件在 `../src/`，整页样板在 `apps/`。显示时用 srcLabel 折成好看的样子。
      */
     var SRC = {
-      input: 'form/input.js', combo: 'form/combo.js', check: 'form/check.js',
-      date: 'form/date.js', editor: 'form/editor.js', upload: 'form/upload.js',
-      form: 'form/form.js', grid: 'table/grid.js', pagebar: 'table/pagebar.js',
-      pager: 'shell/pager.js', layout: 'container/layout.js', tabs: 'container/tabs.js',
-      tree: 'container/tree.js', icons: 'shell/icons.js', dialog: 'container/dialog.js',
-      menu: 'container/menu.js', tip: 'container/tip.js',
+      input: '../src/form/input.js', combo: '../src/form/combo.js', check: '../src/form/check.js',
+      date: '../src/form/date.js', editor: '../src/form/editor.js', upload: '../src/form/upload.js',
+      form: '../src/form/form.js', grid: '../src/table/grid.js', pagebar: '../src/table/pagebar.js',
+      pager: '../src/shell/pager.js', layout: '../src/container/layout.js', tabs: '../src/container/tabs.js',
+      tree: '../src/container/tree.js', icons: '../src/shell/icons.js', dialog: '../src/container/dialog.js',
+      menu: '../src/container/menu.js', tip: '../src/container/tip.js',
       // 这两扇不是单个控件："客户台账"是整页示例，"三形态"是窗口本身
-      customer: 'editor/demo.js', triple: 'shell/shell.js'
+      customer: '../editor/demo.js', triple: '../src/shell/shell.js',
+      // 样板应用：整页的东西，代码在 apps/ 自己那一个文件里
+      order: 'apps/order.js', workbench: 'apps/customer.js'
     };
+
+    /**
+     * 路径折成给人看的写法：`../src/form/upload.js` → `src/form/upload.js`。
+     * @param {string} rel 相对 demo/ 的路径
+     * @returns {string} 显示名
+     */
+    function srcLabel(rel) {
+      return String(rel || '').replace(/^\.\.\//, '');
+    }
 
     // 同一个文件只读一次：十九扇窗各自点一遍不该读十九遍盘
     var SRC_CACHE = {};
@@ -559,7 +587,7 @@
       bar.className = 'src-bar';
       var nm = document.createElement('span');
       nm.className = 'nm';
-      nm.textContent = rel ? 'src/' + rel : '（这一扇没有单独的源文件）';
+      nm.textContent = rel ? srcLabel(rel) : '（这一扇没有单独的源文件）';
       var meta = document.createElement('span');
       meta.className = 'meta';
       meta.textContent = '读取中…';
@@ -620,7 +648,18 @@
 
       // ---- 第一段：这一窗是怎么摆的 ----
       var schemaText = '';
-      if (it.page) {
+      if (it.app) {
+        // 整页样板不是 schema 摆出来的，是手写的一整个页面：摆法就在它自己的代码里
+        var s2b = document.createElement('div');
+        s2b.className = 'src-sec';
+        var p2b = document.createElement('p');
+        p2b.className = 'src-note';
+        p2b.textContent = (it.blurb || '') + '　这一页是整页应用：不在 schema 里摆，' +
+          '页面就是下面这个文件（' + srcLabel(rel) + '），双击也能单独打开给客户看。';
+        s2b.appendChild(p2b);
+        pane.appendChild(s2b);
+      }
+      else if (it.page) {
         var s1 = document.createElement('div');
         s1.className = 'src-sec';
         var h1 = document.createElement('h4');
@@ -649,7 +688,8 @@
       var s2 = document.createElement('div');
       s2.className = 'src-sec';
       var h2 = document.createElement('h4');
-      h2.textContent = rel ? '控件本体：src/' + rel : '这一扇背后的代码';
+      h2.textContent = !rel ? '这一扇背后的代码'
+        : (String(rel).indexOf('apps/') === 0 ? '整页应用的代码：' : '控件本体：') + srcLabel(rel);
       s2.appendChild(h2);
       var holder = document.createElement('div');
       holder.textContent = '读取中…';
@@ -666,7 +706,7 @@
           buf += '// ---- 这一窗是怎么摆的（desk-data.js 里 ' + it.id + '）----\n' + schemaText + '\n\n';
         }
         if (rel && SRC_CACHE[rel]) {
-          buf += '// ---- src/' + rel + ' ----\n' + SRC_CACHE[rel];
+          buf += '// ---- ' + srcLabel(rel) + ' ----\n' + SRC_CACHE[rel];
         }
         copyText(buf);
       });
@@ -695,12 +735,12 @@
       var giveUp = function (why) {
         meta.textContent = '读不到';
         holder.className = 'src-note';
-        holder.textContent = '读不到 src/' + rel + '：' + (why || '这个环境不让页面读本地文件') +
+        holder.textContent = '读不到 ' + srcLabel(rel) + '：' + (why || '这个环境不让页面读本地文件') +
           '。两条路——① 从编辑器「帮助 → 示例与演示」进（那里源码在同一个源下，能直读）；' +
           '② 给浏览器加 --allow-file-access-from-files，或起一个本地 http 服务再看。';
       };
       // fetch 是主路；file:// 下会被拦，再试一次 iframe——有的壳允许读同源文件
-      fetch('../src/' + rel).then(function (r) {
+      fetch(rel).then(function (r) {
         return r.text();
       }).then(function (text) {
         SRC_CACHE[rel] = text;
@@ -736,7 +776,7 @@
           }
           finish(txt);
         });
-        fr.src = '../src/' + rel;
+        fr.src = rel;
         document.body.appendChild(fr);
         // 有的壳连 load 都不发，别让窗一直挂着"读取中"
         setTimeout(function () {

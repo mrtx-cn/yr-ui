@@ -311,6 +311,18 @@
       }
     },
 
+    // ---- 样板：整页的东西，不是单个控件。给客户看的就是这两张 ----
+    {
+      id: 'order', text: '订单台账', char: '单', group: '样板',
+      blurb: '查询、翻页、选中、导出 Excel、打印台账——一套管理系统的正中央',
+      app: 'apps/order.html'
+    },
+    {
+      id: 'workbench', text: '客户工作台', char: '客', group: '样板',
+      blurb: '左目录、中列表、右档案，改完保存就落到数据里',
+      app: 'apps/customer.html'
+    },
+
     // ---- 整页级的两条：不是单个控件，是"一页长什么样" ----
     {
       id: 'customer', text: '客户台账', char: '账', group: '示例',
