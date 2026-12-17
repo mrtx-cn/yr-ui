@@ -453,8 +453,9 @@
       body.appendChild(srcFoot(it));
       // 先把窗摆上、内容进了文档，再挂控件：tip / menu 这一类要按选择器找锚点，
       // 宿主不在文档里就找不到，报"找不到宿主元素"
-      // 客户台账是照 900×820 的画布摆的，窗小了得滚动，所以给它大一号
-      var size = it.demo ? { w: 920, h: 700 } : { w: 680, h: 470 };
+      // 客户台账是照 900×820 的画布摆的，窗小了得滚动，所以给它大一号；
+      // 摆得多的那几扇（输入框九种、表格两张）自己报 it.w / it.h，别一刀切 680×470
+      var size = it.demo ? { w: 920, h: 700 } : { w: it.w || 680, h: it.h || 470 };
       var n = sh.list().length;
       var win = sh.open({
         id: id,
@@ -1078,9 +1079,12 @@
         var el = winEl('w-grid');
         return el ? el.querySelectorAll('.yr-grid__row').length > 0 : false;
       }, true);
+      // 判据认"第一个"，不认整窗计数：这一窗后来摆了第二组标签页（演示 active），
+      // 数整窗就会从 2 跳到 4，那不是坏了，是同一种控件摆了两组
       one('标签页里是两个面板', function () {
         var el = winEl('w-tabs');
-        return el ? el.querySelectorAll('.yr-tabs__pane').length : -1;
+        var first = el ? el.querySelector('.yr-tabs') : null;
+        return first ? first.querySelectorAll('.yr-tabs__pane').length : -1;
       }, 2);
       one('图标区里那四个格子', function () {
         var el = winEl('w-icons');
@@ -1088,7 +1092,8 @@
       }, 4);
       one('分栏给了两个槽，子节点都落进去了', function () {
         var el = winEl('w-layout');
-        return el ? el.querySelectorAll('.yr-input').length : -1;
+        var first = el ? el.querySelector('.yr-layout') : null;
+        return first ? first.querySelectorAll('.yr-input').length : -1;
       }, 2);
       paint();
     }, 500);
