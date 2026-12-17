@@ -21,7 +21,7 @@
 .yr-upload-view {
   /* 预览层是暗房：不跟皮肤走明暗，否则亮色皮肤下遮罩压不住背后的列表。
      这几个值是本控件私有、只给 .yr-upload* 用的，收敛在一处，别散到规则里。 */
-  --yr-upload-thumb: calc(var(--yr-space-6) + var(--yr-space-2));
+  --yr-upload-thumb: calc(var(--yr-space-6) + var(--yr-space-4));
   --yr-upload-vp-fg: #ffffff; /* yr-style-ok CSS01 暗房里只有白字看得清，与皮肤明暗无关 */
   --yr-upload-vp-scrim: rgba(0, 0, 0, 0.84); /* yr-style-ok CSS02 暗房遮罩，固定值 */
   --yr-upload-vp-btn: rgba(255, 255, 255, 0.14); /* yr-style-ok CSS02 暗底上的白叉半透底 */
@@ -154,19 +154,30 @@
   box-shadow: var(--yr-focus-ring);
 }
 
-/* 视频封面上的播放标：三角用两条边框拼，省一个 SVG */
+/* 视频封面上的播放键：半透明黑圆托一个白三角，压在亮画面上也看得见 */
 .yr-upload__play {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--yr-space-4) + var(--yr-space-1));
+  block-size: calc(var(--yr-space-4) + var(--yr-space-1));
+  transform: translate(-50%, -50%);
+  border-radius: var(--yr-radius-pill);
+  background: var(--yr-upload-vp-shadow);
+  pointer-events: none;
+}
+
+.yr-upload__play::before {
+  content: '';
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 50%;
   inline-size: 0;
   block-size: 0;
-  transform: translate(-50%, -50%);
+  transform: translate(-40%, -50%);
   border-inline-start: var(--yr-space-2) solid var(--yr-upload-vp-fg);
   border-block-start: var(--yr-space-1) solid transparent;
   border-block-end: var(--yr-space-1) solid transparent;
-  filter: drop-shadow(0 0 var(--yr-space-1) var(--yr-upload-vp-shadow));
-  pointer-events: none;
 }
 
 /* 看大图/放视频那一层。抽屉式对话框不够用：这里只需要一块黑底加 Esc */
