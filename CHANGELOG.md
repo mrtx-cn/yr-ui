@@ -5,7 +5,41 @@
 ## [Unreleased]
 
 ### Added
-- **文档手册：23 篇 md 变成能读的网页，编辑器「帮助 → 文档手册…」直达**（新增 `tools\gen-docs.ps1`、
+- **RTL 方向补丁落地：`src\skin\rtl.css` + 独立产物 `dist\yrui.rtl.min.css`**（1.2.0 排期项，接口在
+  1.0.0 已预留）。勘查结论让这件事比预想小得多：`src\` 下 25 个 CSS（约 99 KB）从 1.0.0 起物理写法
+  已经是 **0 处**（`margin-left/right`、`padding-left/right`、`border-left/right`、`left:/right:`、`float`、
+  物理四角圆角全无），逻辑属性早已承担了绝大部分镜像。所以补丁只处理逻辑属性表达不了的三类，共 7 处：
+  抽屉滑入位移（`translateX(100%)` → 乘 `var(--yr-dir)`）、抽屉面板逻辑四角、菜单飞出视口内靠、开关滑块、
+  五组字符箭头（菜单子层 `›`、树形三角、分页首末、日期面板上/下月、窗口返回 `←`）、校验汇总条
+  `text-align: left → start`、ios 标题栏圆角改逻辑四角（这条必须限定 `[data-yr-palette="ios"]`，
+  dm 皮肤标题栏本无圆角）。
+  **全文没有一条 `[dir="rtl"]` 前缀**——前缀是后代选择器，整页 RTL 里夹一段 LTR（阿拉伯语界面里的英文地址、
+  代码块）会连那一段一起翻错；改为每条都乘 `var(--yr-dir)`，同一份文件在 LTR 下等价原值，可无条件随皮肤发。
+  为此在 `skin.css` 补了 `[dir="ltr"] { --yr-dir: 1 }`（原来只有 `[dir="rtl"]` 那条，局部 LTR 区块会继承
+  -1）。`tip.css` 那个 `translateX(-50%)` 是居中、与方向无关，故意没翻。
+  自检 `dev\rtl-test.html` 20 项（含"整页 RTL 里夹一段 LTR、那一段令牌必须回到 1"、页面无横向溢出）；
+  视觉对照 `dev\rtl-demo.html?dir=ltr|rtl`，同一份 HTML 只改地址栏参数，六块并排看，
+  截图 `docs\img\rtl-ltr.png`、`docs\img\rtl-rtl.png`。
+- **组包支持"额外独立产物"表**：`tools\pack.config.json` 新增 `extraCss` 数组（ios / anim / rtl 三件，
+  每项 `src` / `out` / 可选 `gzipBudgetKB` / `note`），`tools\pack.ps1` 把原来两段硬编码的 ios、anim
+  生成改成遍历这张表，测量段一并循环并写进 `manifest.optional`。以后再加独立产物只改 JSON，不动脚本。
+
+### Changed
+- **`tools\check-dts.ps1` 补 PATH 兜底**：tsc 是 `.cmd` 批处理，启动先调 `chcp`；某些终端会话的 PATH 里
+  没有 `System32`（只带用户级路径就起 pwsh 时常见），tsc 会报 `'chcp' is not recognized` 并以非零码退出
+  ——看起来像类型错误，其实环境缺路。脚本开头把 `System32` / `SystemRoot` / `Wbem` 补回 PATH，门禁只对类型负责。
+- **`tools\selftest.config.json` 加「RTL 方向补丁」页**（`dev\rtl-test.html`，20 项）。全量自检
+  30 → **31 页、约 1087 项**全绿，十环全过，四个入口包体积不变。README 的逐页项数明细顺势删掉、改成总数：
+  项数由每页运行时自报，少数页随本机状态浮动（打包器页有派生清单 23 项、干净克隆 20 项），写死必然对不上。
+
+### Fixed
+- **展开三角"只把角度取反"是错的**：`rotate(-90deg)` 会把"朝右的 `›`"转成朝上，看起来像收起。
+  正确写法是 `scaleX(var(--yr-dir)) rotate(90deg)`——镜像在前、顺时针转在后，两种方向下都落在"朝下 = 已展开"。
+  断言也换掉了：不看矩阵分量符号（`scaleX(-1) rotate(90)` 是 `(0,1,1,0)`、`rotate(-90)` 是 `(0,-1,1,0)`，
+  太容易看反），改成把字形右方向 `(1,0)` 投进矩阵、断言 `y > 0`。
+- **`dev\rtl-demo.html` 的窗口/菜单/树卡片错位**：`.yr-win`、`.yr-menu`、`.yr-tree` 在各自 CSS 里是
+  绝对/固定定位（桌面壳场景），静态摆进卡片会叠成一团。补 `position:relative; inset:auto` 覆盖后恢复正常。
+- **文档手册 23 篇 md 变成能读的网页，编辑器「帮助 → 文档手册…」直达**（新增 `tools\gen-docs.ps1`、
   `docs\docs.html`、`docs\docs.data.js`）。4.16 当时判过"docs 不进包"，理由是"要读得舒服得引第三方
   md 渲染器，与零依赖相抵"；这个前提被拆掉了——文档只用 md 的一个小子集（标题 / 段落 / 嵌套列表 /
   任务项 / 代码块 / 表格 / 引用 / 分隔线 / 行内标记 / 图片），自写转换器 357 行就够，比引库省心。
