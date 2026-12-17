@@ -65,6 +65,11 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 h1{font-size:20px;margin:4px 0 6px}
 h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .lead{color:var(--fg2);margin:0 0 10px}
+.demo{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.demo a{padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg2);font-size:13px}
+.demo a:hover{border-color:var(--acc);color:var(--acc)}
+.demo a.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.demo a.pri:hover{filter:brightness(1.08);color:#fff}
 .mem{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;background:var(--panel)}
 .mem .sig{font-family:Consolas,"Courier New",monospace;font-size:13px}
 .mem .sig b{color:var(--acc)}
@@ -96,7 +101,7 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
     </div>
     <div id="chk"></div>
     <div class="content">
-      <div class="doc" id="doc"><div class="empty">左侧选一个模块，或在上面搜。</div></div>
+      <div class="doc" id="doc"><div class="empty">左侧选一个模块，或在上面搜。每个模块页的标题下面都有「看案例」，点一下就在桌面里把那个控件的实物摆出来。</div></div>
       <div class="res" id="res"><div class="head" id="resHead">查询结果</div></div>
     </div>
   </main>
@@ -204,6 +209,48 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
     });
   }
 
+  // 模块键 → 桌面案例的图标 id。左右不是一一对应：报表扩展（gridreport）在桌面上
+  // 就是同一张"数据表格"，窗口承载（shell）用的是"窗口三形态"那扇。
+  // 查不到就不挂链接，别给死链。
+  var DEMO = {
+    input: 'input', combo: 'combo', check: 'check', date: 'date', editor: 'editor',
+    json: 'json', upload: 'upload', form: 'form', grid: 'grid', gridreport: 'grid',
+    pagebar: 'pagebar', pager: 'pager', layout: 'layout', tabs: 'tabs', tree: 'tree',
+    icons: 'icons', dialog: 'dialog', menu: 'menu', tip: 'tip', shell: 'triple',
+    codeview: 'codeview'
+  };
+
+  /**
+   * 造"去桌面看实物"那一行按钮。
+   * @param {string} key 模块键（mod 文件名去后缀）
+   * @returns {HTMLElement|null} 没有案例时给 null
+   */
+  function demoBar(key) {
+    var id = DEMO[key];
+    if (!id) {
+      return null;
+    }
+    var box = document.createElement('div');
+    box.className = 'demo';
+    var url = '../demo/desk.html?open=' + encodeURIComponent(id);
+    var one = document.createElement('a');
+    one.className = 'pri';
+    one.href = url;
+    one.target = '_blank';
+    one.rel = 'noopener';
+    one.textContent = '看案例：桌面里打开';
+    one.title = '在新窗口打开桌面演示，直接把这扇窗摆出来';
+    box.appendChild(one);
+    var two = document.createElement('a');
+    two.href = url + '&src=1';
+    two.target = '_blank';
+    two.rel = 'noopener';
+    two.textContent = '连源码一起看';
+    two.title = '同时打开源码窗：摆法 + 最小能跑 + 控件本体';
+    box.appendChild(two);
+    return box;
+  }
+
   function paint(key, m) {
     var box = document.createElement('div');
     var h1 = document.createElement('h1');
@@ -228,6 +275,14 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
         ' 是同一个 ' + m.id + '，方法合起来用';
     }
     box.appendChild(facts);
+
+    // 看完签名就该能摸到实物：桌面页已支持 ?open=<id>（再带 &src=1 顺带把源码窗开上），
+    // 这里只负责把"模块名"翻成"桌面图标的 id"。没有实物的模块（net / util / skin / core
+    // 这类纯逻辑或纯令牌）不挂——挂个点进去找不到东西的按钮，比不挂更伤人。
+    var demo = demoBar(key);
+    if (demo) {
+      box.appendChild(demo);
+    }
 
     var kinds = { ctor: '构造函数', smethod: '静态方法', method: '方法', prop: '属性', event: '事件' };
     m.mem.forEach(function (mem) {
@@ -516,7 +571,13 @@ h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid v
 
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#/, ''));
-    if (!h) { return; }
+    if (!h) {
+      // 一进来空着最伤人：没人猜得到"得先去左边点一下"。没指定模块就先把第一个铺上，
+      // 签名、参数表、那颗「看案例」立刻就在眼前，再顺着左边目录点别的。
+      var first = IDX.mods[0];
+      if (first) { openMod(fileKey(first)); }
+      return;
+    }
     var parts = h.split('#');
     if (!parts[0]) { return; }
     if (parts[1]) { jump(parts[0], parts[1]); } else { openMod(parts[0]); }
