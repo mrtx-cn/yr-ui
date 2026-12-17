@@ -20,6 +20,18 @@
   自检 `dev\rtl-test.html` 20 项（含"整页 RTL 里夹一段 LTR、那一段令牌必须回到 1"、页面无横向溢出）；
   视觉对照 `dev\rtl-demo.html?dir=ltr|rtl`，同一份 HTML 只改地址栏参数，六块并排看，
   截图 `docs\img\rtl-ltr.png`、`docs\img\rtl-rtl.png`。
+- **`UI.util.isRtl(el)` + 8 个控件"由 JS 算出来的物理坐标"也跟着方向走**：CSS 补丁只管样式写在哪边，
+  控件用 `getBoundingClientRect()` / `clientX` 算完再写成 `left/top` 的那类定位它管不到——方向反了不报错、
+  只是歪一点。把 `src\` 里 24 处命中逐条读过，真问题 5 类：`menu` 子菜单写死先往右探（RTL 下每级都先弹到
+  屏外再翻回）、`menu` 的 `.is-flip-x` 只按"右边溢出"toggle 而补丁给的位移在 RTL 下朝右（语义反了）、
+  `tip` 的 `place:'start'|'end'` 名字是逻辑的而实现是物理的、`combo`/`date` 面板只按 `r.left` 左对齐、
+  `grid` 列拖拽与 `tabs` 页签拖拽用 `clientX > 中点` 直判"插到后面"（RTL 下视觉右半边是数组**前面**）、
+  `layout` 分隔条把 `clientX` 差值直接加到前一块（RTL 下往左拖反而压扁它）。统一入口读**计算后**的
+  `direction`，支持选择器/元素/缺省、局部 LTR 也判得对；列/签拖拽用异或一次算清 `after`，不在下游再翻。
+  三处**确认不该翻、故意留物理坐标**：`grid` 单元格与公式栏浮层（`rect` 本身是物理量）、`shell` 窗口与
+  `core` 画布节点（用户手摆的位置）、`print` 套打（显式钉死 `direction: ltr`）。
+  自检 `dev\rtl-js-test.html` 15 项（`isRtl` 三态与"未挂载元素按文档根算"、提示条两个方向各贴对边、面板贴起始边且不越界、
+  子菜单 RTL 往左 / LTR 往右、切方向后令牌同步）。
 - **组包支持"额外独立产物"表**：`tools\pack.config.json` 新增 `extraCss` 数组（ios / anim / rtl 三件，
   每项 `src` / `out` / 可选 `gzipBudgetKB` / `note`），`tools\pack.ps1` 把原来两段硬编码的 ios、anim
   生成改成遍历这张表，测量段一并循环并写进 `manifest.optional`。以后再加独立产物只改 JSON，不动脚本。
@@ -31,6 +43,8 @@
 - **`tools\selftest.config.json` 加「RTL 方向补丁」页**（`dev\rtl-test.html`，20 项）。全量自检
   30 → **31 页、约 1087 项**全绿，十环全过，四个入口包体积不变。README 的逐页项数明细顺势删掉、改成总数：
   项数由每页运行时自报，少数页随本机状态浮动（打包器页有派生清单 23 项、干净克隆 20 项），写死必然对不上。
+- **`tools\selftest.config.json` 再加「RTL 脚本侧」页**（`dev\rtl-js-test.html`，15 项），全量 **32 页、1106 项**全绿。
+  `.\tools\selftest.ps1 -Only '*RTL*'` 现在两页一起量，共 35 项。
 
 ### Fixed
 - **展开三角"只把角度取反"是错的**：`rotate(-90deg)` 会把"朝右的 `›`"转成朝上，看起来像收起。
