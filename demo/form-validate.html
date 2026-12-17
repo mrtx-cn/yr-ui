@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="../src/form/input.css">
 <link rel="stylesheet" href="../src/form/date.css">
 <link rel="stylesheet" href="../src/form/form.css">
+<link rel="stylesheet" href="../src/form/bubble.css">
 <style>
   /* 这一页是给人的样本页，样式写死没关系 */
   body {
@@ -80,6 +81,10 @@
     gap: var(--yr-space-2);
     margin-block-start: var(--yr-space-3);
     flex-wrap: wrap;
+  }
+  /* 气泡浮在字段上方，第一个字段头顶得留出位置，不然它会压到上一段说明 */
+  #box {
+    margin-block-start: 30px;
   }
   #say {
     min-block-size: 1.4em;
@@ -148,6 +153,7 @@
       <button type="button" id="b-bad" class="yr-btn yr-btn--sm">填一份坏的</button>
       <button type="button" id="b-good" class="yr-btn yr-btn--sm">填一份好的</button>
       <button type="button" id="b-clear" class="yr-btn yr-btn--sm">清空</button>
+      <button type="button" id="b-bub" class="yr-btn yr-btn--sm">切气泡模式</button>
     </div>
     <div id="say"></div>
   </section>
@@ -179,6 +185,7 @@
 <script src="../src/form/input.js"></script>
 <script src="../src/form/date.js"></script>
 <script src="../src/form/form.js"></script>
+<script src="../src/form/bubble.js"></script>
 <script>
 (function () {
   'use strict';
@@ -309,6 +316,22 @@
     note('清空了，错误提示也一并收起。');
   });
 
+  // 气泡模式：一处错一个泡，浮在字段上方，一行也不撑高。
+  // 手机屏窄，一行红字能把整行从 40 撑到 68，一屏八行变四行——这就是它存在的理由。
+  var bubbly = false;
+
+  document.getElementById('b-bub').addEventListener('click', function () {
+    bubbly = !bubbly;
+    form.o.show = bubbly ? ['bubble'] : null;
+    this.textContent = bubbly ? '切回行内模式' : '切气泡模式';
+    var r = form.validate();
+    if (bubbly) {
+      note(r.ok ? '全过，没有气泡冒出来。' : '错了 ' + r.errors.length + ' 处，全浮在字段旁边，布局一点没动。', !r.ok);
+      return;
+    }
+    note('换回行内红字 + 顶部汇总条。', !r.ok);
+  });
+
   // ---------------------------------------------------------------------
   // 四、把真实在跑的规则打印到右边。用 toString，不做第二份拷贝。
   // ---------------------------------------------------------------------
@@ -424,6 +447,9 @@
     document.getElementById('b-bad').click();
   } else if (pre === 'good') {
     document.getElementById('b-good').click();
+  }
+  if (q.get('mode') === 'bubble') {
+    document.getElementById('b-bub').click();
   }
 })();
 </script>

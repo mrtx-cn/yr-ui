@@ -6,7 +6,7 @@
   "controls": [
     "core", "util", "net", "xlsx", "skin",
     "shell", "taskbar", "pager", "icons", "print",
-    "msg", "rules", "form", "input", "combo", "date", "check", "upload", "editor",
+    "msg", "rules", "form", "bubble", "input", "combo", "date", "check", "upload", "editor",
     "dialog", "tabs", "layout", "tree", "menu", "tip", "codeview",
     "grid", "gridreport", "pagebar"
   ],

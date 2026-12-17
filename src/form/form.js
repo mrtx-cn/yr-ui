@@ -41,7 +41,8 @@
       inline: false,
       summary: true,
       wrap: true,
-      observe: true
+      observe: true,
+      show: null
     }, opts || {});
     this.items = [];
     this.mount();
@@ -274,6 +275,22 @@
   };
 
   /**
+   * 这条错误要不要按某种方式呈现。
+   * `show` 给空就是老行为：字段下那行红字 + 顶部汇总条。
+   * 给了数组就只认数组里的，比如手机端只写 `['bubble']` —— 红字一行会把行撑高，
+   * 窄屏上一屏本来能放八行，撑完只剩四行。
+   * @param {string} kind `inline` / `summary` / `bubble`
+   * @returns {boolean} 要不要
+   */
+  Form.prototype.hasShow = function (kind) {
+    var s = this.o.show;
+    if (!s) {
+      return kind === 'inline' || kind === 'summary';
+    }
+    return (Array.isArray(s) ? s : [s]).indexOf(kind) >= 0;
+  };
+
+  /**
    * 落一条字段错误：宿主加 `is-error`，下面显示文案，行上标出来。
    * @param {string} key 字段键
    * @param {string} [msg] 文案，空串表示清掉
@@ -285,11 +302,25 @@
       return this;
     }
     var bad = !!msg;
+    // 红边不占位置，任何呈现方式下都留着；占位置的只有下面那行字
     it.row.classList.toggle('is-error', bad);
     it.el.classList.toggle('is-error', bad);
     if (it.errEl) {
-      it.errEl.textContent = bad ? msg : '';
-      it.errEl.hidden = !bad;
+      if (this.hasShow('inline')) {
+        it.errEl.textContent = bad ? msg : '';
+        it.errEl.hidden = !bad;
+      } else if (!it.errEl.hidden) {
+        // 切到气泡模式后，上一轮行内留下的红字得抹掉，否则位置还是被占着
+        it.errEl.textContent = '';
+        it.errEl.hidden = true;
+      }
+    }
+    if (UI.bubble) {
+      if (bad && this.hasShow('bubble')) {
+        UI.bubble.show(it.el, msg);
+      } else {
+        UI.bubble.hide(it.el);
+      }
     }
     return this;
   };
@@ -378,7 +409,11 @@
    */
   Form.prototype.renderSummary = function (errors) {
     var self = this;
-    if (!this.o.summary || !this.sumEl) {
+    if (!this.o.summary || !this.hasShow('summary') || !this.sumEl) {
+      // 从"汇总条"切到"只气泡"时，旧的条得收起来，不然它一直挂着
+      if (this.sumEl) {
+        this.sumEl.hidden = true;
+      }
       return this;
     }
     this.sumEl.textContent = '';
@@ -531,11 +566,18 @@
    * @returns {void}
    */
   Form.prototype.destroy = function () {
+    var self = this;
     if (this._mo) {
       this._mo.disconnect();
       this._mo = null;
     }
-    this.host.classList.remove('yr-form', 'yr-form--inline', 'is-disabled');
+    // 气泡挂在 body 上，不走宿主，得自己一个个收——否则窗口关了它还浮着
+    if (UI.bubble) {
+      this.items.forEach(function (it) {
+        UI.bubble.hide(it.el);
+      });
+    }
+    self.host.classList.remove('yr-form', 'yr-form--inline', 'is-disabled');
     this.host.style.removeProperty('--yr-form-cols');
     this.host.style.removeProperty('--yr-form-lw');
     this.host.replaceChildren();
@@ -558,7 +600,14 @@
       { name: 'inline', type: 'boolean', required: false, desc: '标签与控件同行、标签自适应宽度' },
       { name: 'summary', type: 'boolean', required: false, desc: '顶部错误汇总条，默认 true' },
       { name: 'wrap', type: 'boolean', required: false, desc: '自动给字段包行（标签 + 控件 + 错误位），默认 true' },
-      { name: 'observe', type: 'boolean', required: false, desc: '盯住正文增删自动重扫字段，默认 true' }
+      { name: 'observe', type: 'boolean', required: false, desc: '盯住正文增删自动重扫字段，默认 true' },
+      {
+        name: 'show',
+        type: 'array',
+        required: false,
+        desc: '错误呈现方式：`inline`（字段下红字）/ `summary`（顶部汇总条）/ `bubble`（浮起气泡，不占位置）。' +
+          '不给＝老的 inline + summary；给数组就只认数组里的'
+      }
     ];
   };
 

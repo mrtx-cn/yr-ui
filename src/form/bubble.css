@@ -1,0 +1,70 @@
+/*!
+ * yrui · bubble
+ * @control     bubble
+ * @name        气泡提示样式
+ * @group       表单
+ * @dep         core,skin
+ * @size-budget 0 1.2
+ * @since       1.0.0
+ * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
+ */
+
+/* 整层不吃鼠标，只有气泡本体接点击——否则浮层一铺满，下面全点不动 */
+.yr-bubbles {
+  position: fixed;
+  inset: 0;
+  z-index: var(--yr-z-tip);
+  pointer-events: none;
+}
+
+.yr-bubble {
+  position: absolute;
+  max-width: calc(var(--yr-size-ctl-h) * 11);
+  padding: var(--yr-space-1) var(--yr-space-2);
+  border-radius: var(--yr-radius-sm);
+  background: var(--yr-color-danger);
+  box-shadow: var(--yr-shadow-2);
+  color: var(--yr-color-danger-fg);
+  font-size: var(--yr-font-size-sm);
+  line-height: var(--yr-line-height);
+  word-break: break-word;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: yr-bubble-in var(--yr-motion-fast, 140ms) ease-out;
+}
+
+/* 小尖角：贴着锚点那一侧，指回字段 */
+.yr-bubble::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--yr-space-3);
+  width: 0;
+  height: 0;
+  border: calc(var(--yr-space-1) * 1) solid transparent;
+}
+
+.yr-bubble[data-place="top"]::after {
+  top: 100%;
+  border-block-start-color: var(--yr-color-danger);
+}
+
+.yr-bubble[data-place="bottom"]::after {
+  bottom: 100%;
+  border-block-end-color: var(--yr-color-danger);
+}
+
+@keyframes yr-bubble-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yr-bubble {
+    animation: none;
+  }
+}
