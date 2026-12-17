@@ -87,7 +87,8 @@
     "dirs": ["vendor", "shots", "brand"],
     "appFiles": [
       "canvas.html", "canvas.js", "canvas-page.js", "demo.js", "panel.js", "pages.js",
-      "layers.js", "prefs.js", "layers-dock.js", "export.js", "main.js", "code-panel.js",
+      "layers.js", "prefs.js", "layers-dock.js", "export.js", "main.js", "menubar.js",
+      "code-panel.js",
       "package.json", "shell.config.json", "LICENSE.txt", "icon.svg"
     ]
   }
