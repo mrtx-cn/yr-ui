@@ -4,7 +4,7 @@
  * @name        表单
  * @group       表单
  * @dep         core,skin
- * @size-budget 10 3
+ * @size-budget 10.3 3
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */

@@ -26,8 +26,8 @@
     "  本条是对既有授权的确认，不构成新的授权。",
     "",
     "不在本许可覆盖范围内的部分",
-    "  YRUI 编辑器（editor\\）：自有许可，随仓库分发可免费使用，不得单独转售。",
-    "  细则见 editor\\LICENSE.txt。",
+    "  YRUI 编辑器是宜昌亚荣软件开发有限公司的独立商业产品，源代码不在开源仓库，",
+    "  不在本许可覆盖范围内，授权方式另议：www.mrtx.cn/yrui。",
     "",
     "第三方组件及其许可见 vendor\\SOURCES.md。",
     "",
@@ -41,7 +41,7 @@
     "v1.0-mit 及之前发布的版本仍受 MIT 约束，任何人可继续按 MIT 使用与再分发，无需另行付费。",
     "",
     "第三方组件与许可：vendor\\SOURCES.md",
-    "编辑器（editor\\）：自有许可产品，细则见 editor\\LICENSE.txt"
+    "编辑器：独立商业产品，源码不在开源仓库，授权另议（www.mrtx.cn/yrui）"
   ],
   "afterSwitch": {
     "licenseTitle": "YRUI Commercial License",

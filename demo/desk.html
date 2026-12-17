@@ -481,7 +481,6 @@
 <script src="../src/shell/shell.js"></script>
 <script src="../src/shell/taskbar.js"></script>
 <script src="desk-data.js"></script>
-<script src="../editor/demo.js"></script>
 <script>
 (function () {
   'use strict';
@@ -642,8 +641,8 @@
       tree: '../src/container/tree.js', icons: '../src/shell/icons.js', dialog: '../src/container/dialog.js',
       menu: '../src/container/menu.js', tip: '../src/container/tip.js',
   codeview: '../src/container/codeview.js',
-      // 这两扇不是单个控件："客户台账"是整页示例，"三形态"是窗口本身
-      customer: '../editor/demo.js', triple: '../src/shell/shell.js',
+      // 这一扇不是单个控件：「三形态」演示的是窗口本身
+      triple: '../src/shell/shell.js',
       // 样板应用：整页的东西，代码在 apps/ 自己那一个文件里
       board: 'apps/board.js', order: 'apps/order.js', workbench: 'apps/customer.js'
     };
@@ -1806,9 +1805,12 @@
       return sh.get('w-input').snap;
     }, 'left');
     one('吸附窗占宿主一半宽', function () {
-      var host = document.getElementById('desk').getBoundingClientRect().width;
-      var b = winEl('w-input').getBoundingClientRect();
-      return Math.abs(b.width - Math.round(host / 2)) <= 2;
+      // 读布局宽（el.style.width，_applyRect 写进去的），不读 rect：
+      // 窗口入场动画 yr-anim-win-in 带 scale(0.92)，动画没跑完时 rect 会缩水一截，
+      // 那是"正在放大"的中间值，不是吸附算错。半屏的期望值按 clientWidth 算，跟 snapBox 一致。
+      var host = document.getElementById('desk').clientWidth;
+      var w = sh.get('w-input');
+      return Math.abs(parseFloat(w.el.style.width) - Math.round(host / 2)) <= 2;
     }, true);
     one('还原后不再是吸附态', function () {
       sh.unsnap('w-input');

@@ -6,7 +6,7 @@
       所以门禁页的断言全部同步完成、load 之前就把结论写进 DOM，才读得到。
     · 结论是图上那行"全部通过 / 共 N 项"，脚本这里只负责出图并把它放到该放的地方；
       同样的断言在 Edge 侧由 selftest（?any=1）自动跑，断了会红。
-    · 浏览器路径从 editor\shell.config.json 的 browsers.firefox 取（字符串或候选数组都认）。
+    · 浏览器路径用下面内置的几处常见安装位置（与 six-shot.ps1、marionette.js 同一套候选），不在仓库里另配一份。
 #>
 [CmdletBinding()]
 param(
@@ -17,20 +17,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$confPath = Join-Path $root 'editor\shell.config.json'
-$cand = @()
-if (Test-Path -LiteralPath $confPath) {
-  $conf = [IO.File]::ReadAllText($confPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
-  $f = $conf.browsers.firefox
-  if ($f) { $cand = @($f) }
-}
-$cand += @(
+$cand = @(
   'C:\Program Files\Mozilla Firefox\firefox.exe',
   'C:\Program Files (x86)\Mozilla Firefox\firefox.exe',
   'D:\Mozilla Firefox\firefox.exe'
 )
 $ff = $cand | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-if (-not $ff) { throw '找不到 firefox.exe，请在 editor\shell.config.json 的 browsers.firefox 里配上路径' }
+if (-not $ff) { throw '找不到 firefox.exe：装一份 Firefox，或把路径加进本脚本顶部的 $cand 候选里' }
 
 $page = Join-Path $root 'dev\gecko-gate.html'
 if (-not (Test-Path -LiteralPath $page)) { throw "找不到 $page" }

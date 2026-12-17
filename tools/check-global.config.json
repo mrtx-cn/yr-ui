@@ -2,10 +2,10 @@
   "schema": 1,
   "note": "全球化四条纪律的静态门禁配置（docs\\全球化约定.md 第四节）。只扫 src\\：dev\\ 与 tests\\ 里的 http 串是样本数据，不是请求。",
   "scan": {
-    "js": ["src", "editor"],
+    "js": ["src"],
     "css": ["src"],
-    "exclude": ["editor\\vendor"],
-    "$excludeComment": "第三方目录（相对仓库根）。Ace 里那些 CDN 兜底地址串不是我们发的请求，它自己的来源与 sha256 登记在 editor\\vendor\\SOURCES.md，由许可门禁逐字节核对"
+    "exclude": [],
+    "$excludeComment": "第三方目录（相对仓库根），有就填、没有就空着。编辑器连同它的 editor\\vendor 已经不在本仓库（见 LICENSE-SCOPE.md），所以这里只剩运行时。"
   },
   "urlAllow": [
     "www.w3.org"

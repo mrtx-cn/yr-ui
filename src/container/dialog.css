@@ -20,7 +20,7 @@
   padding: var(--yr-space-4);
   background: var(--yr-color-mask);
   /* 苹果的模态遮罩是一层毛玻璃：底下的东西还看得出轮廓，但被压住。
-     半径给一格半（6px）；再大就把底下的形状糊成一片色块，看着反而更闷。 */
+     半径给一格半；再大就把底下的形状糊成一片色块，看着反而更闷。 */
   backdrop-filter: blur(calc(var(--yr-space-1) * 1.5));
 }
 

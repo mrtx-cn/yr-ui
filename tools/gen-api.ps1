@@ -361,6 +361,15 @@ foreach ($file in $files) {
     # 33 个带 JSDoc 的公开 API 一个也进不来——API 里 core 只剩一条不相干的 update，
     # 而文档到处在写 `UI.el()` / `UI.token()` / `UI.require.config()`。
     $mountStyle = ($className -eq $modId)
+    # 另一种挂载风格：文件里先 `var R = {}`，逐个 `R.req = function` 往上挂，最后 `UI.rules = R`。
+    # 不认这条的话 rules 那 21 个工厂一个也进不来，而文档与 demo 到处在写 `UI.rules.req`——
+    # check-dts 反过来会把这些用法全判成悬空 API。只认"空对象 + 整体赋给 UI.x"这一种写法，
+    # 免得把随便哪个局部变量上的赋值也算成公开成员。
+    $aliasOf = ''
+    if ($srcText -match ('UI\.' + [regex]::Escape($modId) + '\s*=\s*(\w+)\s*;')) {
+        $aliasCand = $Matches[1]
+        if ($srcText -match ('var\s+' + [regex]::Escape($aliasCand) + '\s*=\s*\{\s*\}')) { $aliasOf = $aliasCand }
+    }
     $seenNames = @{}
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
@@ -383,7 +392,10 @@ foreach ($file in $files) {
             $name = $Matches[1]
             $codeParams = $Matches[2]
         } elseif ($line -match '^\s*(\w+)\.(\w+)\s*=\s*function\s*\(([^)]*)\)') {
-            if ($Matches[1] -ne $className -or $Matches[2] -eq 'prototype') { continue }
+            # 两类认：本文件的类名，或上面认出来的"整体挂到 UI.x 上的那个别名对象"。
+            $owner = $Matches[1]
+            $isAlias = ($aliasOf -and $owner -eq $aliasOf)
+            if (($owner -ne $className -and -not $isAlias) -or $Matches[2] -eq 'prototype') { continue }
             $kind = 'smethod'
             $name = $Matches[2]
             $codeParams = $Matches[3]

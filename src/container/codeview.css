@@ -20,7 +20,7 @@
   line-height: 1.7;
   /* 字号与字体走两个入口变量：页面只要在 :root 或容器上写一次
      `--yr-cv-fs` / `--yr-cv-font`，整站代码块就统一了，不用逐个改控件。
-     默认值不写死，取主题的字号档（12px × fscale）与等宽族。 */
+     默认值不写死，取主题的字号档（小号 × fscale）与等宽族。 */
   font-size: var(--yr-cv-fs, var(--yr-font-size-sm));
   font-family: var(--yr-cv-font, var(--yr-font-mono));
   overflow: hidden;

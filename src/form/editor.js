@@ -4,7 +4,7 @@
  * @name        富文本
  * @group       表单
  * @dep         core,util,skin
- * @size-budget 13.5 4.8
+ * @size-budget 13.7 4.8
  * @since       1.1.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */

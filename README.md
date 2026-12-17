@@ -17,7 +17,7 @@
 
 ![YRUI desktop: badges tick up to 99+ on the icons, and a window grows out of the icon you clicked](docs/img/desk-demo.gif)
 
-**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `skin`), all **21 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, and six scripted gates (style, license, browser baseline, extension points, pack, size). Remaining: editor (M5), container slots (M4 / E1), RTL patch (1.2.0).
+**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `net` / `xlsx` / `skin`), all **26 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, the RTL patch (1.2.0), and **ten scripted gates** (style, license, browser baseline, extension points, readability, globalization, pack, editor end-to-end, size, type declarations). The drag-and-drop editor is a separate commercial product and is not part of this repository. Remaining: container slots (M4 / E1).
 
 ## Preview
 
@@ -161,7 +161,7 @@ Plain-language search on the right: the query is cut into Chinese bigrams at run
 
 ![YRUI API site, plain-language search](docs/img/api-search.png)
 
-`?selftest=1` runs 13 assertions — index size, exact/prefix/fuzzy name match, `Grid.` member listing, three plain-language queries, detail rendering, anchor jumps — over both the `file://` and http paths, 13/13 each.
+`?selftest=1` runs 19 assertions — index size, exact/prefix/fuzzy name match, `Grid.` member listing, three plain-language queries, detail rendering, anchor jumps — over both the `file://` and http paths, 19/19 each.
 
 ---
 
@@ -185,7 +185,7 @@ YRUI is a from-scratch UI framework extracted from a working multi-window deskto
 
 For reference, the two libraries this project replaces or borrows visuals from: Framework7 CSS alone is 74.5 KB gzip, Tabulator is 98.8 KB gzip.
 
-Self-tests, run headless against the real code: **32 pages, ~1,130 assertions** (the editor page is skipped if you delete `editor\`) — `powershell -File tools\selftest.ps1` runs every page and prints one table (page / count / verdict). The count is read from each page at run time and is not hard-coded here on purpose: a few pages vary with local state (the packer page reports 23 items when `dist\` has a manifest, 20 on a clean clone), so the total moves by a few items. Every page listed in `tools\selftest.config.json` must match its `ok` pattern, otherwise the run exits 1. Plus 15 manual-review items from `tests\runner.html`. Gates: `check-all.ps1` runs ten on every commit — style (62 files / 30,179 lines, 0 violations, src\ + editor\), license, browser baseline (no IE traces; every CSS/JS feature checked against the shell's Firefox 152 kernel), extension points, readability (WCAG contrast), globalization (no external requests / relative paths / no cookie state / UTC-only time), pack, editor end-to-end, size, and type declarations; `-WithTouch` adds the touch gate (needs Firefox), `-WithBench` the performance gate, `-All` is kept only so older commands still parse.
+''s Firefox 152 kernel), extension points, readability (WCAG contrast), globalization (no external requests / relative paths / no cookie state / UTC-only time), pack, editor end-to-end, size, and type declarations; `-WithTouch` adds the touch gate (needs Firefox), `-WithBench` the performance gate, `-All` is kept only so older commands still parse.
 
 ## Quick look
 
@@ -230,7 +230,6 @@ JSON only. No XML support. Tests and demos run against static JSON files under `
 docs\            specification (Chinese) — read this first
 demo\            clickable demo page: forms, containers, table — links src\, no build
 src\             framework source: core\, skin\, shell\ (one folder per control)
-editor\          the drag-and-drop editor (nw.js shell), source ships with the repo
 api\             generated API metadata + the API site (generated, do not hand-edit)
 i18n\            stop words and synonym tables used to build the search index
 dev\             zero-request self-test pages, opened in any browser
@@ -243,6 +242,8 @@ ref\             reference demos kept for comparison
 dist\            build output from tools\pack.ps1 (not committed)
 ```
 
+> The drag-and-drop editor (YRUI Editor) is a separate commercial product of Yarong. **Its source is not in this repository** — see <https://www.mrtx.cn/yrui>. This repository is the framework only.
+
 ## Documentation
 
 All specs are in Chinese, under `docs\`:
@@ -252,7 +253,7 @@ All specs are in Chinese, under `docs\`:
 | `项目目标.md` | goals, hard constraints, milestones |
 | `进展与下一步.md` | current status, pending work, open decisions |
 | `组包规范.md` | packaging, entry bundles, chunk loading, size gate |
-| `控件清单与规格.md` | all 21 controls with API, events, deps, size budget |
+| `控件清单与规格.md` | all 26 controls with API, events, deps, size budget |
 | `皮肤与令牌.md` | design tokens, themes, RTL readiness |
 | `事件与数据绑定.md` | event model, data adapter contract |
 | `性能基线.md` | measurable performance budgets and gates |
@@ -274,7 +275,7 @@ All specs are in Chinese, under `docs\`:
 
 ## License
 
-MIT — see `LICENSE` (scope and the part it does not cover: `LICENSE-SCOPE.md`). Concretely: `src\` (21 controls) is MIT for good; `editor\` is **not** an MIT artifact (source ships with the repo and is free to use, but must not be resold on its own — see `editor\LICENSE.txt`). `v1.0-mit` (2026-12-15) is the last tag under MIT; versions after it may change terms, which never affects what was already published. Policy: `docs\许可与闭源.md`.
+MIT — see `LICENSE` (scope and the part it does not cover: `LICENSE-SCOPE.md`). Concretely: `src\` (26 controls) is MIT for good. **The drag-and-drop editor is a separate commercial product whose source is not in this repository** — it is not covered by this license, see `LICENSE-SCOPE.md` and <https://www.mrtx.cn/yrui>. `v1.0-mit` (2026-12-15) is the last tag under MIT; versions after it may change terms, which never affects what was already published.
 Copyright (c) 2026 宜昌亚荣软件开发有限公司 (Yichang Yarong Software Development Co., Ltd.)
 Project home: https://www.mrtx.cn/yrui
 

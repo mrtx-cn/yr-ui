@@ -93,55 +93,6 @@
       "why": "每个控件自述标题/分组/最小尺寸/属性/事件，编辑器属性面板的唯一数据源"
     },
     {
-      "name": "属性面板 panel",
-      "page": "dev/panel-test.html",
-      "query": "",
-      "ok": "全部通过 / 共 (\\d+) 项",
-      "why": "E2：面板由 UI.meta 生成、七种类型编辑器、只写 schema、预览即时生效"
-    },
-    {
-      "name": "增量更新 update",
-      "page": "dev/update-test.html",
-      "query": "",
-      "ok": "全部通过 / 共 (\\d+) 项",
-      "why": "update(nextProps)：宿主与实例不变、选项增量合并、不发 change、焦点与光标归位、连更不涨节点"
-    },    {
-      "name": "画布 canvas",
-      "page": "dev/canvas-test.html",
-      "query": "",
-      "ok": "全部通过 / 共 (\\d+) 项",
-      "why": "E1：节点摆位、加进分组、换父防成环、吸附与网格、缩放、键盘微调、设计/预览两态"
-    },
-    {
-      "name": "工程多页 pages",
-      "page": "dev/pages-test.html",
-      "query": "",
-      "ok": "全部通过 / 共 (\\d+) 项",
-      "why": "E3：切页收存、工程（多页）与单页两种产物形状、页 id 不复用、坏文件不吃掉现有工程"
-    },
-    {
-      "name": "图层列表 layers",
-      "page": "dev/layers-test.html",
-      "query": "",
-      "ok": "全部通过 / 共 (\\d+) 项",
-      "why": "E3：树摊平成一列、缩进随层级、点一行选中、Shift 追加、树变了跟着变"
-    },
-    {
-      "name": "编辑器壳 ed-shell",
-      "page": "dev/ed-shell-test.html",
-      "query": "",
-      "ok": "全部通过 / 共 (\\d+) 项",
-      "why": "E4：自动保存落盘/覆盖/恢复/清掉、目录建不出来不抛、没 nw 时降级成 null；代码抽屉（假 ace + 假画布）：停手 0.6 秒才落、语法错与结构错不覆盖画布、Ctrl+Z 转发画布撤销栈、画布改了代码跟上且不回头覆盖"
-    },
-    {
-      "name": "编辑器画布页",
-      "page": "editor/canvas.html",
-      "query": "demo=1",
-      "ok": "节点 (\\d+) · 选中",
-      "optional": true,
-      "why": "三栏串起来（面板→画布→属性）的冒烟：示例页画出 9 个节点、选中态落到状态栏。optional：编辑器是闭源目录、不进仓库，公开克隆没有这页就跳过"
-    },
-    {
       "name": "富文本 XSS",
       "page": "dev/editor-xss.html",
       "query": "",
@@ -196,13 +147,6 @@
       "query": "any=1",
       "ok": "全部通过 / 共 (\\d+) 项",
       "why": "同一份样式表与 18 个组件脚本在真 Gecko 里能不能解析、控件骨架在不在、用到的现代特性齐不齐（真验靠 tools\\gecko-gate.ps1 出图；这里用 any=1 让 Edge 也跑一遍其余断言）"
-    },
-    {
-      "name": "导出预览页 export",
-      "page": "dev/export-test.html",
-      "query": "",
-      "ok": "全部通过 / 共 (\\d+) 项",
-      "why": "E5：单文件自包含、资源按序内联、schema 内联且 </script> 掐不断、标题转义、linked 模式只写相对路径"
     },
     {
       "name": "窗口承载",

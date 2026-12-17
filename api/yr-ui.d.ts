@@ -1,6 +1,23 @@
 // 由 tools\gen-api.ps1 -Dts 生成，不要手改。源码改了重跑一次即可。
 declare namespace YR {
   namespace UI {
+    /** 代码块。 */
+    class CodeView {
+      /** 代码块。只读展示：染色、行号、一键复制。 */
+      constructor(host: any, opts?: any);
+      /** 建 DOM。连调两次不重复建。 */
+      mount(): CodeView;
+      /** 按当前配置重画。源码变了、语言变了都走这里，不重建 DOM。 */
+      paint(): CodeView;
+      /** 复制源码。 复制的永远是原始文本，不是染色后的 HTML——粘出去的必须是能直接跑的代码。 */
+      copy(): CodeView;
+      /** 增量更新：合并配置后重画。 */
+      update(next: object): CodeView;
+      /** 拆干净，可再 mount。 */
+      destroy(): void;
+      /** 属性契约，给拖拽编辑器读。 */
+      static describe(): object[];
+    }
     /** 对话框。 */
     class Dialog {
       /** 对话框。模态 / 确认 / 抽屉三形态一套实现。 不用 `alert` / `confirm`：APP 壳里 `confirm` 会被静默丢弃，界面什么也不显示， 用户以为按钮没反应。框架自己画。 */
@@ -281,6 +298,8 @@ declare namespace YR {
       getValues(): object;
       /** 整表回填。默认静默：不发 change，免得一填就触发校验。 */
       setValues(values: object, silent?: boolean): Form;
+      /** 这条错误要不要按某种方式呈现。 `show` 给空就是老行为：字段下那行红字 + 顶部汇总条。 给了数组就只认数组里的，比如手机端只写 `['bubble']` —— 红字一行会把行撑高， 窄屏上一屏本来能放八行，撑完只剩四行。 */
+      hasShow(kind: string): boolean;
       /** 落一条字段错误：宿主加 `is-error`，下面显示文案，行上标出来。 */
       setError(key: string, msg?: string): Form;
       /** 清掉全部字段错误与汇总条。 */
@@ -419,6 +438,8 @@ declare namespace YR {
       move(id: string, to: number): void;
       /** 重排 DOM。数量变了才重建。 */
       render(): Icons;
+      /** 改一个图标的角标，不重排、不重绘整片。 同时写回 `_items`：render() 是拿清单重建的，只改 DOM 的话， 下一次拖拽排序角标就没了——这是这类"局部改"最容易漏的一步。 */
+      setBadge(id: string, value: any): boolean;
       /** 换整套图标。 */
       setItems(items: object[]): Icons;
       /** 当前图标 id 顺序。 */
@@ -802,6 +823,61 @@ declare namespace YR {
       /** 便捷造表：列 + 行直接拼成一张表定义。 */
       sheet(name: string, columns: object[], rows: any[]): object;
     };
+    /** 挂在元素旁边的小气泡。浮在上层、绝对定位、**不参与布局**——手机屏窄， 字段下面再挤一行红字，整行就被撑高了：一屏本来能放八行，红字一出来只剩四行。 一条气泡一个锚点，几个字段同时报错就同时冒出几个，互不遮挡。 */
+    const bubble: {
+      /** 挂一条气泡。同一个锚点重复调用只换文字，不会叠出两条。 */
+      show(anchor: HTMLElement, text: string, opts?: any): any;
+      /** 收掉某个锚点的气泡。 */
+      hide(anchor: HTMLElement): boolean;
+      /** 收掉全部气泡。 */
+      hideAll(): number;
+      /** 当前有几条。 */
+      count(): number;
+    };
+    /** 取一条提示文案。占位符写成 `{n}` 这种形式，由 `vars` 替换。 */
+    function msg(key: string, opts?: object, vars?: object, fallback?: string): string;
+    /** 改默认口径。整个项目想把"必填"说成"请填写"，调这一句就全改了。 */
+    function msgSet(patch: object): object;
+    /** 必填。这一个不放行空值，其余规则都放行。 */
+    function req(msg?: string): (...args: any[]) => any;
+    /** 长度区间。按字符数算，中文一个字算一个。 */
+    function len(min: number, max: number, msg?: string): (...args: any[]) => any;
+    /** 正则。传 RegExp 或它的源码字符串；不写 `g` 标志，免得 lastIndex 前后串味。 */
+    function re(re: any, msg?: string): (...args: any[]) => any;
+    /** 数字（含小数与负数）。 */
+    function num(msg?: string): (...args: any[]) => any;
+    /** 正整数：1、2、3…… 不收 0、小数、负号、千分位。 */
+    function posInt(msg?: string): (...args: any[]) => any;
+    /** 金额：最多两位小数，不带千分位。 */
+    function money(msg?: string): (...args: any[]) => any;
+    /** 数值区间，闭区间。 */
+    function range(min: number, max: number, msg?: string): (...args: any[]) => any;
+    /** 与另一个字段的值相同（确认密码、核对金额）。 */
+    function same(key: string, msg?: string): (...args: any[]) => any;
+    /** 与另一个字段的值不同（新密码不能等于旧密码）。 */
+    function diff(key: string, msg?: string): (...args: any[]) => any;
+    /** 日期要早于另一个字段（开工早于完工）。只比日期部分，时间不参与。 */
+    function before(key: string, msg?: string): (...args: any[]) => any;
+    /** 日期要晚于另一个字段。与 before 成对。 */
+    function after(key: string, msg?: string): (...args: any[]) => any;
+    /** 不许重复。名单可以是数组，也可以是返回数组的函数（查库那种）。 */
+    function uniq(list: any, msg?: string): (...args: any[]) => any;
+    /** 手机号：11 位，1 开头，第二位 3–9。 */
+    function phone(): void;
+    /** 座机：区号三位或四位，中间可省横线。 */
+    function tel(): void;
+    /** 邮箱。够用的写法，不追 RFC 全集。 */
+    function mail(): void;
+    /** 身份证：18 位，末位可为 X。只验形状，不验校验码。 */
+    function idcard(): void;
+    /** 统一社会信用代码：18 位，字符集按 GB 32100 去掉 I O S V Z。 */
+    function credit(): void;
+    /** 网址：必须带 http(s):// 或 www.。 */
+    function url(): void;
+    /** IP：v4 四段 0–255；v6 只做粗筛，不追压缩写法全集。 */
+    function ip(): void;
+    /** 只读放行：给"想留个位置以后再加规则"的字段用。 */
+    function pass(): (...args: any[]) => any;
     /** 打印不是控件：没有宿主、没有常驻 DOM，只是"把一份文档交给打印机"。两条铁律： 1. 不开新窗口——GeckoView 壳里 window.open 会把当前页换掉（docs\参考资料与来源.md）， 一律用隐藏 iframe 承载，打完留着复用。 2. 打印帧里不写内联脚本——srcdoc 继承宿主 CSP，内联脚本会被拦；纸面排版只能靠 <style>。 套打（预印刷票据）按 mm 绝对定位，物理坐标钉死 direction:ltr，不随 RTL 镜像。 */
     const print: {
       /** 纸面样式：`@page` 加一套打印基线。单拿这一份去拼自己的文档也行。 */

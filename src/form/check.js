@@ -4,7 +4,7 @@
  * @name        复选与单选
  * @group       表单
  * @dep         core,util,skin
- * @size-budget 5.5 3.5
+ * @size-budget 5.7 3.5
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */

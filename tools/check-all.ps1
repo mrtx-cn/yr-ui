@@ -162,16 +162,33 @@ Step '编辑器端到端' {
     # 只表现为"菜单里读到旧正文"，不报任何错，所以在这里咬一次
     & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\gen-docs.ps1') -Check
     if ($LASTEXITCODE -ne 0) { throw '文档数据是旧的（tools\gen-docs.ps1 -Check）' }
-    & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\pack-manifest.ps1') -Quiet
-    if ($LASTEXITCODE -ne 0) { throw '打包清单漏登记（tools\pack-manifest.ps1）' }
-    if ($nodeExe) {
-        & $nodeExe (Join-Path $root 'tools\publish-e2e.js')
+    # 打包清单自检只服务 editor：它校验的是 canvas.html 点名的那批文件在不在配置里登记过。
+    # 编辑器出仓后这份工具跟着走了，框架仓没有它时明着跳过一次。
+    $manScript = Join-Path $root 'tools\pack-manifest.ps1'
+    if (Test-Path -LiteralPath $manScript) {
+        & $psExe -NoProfile -ExecutionPolicy Bypass -File $manScript -Quiet
+        if ($LASTEXITCODE -ne 0) { throw '打包清单漏登记（tools\pack-manifest.ps1）' }
+    }
+    else {
+        Write-Host '  [--] tools\pack-manifest.ps1 不在本仓库：编辑器打包清单自检跳过' -ForegroundColor DarkYellow
+    }
+    $e2eIn = (Join-Path $root 'tools\publish-e2e.js')
+    if (-not $nodeExe) {
+        Write-Host '  [--] 没找到 node：发布链与同步链跳过' -ForegroundColor DarkYellow
+    }
+    elseif (-not (Test-Path -LiteralPath (Join-Path $root 'editor'))) {
+        # 编辑器已经不在公开仓（独立商业产品，见 LICENSE-SCOPE.md）。这两条链测的是编辑器
+        # 自己的发布与"文件↔画布"同步，框架仓没有 editor\ 时明着说跳过，不静默放过。
+        Write-Host '  [--] editor\ 不在本仓库：发布链与同步链跳过（归编辑器自己的仓库跑）' -ForegroundColor DarkYellow
+    }
+    elseif (-not (Test-Path -LiteralPath $e2eIn)) {
+        Write-Host '  [--] tools\publish-e2e.js 不在本仓库：发布链与同步链跳过' -ForegroundColor DarkYellow
+    }
+    else {
+        & $nodeExe $e2eIn
         if ($LASTEXITCODE -ne 0) { throw '发布链未通过（tools\publish-e2e.js）' }
         & $nodeExe (Join-Path $root 'tools\sync-e2e.js')
         if ($LASTEXITCODE -ne 0) { throw '同步链未通过（tools\sync-e2e.js）' }
-    }
-    else {
-        Write-Host '  [--] 没找到 node：发布链与同步链跳过' -ForegroundColor DarkYellow
     }
 }
 Step '体积门禁' { & $psExe -NoProfile -File $sizeScript }

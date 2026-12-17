@@ -175,7 +175,9 @@ function Test-VendorRoot([string]$vRel) {
     }
 }
 
-$vendorRoots = @('vendor', 'editor\vendor')
+# 第三方登记校验：本仓只剩根上的 vendor\。编辑器连同 editor\vendor（Ace 那批）已不在本仓，
+# 它自己的第三方清单跟着它走，不在这里核。
+$vendorRoots = @('vendor')
 foreach ($vRel in $vendorRoots) {
     Test-VendorRoot $vRel
 }
