@@ -231,7 +231,8 @@
       if (it.icon) {
         box.appendChild(UI.util.iconEl(it.icon));
       } else {
-        box.textContent = String(it.text || it.id).slice(0, 1);
+        // char 是窗格里那个字：不给就取 text 首字。首字撞车时（"分页条"和"分页器"都是"分"）靠它分开
+        box.textContent = String(it.char || it.text || it.id).slice(0, 1);
       }
       var label = document.createElement('span');
       label.className = 'yr-icon__text';
@@ -288,7 +289,8 @@
    */
   Icons.describe = function () {
     return [
-      { name: 'items', type: 'array', required: true, desc: '图标清单，每项 { id, text, icon }' },
+      { name: 'items', type: 'array', required: true,
+        desc: '图标清单，每项 { id, text, icon, char }；char 是格子里那个字，不给就取 text 首字' },
       { name: 'portrait', type: 'number', required: false, desc: '竖屏列数，默认 3' },
       { name: 'landscape', type: 'number', required: false, desc: '横屏列数，默认 4' }
     ];
