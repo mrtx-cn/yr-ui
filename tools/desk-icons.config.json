@@ -1,0 +1,82 @@
+{
+  "$comment": "桌面图标生成配置。改形状/配色只改这里；tools\\desk-icons.ps1 里不写死任何图形。",
+  "outDir": "%LOCALAPPDATA%\\yrui-icons",
+  "sizes": [
+    48,
+    256
+  ],
+  "radius": 58,
+  "icons": [
+    {
+      "id": "license",
+      "name": "授权签发台",
+      "match": [
+        "YrLicensing.Studio.exe"
+      ],
+      "c1": "#4d9bff",
+      "c2": "#0a3fc4",
+      "body": "<rect x=\"48\" y=\"48\" width=\"160\" height=\"160\" rx=\"24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"16\"/><circle cx=\"128\" cy=\"128\" r=\"36\" fill=\"#fff\"/><polyline points=\"110,128 124,144 148,112\" fill=\"none\" stroke=\"#0a3fc4\" stroke-width=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+    },
+    {
+      "id": "browser",
+      "name": "亚荣浏览器",
+      "match": [
+        "YrBrowser.exe"
+      ],
+      "c1": "#4d9bff",
+      "c2": "#0b6bff",
+      "body": "<circle cx=\"128\" cy=\"128\" r=\"72\" fill=\"none\" stroke=\"#fff\" stroke-width=\"18\"/><line x1=\"58\" y1=\"128\" x2=\"198\" y2=\"128\" stroke=\"#fff\" stroke-width=\"16\"/><ellipse cx=\"128\" cy=\"128\" rx=\"34\" ry=\"72\" fill=\"none\" stroke=\"#fff\" stroke-width=\"16\"/>"
+    },
+    {
+      "id": "assets",
+      "name": "亚荣素材库",
+      "match": [
+        "Yrk.App.exe"
+      ],
+      "c1": "#3fd0e8",
+      "c2": "#0e7f9f",
+      "body": "<rect x=\"48\" y=\"56\" width=\"160\" height=\"144\" rx=\"20\" fill=\"none\" stroke=\"#fff\" stroke-width=\"16\"/><circle cx=\"98\" cy=\"106\" r=\"17\" fill=\"#fff\"/><polyline points=\"64,188 112,140 150,178 178,152 196,170\" fill=\"none\" stroke=\"#fff\" stroke-width=\"16\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"
+    },
+    {
+      "id": "ledger",
+      "name": "亚荣账本",
+      "match": [
+        "Yrzb.App.exe"
+      ],
+      "c1": "#7c8dff",
+      "c2": "#3b4bd8",
+      "body": "<rect x=\"56\" y=\"44\" width=\"144\" height=\"168\" rx=\"18\" fill=\"none\" stroke=\"#fff\" stroke-width=\"16\"/><line x1=\"88\" y1=\"48\" x2=\"88\" y2=\"208\" stroke=\"#fff\" stroke-width=\"16\"/><line x1=\"114\" y1=\"96\" x2=\"176\" y2=\"96\" stroke=\"#fff\" stroke-width=\"14\" stroke-linecap=\"round\"/><line x1=\"114\" y1=\"132\" x2=\"176\" y2=\"132\" stroke=\"#fff\" stroke-width=\"14\" stroke-linecap=\"round\"/><line x1=\"114\" y1=\"168\" x2=\"150\" y2=\"168\" stroke=\"#fff\" stroke-width=\"14\" stroke-linecap=\"round\"/>"
+    },
+    {
+      "id": "rental",
+      "name": "寓管家",
+      "match": [
+        "RentalManager.App.exe"
+      ],
+      "c1": "#a98bff",
+      "c2": "#6b46e0",
+      "body": "<polyline points=\"128,40 206,104 206,212 50,212 50,104\" fill=\"none\" stroke=\"#fff\" stroke-width=\"16\" stroke-linejoin=\"round\"/><rect x=\"104\" y=\"148\" width=\"48\" height=\"64\" rx=\"6\" fill=\"#fff\"/>"
+    },
+    {
+      "id": "download",
+      "name": "YrDownLoad",
+      "match": [
+        "YrDownLoad.exe"
+      ],
+      "c1": "#5fc8f5",
+      "c2": "#1f7fc0",
+      "body": "<line x1=\"128\" y1=\"44\" x2=\"128\" y2=\"150\" stroke=\"#fff\" stroke-width=\"20\" stroke-linecap=\"round\"/><polyline points=\"86,118 128,164 170,118\" fill=\"none\" stroke=\"#fff\" stroke-width=\"20\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><line x1=\"64\" y1=\"200\" x2=\"192\" y2=\"200\" stroke=\"#fff\" stroke-width=\"20\" stroke-linecap=\"round\"/>"
+    },
+    {
+      "id": "editor",
+      "name": "YRUI 编辑器",
+      "match": [
+        "YRUI编辑器.exe"
+      ],
+      "c1": "#4d9bff",
+      "c2": "#0a3fc4",
+      "handledBy": "make-icon.ps1",
+      "body": ""
+    }
+  ]
+}
