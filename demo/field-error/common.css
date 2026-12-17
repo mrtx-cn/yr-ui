@@ -1,0 +1,91 @@
+/* 三种错误呈现方式的活样本：三页共用这一份外壳样式。样式写死没关系，这是给人看的样页。 */
+body {
+  margin: 0;
+  padding: var(--yr-space-4);
+  font-size: 15px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--yr-space-3);
+  margin-block-end: var(--yr-space-4);
+  flex-wrap: wrap;
+}
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.dim {
+  color: var(--yr-color-fg-weak);
+  font-size: 14px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.pane {
+  max-inline-size: 760px;
+  border: 1px solid var(--yr-color-line);
+  border-radius: var(--yr-radius-md);
+  padding: var(--yr-space-4);
+  background: var(--yr-color-bg-weak);
+}
+
+.hint {
+  margin-block-end: var(--yr-space-3);
+  padding: var(--yr-space-2) var(--yr-space-3);
+  border-inline-start: 3px solid var(--yr-color-brand);
+  background: var(--yr-color-bg);
+  color: var(--yr-color-fg-weak);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.hint b {
+  color: var(--yr-color-fg);
+}
+
+.bar {
+  display: flex;
+  gap: var(--yr-space-2);
+  margin-block-start: var(--yr-space-3);
+  flex-wrap: wrap;
+}
+
+/* 气泡浮在字段上方，第一个字段头顶得留出位置，不然它压到上面那段说明 */
+body.is-bubble #box {
+  margin-block-start: 34px;
+}
+
+#say {
+  min-block-size: 1.4em;
+  margin-block-start: var(--yr-space-2);
+  font-size: 14px;
+  color: var(--yr-color-brand-strong);
+}
+
+#say.bad {
+  color: var(--yr-color-danger);
+}
+
+/* 三页互相跳 */
+.jump {
+  margin-block-start: var(--yr-space-4);
+  font-size: 14px;
+  color: var(--yr-color-fg-weak);
+}
+
+.jump a {
+  color: var(--yr-color-brand-strong);
+  margin-inline-end: var(--yr-space-3);
+}
+
+.jump a.is-here {
+  color: var(--yr-color-fg);
+  font-weight: 600;
+  text-decoration: none;
+}

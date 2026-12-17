@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YRUI 活样本 — 错误写在字段下面</title>
+<script>
+  // 主题在样式表之前定，避免先亮后暗闪一下（与 demo\ 其他页同一套做法）
+  (function () {
+    var t = 'auto';
+    try {
+      t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yr-theme') || 'auto';
+    } catch (e) {
+      t = 'auto';
+    }
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.yrTheme = dark ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="../../src/core/core.css">
+<link rel="stylesheet" href="../../src/skin/skin.css">
+<link rel="stylesheet" href="../../src/form/input.css">
+<link rel="stylesheet" href="../../src/form/date.css">
+<link rel="stylesheet" href="../../src/form/form.css">
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+
+<header>
+  <h1>错误写在字段下面</h1>
+  <span class="dim">最老实的做法：一行红字挤在字段下方，说清哪不对</span>
+  <span class="grow"></span>
+  <button type="button" id="b-theme" class="yr-btn yr-btn--sm">切主题</button>
+</header>
+
+<section class="pane">
+  <div class="hint">
+    <b>适合：</b>桌面端、表单字段少、一屏放得下。<br>
+    <b>代价：</b>每错一处就把那一行撑高一行，手机上一屏能少看三四行。
+  </div>
+
+  <div id="box">
+    <div id="c-cust" data-field="cust"></div>
+    <div id="c-phone" data-field="phone"></div>
+    <div id="c-mail" data-field="mail"></div>
+    <div id="c-uscc" data-field="uscc"></div>
+    <div id="c-money" data-field="money"></div>
+    <div id="c-money2" data-field="money2"></div>
+    <div id="c-day" data-field="day"></div>
+  </div>
+
+  <div class="bar">
+    <button type="button" id="b-go" class="yr-btn yr-btn--sm yr-btn--brand">提交校验</button>
+    <button type="button" id="b-bad" class="yr-btn yr-btn--sm">填一份坏的</button>
+    <button type="button" id="b-good" class="yr-btn yr-btn--sm">填一份好的</button>
+    <button type="button" id="b-clear" class="yr-btn yr-btn--sm">清空</button>
+  </div>
+  <div id="say"></div>
+
+  <div class="jump">
+    另外两种：<a href="summary.html">统一列在顶上</a><a href="bubble.html">浮在字段旁边的气泡</a>
+  </div>
+</section>
+
+<script src="../../src/core/core.js"></script>
+<script src="../../src/core/util.js"></script>
+<script src="../../src/skin/skin.js"></script>
+<script src="../../src/form/msg.js"></script>
+<script src="../../src/form/rules.js"></script>
+<script src="../../src/form/input.js"></script>
+<script src="../../src/form/date.js"></script>
+<script src="../../src/form/form.js"></script>
+<script src="../../src/form/bubble.js"></script>
+<script src="common.js"></script>
+<script>
+  // 只留行内红字：连顶部汇总条都不画，这一页只给你看"塞文本"这一种
+  FVDemo.mount(['inline']);
+</script>
+</body>
+</html>
