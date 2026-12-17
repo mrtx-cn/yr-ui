@@ -145,6 +145,121 @@
     block-size: 100%;
     min-block-size: 220px;
   }
+  /* 窗底那条"看源码"：控件长什么样看得见，代码在哪儿也得摸得着 */
+  .demo-src {
+    display: flex;
+    align-items: center;
+    gap: var(--yr-space-2);
+    margin: var(--yr-space-3) 0 0;
+    padding-block-start: var(--yr-space-2);
+    border-block-start: 1px dashed var(--yr-color-line);
+  }
+  .demo-src span {
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  /* ---- 源码窗 ---- */
+  .src {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+    font-size: var(--src-fs, 14px);
+  }
+  .src-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--yr-space-2);
+    padding: var(--yr-space-2) var(--yr-space-3);
+    border-block-end: 1px solid var(--yr-color-line);
+    background: var(--yr-color-surface-2);
+  }
+  .src-bar .nm {
+    font-family: var(--yr-font-mono);
+    font-weight: 600;
+  }
+  .src-bar .meta {
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+  }
+  .src-bar .sp {
+    flex: 1 1 auto;
+  }
+  .src-bar button {
+    height: var(--yr-size-ctl-h-sm);
+    padding: 0 var(--yr-space-2);
+    border: 1px solid var(--yr-color-line-strong);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface);
+    color: var(--yr-color-fg);
+    font-family: inherit;
+    font-size: var(--yr-font-size-sm);
+    cursor: pointer;
+  }
+  .src-bar button:hover {
+    border-color: var(--yr-color-accent);
+    color: var(--yr-color-accent);
+  }
+  .src-body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: auto;
+    padding: var(--yr-space-3);
+  }
+  .src-sec {
+    margin-block-end: var(--yr-space-4);
+  }
+  .src-sec > h4 {
+    margin: 0 0 var(--yr-space-1);
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+    font-weight: 600;
+  }
+  .src-sec > h4 em {
+    font-style: normal;
+    color: var(--yr-color-fg);
+  }
+  .src-code {
+    border: 1px solid var(--yr-color-line);
+    border-radius: var(--yr-radius-sm);
+    background: var(--yr-color-surface-2);
+    overflow: auto;
+    padding-block: var(--yr-space-1);
+  }
+  /* 一行一个 div、两栏：左边行号右边代码。行号不许被选中，复制拿走的才是纯代码 */
+  .src-line {
+    display: grid;
+    grid-template-columns: 4.2em 1fr;
+    line-height: 1.65;
+  }
+  .src-line > i {
+    padding-inline-end: var(--yr-space-2);
+    border-inline-end: 1px solid var(--yr-color-line);
+    color: var(--yr-color-fg-weak);
+    font-family: var(--yr-font-mono);
+    font-style: normal;
+    text-align: end;
+    user-select: none;
+  }
+  .src-line > code {
+    padding-inline-start: var(--yr-space-2);
+    font-family: var(--yr-font-mono);
+    white-space: pre;
+  }
+  /* 整行注释淡下去：这仓库的注释都是"为什么这么写"，读代码先读它 */
+  .src-line.is-cmt > code {
+    color: var(--yr-color-fg-weak);
+  }
+  .src-line:nth-child(5n + 1) {
+    background: color-mix(in srgb, var(--yr-color-fg) 3%, transparent);
+  }
+  .src-note {
+    margin: 0;
+    color: var(--yr-color-fg-weak);
+    font-size: var(--yr-font-size-sm);
+    line-height: 1.7;
+  }
   /* ?selftest=1 时把检查结果摊在右上角 */
   #chk {
     position: fixed;
@@ -319,6 +434,9 @@
       body.appendChild(lead);
       var host = document.createElement('div');
       body.appendChild(host);
+      // 窗底一条"看源码"：控件长什么样看得见，代码在哪儿也得摸得着。
+      // 小白最后是自己写，光看控件只能模仿外观，读一遍源码才知道 props 从哪来。
+      body.appendChild(srcFoot(it));
       // 先把窗摆上、内容进了文档，再挂控件：tip / menu 这一类要按选择器找锚点，
       // 宿主不在文档里就找不到，报"找不到宿主元素"
       // 客户台账是照 900×820 的画布摆的，窗小了得滚动，所以给它大一号
@@ -348,8 +466,332 @@
     }
 
     /**
+     * 每个样本对应哪个源文件。集中一张表，不往 desk-data.js 里塞路径——
+     * 那边只管"这一窗摆什么"，路径属于页面自己的事。
+     */
+    var SRC = {
+      input: 'form/input.js', combo: 'form/combo.js', check: 'form/check.js',
+      date: 'form/date.js', editor: 'form/editor.js', upload: 'form/upload.js',
+      form: 'form/form.js', grid: 'table/grid.js', pagebar: 'table/pagebar.js',
+      pager: 'shell/pager.js', layout: 'container/layout.js', tabs: 'container/tabs.js',
+      tree: 'container/tree.js', icons: 'shell/icons.js', dialog: 'container/dialog.js',
+      menu: 'container/menu.js', tip: 'container/tip.js',
+      // 这两扇不是单个控件："客户台账"是整页示例，"三形态"是窗口本身
+      customer: 'editor/demo.js', triple: 'shell/shell.js'
+    };
+
+    // 同一个文件只读一次：十九扇窗各自点一遍不该读十九遍盘
+    var SRC_CACHE = {};
+
+    /**
+     * 窗底那条"看源码"。控件长得像不像是一回事，怎么把它摆出来是另一回事。
+     * @param {Object} it ED.DESK 里的一项
+     * @returns {HTMLElement} 那一条
+     */
+    function srcFoot(it) {
+      var foot = document.createElement('p');
+      foot.className = 'demo-src';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      var rel = SRC[it.id] || '';
+      btn.textContent = '看源码 · ' + (rel ? rel.split('/').pop() : '示例');
+      btn.addEventListener('click', function () {
+        openSrc(it);
+      });
+      var tip = document.createElement('span');
+      tip.textContent = '这一窗是怎么摆出来的、控件本体怎么写的，都在里面';
+      foot.appendChild(btn);
+      foot.appendChild(tip);
+      return foot;
+    }
+
+    /**
+     * 把一段文本铺成带行号的代码块。行号那一栏不参与选中，复制走的才是纯代码。
+     * 整行注释（`//`、`*`、`/*`）淡一档——这仓库的注释写的是"为什么"，先读它。
+     * @param {string} text 源码
+     * @returns {HTMLElement} 代码块
+     */
+    function codeBlock(text) {
+      var box = document.createElement('div');
+      box.className = 'src-code';
+      var list = text.replace(/\r\n/g, '\n').split('\n');
+      // 末尾换行会分出最后一个空串，去掉它，否则行号比实际多一行
+      if (list.length && list[list.length - 1] === '') {
+        list.pop();
+      }
+      list.forEach(function (line, i) {
+        var row = document.createElement('div');
+        row.className = 'src-line';
+        var no = document.createElement('i');
+        no.textContent = String(i + 1);
+        var code = document.createElement('code');
+        code.textContent = line || ' ';
+        if (/^\s*(\/\/|\/\*|\*)/.test(line)) {
+          row.className += ' is-cmt';
+        }
+        row.appendChild(no);
+        row.appendChild(code);
+        box.appendChild(row);
+      });
+      return box;
+    }
+
+    /**
+     * 开一扇源码窗：上半段"这一窗是怎么摆的"（照抄就能改），下半段控件本体的全文。
+     *
+     * 不引高亮库：Ace 那套在编辑器里是按需加载的 300KB，示例页为了看几眼代码不值得拖进来。
+     * 行号 + 等宽 + 注释淡色够读到读懂。
+     * @param {Object} it ED.DESK 里的一项
+     * @returns {Object|null} 源码窗
+     */
+    function openSrc(it) {
+      var rel = SRC[it.id];
+      var id = 'src-' + it.id;
+      var old = sh.get(id);
+      if (old) {
+        sh.activate(id);
+        return old;
+      }
+      var body = document.createElement('div');
+      body.className = 'src';
+      var bar = document.createElement('div');
+      bar.className = 'src-bar';
+      var nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = rel ? 'src/' + rel : '（这一扇没有单独的源文件）';
+      var meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = '读取中…';
+      var sp = document.createElement('span');
+      sp.className = 'sp';
+      var bCopy = document.createElement('button');
+      bCopy.type = 'button';
+      bCopy.textContent = '复制全文';
+      var bMinus = document.createElement('button');
+      bMinus.type = 'button';
+      bMinus.textContent = 'A−';
+      bMinus.title = '字号小一档';
+      var bPlus = document.createElement('button');
+      bPlus.type = 'button';
+      bPlus.textContent = 'A+';
+      bPlus.title = '字号大一档（看得清才读得下去）';
+      bar.appendChild(nm);
+      bar.appendChild(meta);
+      bar.appendChild(sp);
+      bar.appendChild(bMinus);
+      bar.appendChild(bPlus);
+      bar.appendChild(bCopy);
+      body.appendChild(bar);
+      var pane = document.createElement('div');
+      pane.className = 'src-body';
+      body.appendChild(pane);
+
+      // 字号是给"读代码"用的，跟编辑器那档独立，记在自己的键里
+      var FS_KEY = 'demo-src-fs';
+      var fs = 14;
+      try {
+        fs = Number(localStorage.getItem(FS_KEY)) || 13;
+      } catch (e) {
+        fs = 14;
+      }
+      var applyFs = function () {
+        body.style.setProperty('--src-fs', fs + 'px');
+      };
+      applyFs();
+      bMinus.addEventListener('click', function () {
+        fs = Math.max(10, fs - 1);
+        applyFs();
+        try {
+          localStorage.setItem(FS_KEY, String(fs));
+        } catch (e) {
+          // 存不上就只管本次，不影响读
+        }
+      });
+      bPlus.addEventListener('click', function () {
+        fs = Math.min(22, fs + 1);
+        applyFs();
+        try {
+          localStorage.setItem(FS_KEY, String(fs));
+        } catch (e) {
+          // 同上
+        }
+      });
+
+      // ---- 第一段：这一窗是怎么摆的 ----
+      var schemaText = '';
+      if (it.page) {
+        var s1 = document.createElement('div');
+        s1.className = 'src-sec';
+        var h1 = document.createElement('h4');
+        h1.appendChild(document.createTextNode('这一窗是怎么摆的 '));
+        var em1 = document.createElement('em');
+        em1.textContent = '（desk-data.js 里 ' + it.id + ' 那一项，改这里就能改样子）';
+        h1.appendChild(em1);
+        s1.appendChild(h1);
+        schemaText = JSON.stringify(it.page, null, 2);
+        s1.appendChild(codeBlock(schemaText));
+        pane.appendChild(s1);
+      }
+      else {
+        var s0 = document.createElement('div');
+        s0.className = 'src-sec';
+        var p0 = document.createElement('p');
+        p0.className = 'src-note';
+        p0.textContent = (it.blurb || '') +
+          '　这一扇是自己造 DOM 挂到窗口上的（node 形态），没有 schema 可抄，' +
+          '看下面 openItem 那一段就明白是怎么拼的。';
+        s0.appendChild(p0);
+        pane.appendChild(s0);
+      }
+
+      // ---- 第二段：控件本体 ----
+      var s2 = document.createElement('div');
+      s2.className = 'src-sec';
+      var h2 = document.createElement('h4');
+      h2.textContent = rel ? '控件本体：src/' + rel : '这一扇背后的代码';
+      s2.appendChild(h2);
+      var holder = document.createElement('div');
+      holder.textContent = '读取中…';
+      s2.appendChild(holder);
+      pane.appendChild(s2);
+
+      sh.open({ id: id, title: '源码 · ' + it.text, node: body, w: 900, h: 640,
+        x: 120 + (sh.list().length % 5) * 24, y: 60 + (sh.list().length % 5) * 20 });
+
+      // "复制全文"= 摆法 + 源码，两段一起拿走：抄的时候不用来回切窗
+      bCopy.addEventListener('click', function () {
+        var buf = '';
+        if (schemaText) {
+          buf += '// ---- 这一窗是怎么摆的（desk-data.js 里 ' + it.id + '）----\n' + schemaText + '\n\n';
+        }
+        if (rel && SRC_CACHE[rel]) {
+          buf += '// ---- src/' + rel + ' ----\n' + SRC_CACHE[rel];
+        }
+        copyText(buf);
+      });
+
+      if (!rel) {
+        meta.textContent = '无单独源文件';
+        holder.textContent = '这一扇是把现成的东西拼起来的（见 desk.html 里的 openItem / openTriple），没有独立源文件。';
+        return sh.get(id);
+      }
+      var paint = function (text) {
+        var lines = text.replace(/\r\n/g, '\n').split('\n').length;
+        meta.textContent = lines + ' 行 · ' + (text.length / 1024).toFixed(1) + ' KB';
+        holder.textContent = '';
+        holder.appendChild(codeBlock(text));
+      };
+      if (SRC_CACHE[rel]) {
+        paint(SRC_CACHE[rel]);
+        return sh.get(id);
+      }
+      /**
+       * 读不到时把话说清楚：这不是控件坏了，是 file:// 的规矩——
+       * 浏览器不给页面读本地文件，双击打开 HTML 就一定拿不到。给两条出路，别让人猜。
+       * @param {string} why 失败原因
+       * @returns {void}
+       */
+      var giveUp = function (why) {
+        meta.textContent = '读不到';
+        holder.className = 'src-note';
+        holder.textContent = '读不到 src/' + rel + '：' + (why || '这个环境不让页面读本地文件') +
+          '。两条路——① 从编辑器「帮助 → 示例与演示」进（那里源码在同一个源下，能直读）；' +
+          '② 给浏览器加 --allow-file-access-from-files，或起一个本地 http 服务再看。';
+      };
+      // fetch 是主路；file:// 下会被拦，再试一次 iframe——有的壳允许读同源文件
+      fetch('../src/' + rel).then(function (r) {
+        return r.text();
+      }).then(function (text) {
+        SRC_CACHE[rel] = text;
+        paint(text);
+      }, function (err) {
+        var fr = document.createElement('iframe');
+        fr.style.display = 'none';
+        var done = false;
+        var finish = function (txt) {
+          if (done) {
+            return;
+          }
+          done = true;
+          if (fr.parentNode) {
+            fr.parentNode.removeChild(fr);
+          }
+          if (txt) {
+            SRC_CACHE[rel] = txt;
+            paint(txt);
+          }
+          else {
+            giveUp((err && err.message) || '');
+          }
+        };
+        fr.addEventListener('load', function () {
+          var txt = '';
+          try {
+            txt = (fr.contentDocument && fr.contentDocument.body &&
+              fr.contentDocument.body.textContent) || '';
+          } catch (e) {
+            // 跨源被拦：contentDocument 直接抛 SecurityError，走下面的提示
+            txt = '';
+          }
+          finish(txt);
+        });
+        fr.src = '../src/' + rel;
+        document.body.appendChild(fr);
+        // 有的壳连 load 都不发，别让窗一直挂着"读取中"
+        setTimeout(function () {
+          finish('');
+        }, 2500);
+      });
+      return sh.get(id);
+    }
+
+    /**
+     * 复制一段文本。`navigator.clipboard` 在 file:// 下常被拒，所以留一条 textarea 的老路。
+     * @param {string} text 要复制的文本
+     * @returns {void}
+     */
+    function copyText(text) {
+      if (!text) {
+        return;
+      }
+      var done = function () {
+        var b = document.activeElement;
+        if (b && b.tagName === 'BUTTON') {
+          var old = b.textContent;
+          b.textContent = '已复制';
+          setTimeout(function () {
+            b.textContent = old;
+          }, 1200);
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          fallback();
+        });
+        return;
+      }
+      fallback();
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          done();
+        } catch (e) {
+          // 复制不了也不该炸：用户还能手动选
+        }
+        document.body.removeChild(ta);
+      }
+    }
+
+    /**
      * 三形态那一扇：page / node / url 各一扇，形态由给什么决定。
-     * @returns {Array<Object>} 三扇窗
      * @returns {Array<Object>} 三扇窗
      */
     function openTriple() {
@@ -398,7 +840,8 @@
 
     window.__desk = {
       shell: sh, bar: bar, grid: grid, pages: PAGES, nodes: NODES,
-      icons: icons, open: openItem, openTriple: openTriple, items: ED.DESK
+      icons: icons, open: openItem, openSrc: openSrc, openTriple: openTriple,
+      items: ED.DESK, src: SRC
     };
 
     // 开局不铺满桌：一进来就是"图标全在、窗全没开"，点哪个看哪个
@@ -406,6 +849,19 @@
       setTimeout(function () {
         runChecks(sh, bar);
       }, 300);
+    }
+    else if (qs.get('open')) {
+      // ?open=upload 直接把那扇窗摆出来（带上 &src=1 再顺手把源码窗也开上）。
+      // 给文档和嘴边分享用：一句链接就能把"看这个控件怎么写"发给别人，不用教他点哪儿。
+      var want = ED.DESK.filter(function (x) {
+        return x.id === qs.get('open');
+      })[0];
+      if (want) {
+        openItem(want);
+        if (qs.get('src') === '1') {
+          openSrc(want);
+        }
+      }
     }
   });
 
@@ -465,6 +921,26 @@
       var el = winEl('w-input');
       var p = el ? el.querySelector('.demo-lead') : null;
       return p ? p.textContent.length > 4 : false;
+    }, true);
+    // 小白最后要自己写：每扇窗都得能摸到源码，不然只是个"看效果"的橱窗
+    one('窗底有"看源码"按钮', function () {
+      var el = winEl('w-input');
+      return el ? el.querySelectorAll('.demo-src button').length : -1;
+    }, 1);
+    one('点"看源码"开出源码窗', function () {
+      var b = winEl('w-input').querySelector('.demo-src button');
+      if (b) {
+        b.click();
+      }
+      return !!sh.get('src-input');
+    }, true);
+    one('再点一次不叠第二扇源码窗', function () {
+      var before = sh.list().length;
+      var b = winEl('w-input').querySelector('.demo-src button');
+      if (b) {
+        b.click();
+      }
+      return sh.list().length === before;
     }, true);
 
     // 十九扇一起开：既是"全貌"，也是"这些控件同页并存跑得通"的一条硬判据
@@ -576,6 +1052,40 @@
       }, 2);
       paint();
     }, 500);
+
+    // 源码是 fetch 回来的，比控件晚一点点：单独再等一拍，别和上面那批抢时间
+    setTimeout(function () {
+      one('每个样本都登记了源文件（不会点开空手）', function () {
+        var miss = window.__desk.items.filter(function (it) {
+          return !window.__desk.src[it.id];
+        });
+        return miss.length;
+      }, 0);
+      // file:// 下浏览器不给页面读本地文件，这条只能"二者必居其一"：
+      // 要么真铺出全文，要么老老实实说明读不到并给出路——最怕的是窗开着、里面一句"读取中"挂死
+      one('源码窗要么铺出代码，要么明说读不到', function () {
+        var el = winEl('src-input');
+        if (!el) {
+          return '窗没开';
+        }
+        var lines = el.querySelectorAll('.src-code .src-line').length;
+        var note = el.querySelector('.src-body .src-note');
+        if (lines > 100) {
+          return 'code';
+        }
+        return note && note.textContent.indexOf('--allow-file-access-from-files') >= 0 ? 'code' : 'empty';
+      }, 'code');
+      one('摆法那一段总在（schema 能照抄）', function () {
+        var el = winEl('src-input');
+        return el ? el.querySelectorAll('.src-sec').length : -1;
+      }, 2);
+      one('源码窗开着三档字号按钮', function () {
+        var el = winEl('src-input');
+        var n = el ? el.querySelectorAll('.src-bar button').length : -1;
+        return n;
+      }, 3);
+      paint();
+    }, 1400);
   }
 })();
 </script>
