@@ -52,6 +52,14 @@
   两条分别验"落到目标右半边 = 插到后面"（DOM 变 `b,a,c`）与"拖完 `yr:reorder` 的顺序与界面一致"。
   做法照搬 RTL 页：合成 `pointerdown` / `pointermove` / `pointerup`，`setPointerCapture` 打空桩。
   顺手做了反证——把期望值改错，该页确实变红，说明断言有牙。
+- **许可门禁不再依赖 `Get-FileHash`**，改 .NET `SHA256` 自己算（`tools\check-license.ps1` 里新增 `Get-Sha256Hex`）。
+  精简 PATH、CI、或用 `Start-Process` 起 PS 5.1 时，`Microsoft.PowerShell.Utility` 的自动加载可能失败，
+  `Get-FileHash` 直接报"命令不存在"，于是**门禁假红**——人一看红就去翻 `vendor\`，白查一轮；
+  同一条 `check-all.ps1` 前台直跑又是绿的，最容易把人绕进"是不是我改了 vendor"。
+  `tools\nw-pack.ps1` 算 nw.js 包的 sha256 是同一个坑，一并换掉。
+  验证三件：① 用原来必假红的后台启动方式复跑 `check-all.ps1`，**十环全绿**；
+  ② 与 `certutil -hashfile` 逐字节比对一致；③ 篡改 `vendor\SOURCES.md` 里登记的一位 hash，
+  门禁精准报"`vendor\framework7\framework7-bundle.min.css` sha256 不符：登记 f0af…，实际 70af…"，只报 1 项，还原即绿。
 
 ### Fixed
 - **展开三角"只把角度取反"是错的**：`rotate(-90deg)` 会把"朝右的 `›`"转成朝上，看起来像收起。

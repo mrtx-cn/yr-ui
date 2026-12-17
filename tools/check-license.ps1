@@ -29,6 +29,19 @@ function Say([string]$msg, [string]$color = 'Gray') {
     if (-not $Quiet) { Write-Host $msg -ForegroundColor $color }
 }
 
+# sha256 自己算，不用 Get-FileHash：
+#   精简 PATH、CI、或用 Start-Process 起 PS 5.1 时，Microsoft.PowerShell.Utility 的自动加载
+#   有时会失败，Get-FileHash 直接变成"命令不存在"，门禁就假红——人一看到红就去翻 vendor，
+#   白查一轮。.NET 的 SHA256 不依赖模块，PS 5.1 与 pwsh 7 行为一致。
+function Get-Sha256Hex([string]$path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $fs = [IO.File]::OpenRead($path)
+        try { return ([BitConverter]::ToString($sha.ComputeHash($fs)) -replace '-', '').ToLower() }
+        finally { $fs.Dispose() }
+    } finally { $sha.Dispose() }
+}
+
 Say "YRUI 许可自检　根目录：$root" 'Cyan'
 Say ('-' * 62) 'DarkGray'
 
@@ -152,7 +165,7 @@ function Test-VendorRoot([string]$vRel) {
         if ($rec.Bytes -ne $actualBytes) {
             $fail.Add("$vRel\$rel 字节数不符：登记 $($rec.Bytes)，实际 $actualBytes")
         }
-        $actualHash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+        $actualHash = Get-Sha256Hex $f.FullName
         if ($rec.Hash -ne $actualHash) {
             $fail.Add("$vRel\$rel sha256 不符：登记 $($rec.Hash.Substring(0,12))…，实际 $($actualHash.Substring(0,12))…")
         }
