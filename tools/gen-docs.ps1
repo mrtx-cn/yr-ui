@@ -300,7 +300,20 @@ function Convert-Md([string[]]$lines) {
 
 $cut = [regex]'(?s)<!--.*?-->'
 $docs = @()
-foreach ($f in (Get-ChildItem $docsDir -Filter *.md | Sort-Object Name)) {
+# 排序自己来，不靠 Sort-Object Name：它按当前区域文化比中文，Windows 5.1 的 zh-CN
+# 排出来和 CI 上 pwsh 7 的 invariant 不是同一个顺序，同一批 md 在两处生成的 docs
+# 数组顺序不同，互相比对必有一边判"不一致"。这里按字符码点（ordinal）比，两个
+# PowerShell 版本、两个操作系统结果都一样。
+# 键先算好存进对象再排序，别写成 Sort-Object -Property @{Expression={...}}：
+# 5.1 会在每次比较里重跑那个表达式，22 篇 md 能卡到跑不完（2026-12-18 实测）。
+$mdItems = @()
+foreach ($m in @(Get-ChildItem $docsDir -Filter *.md)) {
+    $key = New-Object System.Text.StringBuilder
+    foreach ($ch in $m.Name.ToCharArray()) { [void]$key.Append(([int]$ch).ToString('X4')) }
+    $mdItems += [pscustomobject]@{ File = $m; Key = $key.ToString() }
+}
+foreach ($item in ($mdItems | Sort-Object -Property Key)) {
+    $f = $item.File
     $script:hold.Clear()
     $raw = [IO.File]::ReadAllText($f.FullName, $utf8)
     $raw = $cut.Replace($raw, '')
@@ -313,13 +326,16 @@ foreach ($f in (Get-ChildItem $docsDir -Filter *.md | Sort-Object Name)) {
     $html = Convert-Md $lines
     # 首个 h1 与篇名重复就不显示（左目录已经写着）
     $html = [regex]::Replace($html, '^<h1[^>]*>.*?</h1>\s*', '', 'Singleline')
+    # 没有图片的篇：空集合在 5.1 里序列化成 {}、在 7 里变成 null，两版产物对不上。
+    # 统一成空数组（@() 包一层，别让单元素被拆成标量），两版才一致。
+    $imgList = @([regex]::Matches($raw, '!\[[^\]]*\]\(([^)]+)\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
     $docs += [pscustomobject]@{
         slug  = $f.BaseName
         file  = $f.Name
         title = $title
         html  = $html.Trim()
         chars = $raw.Length
-        imgs  = ([regex]::Matches($raw, '!\[[^\]]*\]\(([^)]+)\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+        imgs  = $imgList
     }
 }
 
@@ -331,8 +347,14 @@ $data = [pscustomobject]@{
     docs      = $docs
 }
 $json = $data | ConvertTo-Json -Depth 6 -Compress
-# </script> 会把外链脚本截断，转义掉；JSON 里 <\/ 与 </ 等价
-$json = $json.Replace('</', '<\/')
+# 转义必须自己来，不能靠 ConvertTo-Json 的默认行为：
+#   5.1 会把 < > & ' 转成 \u003c \u003e \u0026 \u0027，7.x 不转。
+#   同一份 md 在 Windows 5.1 上生成 746 KB、在 CI 的 pwsh 7 上生成 515 KB，
+#   两边各自 -Check 一次，对方的产物都判"不一致"——2026-12-18 就是这么红的。
+# 这里把六个字符统一转成 \uXXXX，两个版本产物逐字节相同；
+# 顺带解决 </script> 截断外链脚本的问题（\u003c/script 在源码层面不成标签）。
+$json = $json.Replace('&', '\u0026').Replace('<', '\u003c').Replace('>', '\u003e').Replace("'", '\u0027')
+$json = $json.Replace([string][char]0x2028, '\u2028').Replace([string][char]0x2029, '\u2029')
 $text = "// 由 tools\gen-docs.ps1 生成，别手改——改 docs\*.md 再重跑。" + "`n" + "window.YR_DOCS = " + $json + ";`n"
 
 # 图片引用落地检查（图片路径是相对 docs\ 的）
