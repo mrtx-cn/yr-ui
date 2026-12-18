@@ -454,7 +454,10 @@ nav.toc a.on{color:var(--acc);border-left-color:var(--acc)}
     // 那样断言时红时绿，门禁就没用了。这里只咬两件确定的：渲染出 img、src 指进 img\ 目录；
     // 载没载完写成附注，给人看。
     var ii = -1;
-    docs.forEach(function (d, i) { if (d.slug === '编辑器适配约定') { ii = i; } });
+    docs.forEach(function (d, i) { if (d.slug === 'API文档与查询') { ii = i; } });
+    // 别只写 if (ii >= 0) 就完事：篇目改名或被删时 ii 会一直是 -1，页面停在上一篇没图的正文上，
+    // 断言就变成"量了一篇根本没有图的文档"，红得莫名其妙。先明着断言找得到。
+    ok('找得到带图的那一篇', ii >= 0);
     if (ii >= 0) { open(ii); }
     var imgs = el('inner').querySelectorAll('img');
     ok('带图文档渲染出 img', imgs.length > 0, String(imgs.length));
