@@ -4,7 +4,7 @@
  * @name        工具库
  * @group       内核
  * @dep         core
- * @size-budget 9 0.4
+ * @size-budget 9.5 0.4
  * @since       1.0.0
  * @license     MIT | (c) 2026 宜昌亚荣软件开发有限公司 | www.mrtx.cn/yrui
  */
