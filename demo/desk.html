@@ -352,7 +352,7 @@
     font-size: var(--yr-font-size-sm);
     line-height: 1.7;
   }
-  /* 壳里（编辑器开的那扇窗）这一段能改能存；浏览器里换回只读的 .src-code。
+  /* NW 壳里（nw.js 运行时开的那扇窗）这一段能改能存；浏览器里换回只读的 .src-code。
      textarea 用等宽字体、跟着 --src-fs 走——改 JSON 的时候得看清括号配的是哪一层 */
   .src-edit {
     display: flex;
@@ -615,7 +615,7 @@
         UI.page(it.page, host);
       }
       else if (it.demo) {
-        // 编辑器那份示例页给的是整页 schema（{schema,id,title,root}），画布吃的是 root 那棵树
+        // 示例页给的是整页 schema（{schema,id,title,root}），画布吃的是 root 那棵树
         var pg = ED.demo ? ED.demo() : { children: [] };
         UI.page(pg.root || pg, host);
       }
@@ -729,7 +729,7 @@
     /**
      * 开一扇源码窗：上半段"这一窗是怎么摆的"（照抄就能改），下半段控件本体的全文。
      *
-     * 不引高亮库：Ace 那套在编辑器里是按需加载的 300KB，示例页为了看几眼代码不值得拖进来。
+     * 不引高亮库：Ace 那套按需加载要 300KB，示例页为了看几眼代码不值得拖进来。
      * 行号 + 等宽 + 注释淡色够读到读懂。
      * @param {Object} it ED.DESK 里的一项
      * @returns {Object|null} 源码窗
@@ -776,7 +776,7 @@
       pane.className = 'src-body';
       body.appendChild(pane);
 
-      // 字号是给"读代码"用的，跟编辑器那档独立，记在自己的键里。
+      // 字号是给"读代码"用的，跟源码窗那档独立，记在自己的键里。
       // 默认 15px：程序员都近视，13px 读代码是在为难人
       var FS_KEY = 'demo-src-fs';
       var fs = 15;
@@ -935,7 +935,7 @@
           var noEd = document.createElement('p');
           noEd.className = 'src-mini src-nw-only';
           noEd.textContent = '想改这一段？浏览器不给页面写本地文件，这里只能看。' +
-            '在编辑器里「帮助 → 示例与演示」打开这一页，同一个窗就有输入框和保存按钮。';
+            '要改就编辑仓库里的 demo/desk-data.js，存盘后刷新这一页。';
           s1.appendChild(noEd);
         }
         pane.appendChild(s1);
@@ -1054,10 +1054,10 @@
         meta.textContent = '读不到';
         // 读不到也得把这一格填上：小白要的是"框架担了多少"，不是"这格空着"
         cellF.num.textContent = '不用你写';
-        cellF.sub.textContent = '细则读不到（file:// 不让读本地文件），从编辑器进能看';
+        cellF.sub.textContent = '细则读不到（file:// 不让读本地文件），起个本地服务能看';
         holder.className = 'src-note';
         holder.textContent = '读不到 ' + srcLabel(rel) + '：' + (why || '这个环境不让页面读本地文件') +
-          '。两条路——① 从编辑器「帮助 → 示例与演示」进（那里源码在同一个源下，能直读）；' +
+          '。两条路——① 起一个本地 http 服务再打开（源码在同一个源下，能直读）；' +
           '② 给浏览器加 --allow-file-access-from-files，或起一个本地 http 服务再看。';
       };
       // fetch 是主路；file:// 下会被拦，再试一次 iframe——有的壳允许读同源文件
@@ -1174,7 +1174,7 @@
     }
 
     /**
-     * 桌面壳里的文件能力。编辑器是用 nw.js 打包的，它开的那扇窗里 node 是现成的；
+     * 桌面壳里的文件能力。NW 分发版是用 nw.js 打包的，它开的那扇窗里 node 是现成的；
      * 双击 .html 用浏览器打开时给页面读写本地文件一律拒绝，所以这里拿不到就是 null。
      * 拿不到就不能摆"保存"按钮——点了没反应，比没有按钮更坑人。
      * @type {Object|null}
@@ -1447,7 +1447,7 @@
       }
       catch (e2) {
         // 分发版把 demo 打进了 package.nw（那是个 zip），包里的文件只读，写不进去是正常的。
-        // 别到此为止：照样存一份到"我的文档"，能用编辑器打开接着改。
+        // 别到此为止：照样存一份到"我的文档"，照样能接着改。
         var out = saveOut(it, obj);
         if (out.ok) {
           it.page = obj;
@@ -1461,7 +1461,7 @@
 
     /**
      * demo 文件写不动时（分发版把它打进了 zip 包）的退路：存一份能继续改的到你自己的文档里。
-     * 存的是编辑器认的单页工程：`root` 里放这页的 children，编辑器「打开」它就能接着画。
+     * 存的是单页工程：`root` 里放这页的 children，读回去就能接着画。
      * @param {Object} it 桌面项
      * @param {Object} page 页对象
      * @returns {{ok: boolean, at?: string, msg?: string}} 结果
@@ -1963,7 +1963,7 @@
         return no ? getComputedStyle(no).userSelect : -1;
       }, 'none');
       // 浏览器里写不了本地文件：这时候不能装样子摆一颗"存不进去"的按钮，
-      // 得明说"要改去编辑器"。壳里（有 .src-ta 和保存按钮）无头测不到，只能测降级这一侧。
+      // 得明说"要改去哪改"。壳里（有 .src-ta 和保存按钮）无头测不到，只能测降级这一侧。
       one('浏览器里不给假保存按钮', function () {
         var el = winEl('src-input');
         if (!el) {
@@ -1971,10 +1971,10 @@
         }
         return el.querySelectorAll('.src-save').length + el.querySelectorAll('.src-ta').length;
       }, 0);
-      one('写不了文件就说明白去哪改（指到编辑器）', function () {
+      one('写不了文件就说明白去哪改（指到 desk-data.js）', function () {
         var el = winEl('src-input');
         var p = el && el.querySelector('.src-nw-only');
-        return p ? p.textContent.indexOf('编辑器') >= 0 : -1;
+        return p ? p.textContent.indexOf('desk-data.js') >= 0 : -1;
       }, true);
       one('源码窗开着三档字号按钮', function () {
         var el = winEl('src-input');
