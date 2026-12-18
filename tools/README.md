@@ -21,7 +21,7 @@
 | `touch-check.js` / `marionette.js` | 上一条的驱动 + 共用 marionette 客户端（`launch` / `sleep` / `pickFirefox`，六档与触屏共用一份，别再各写一套） | **已实现** |
 | `shot.config.json` | 截图配置：Edge 候选路径、公共命令行参数、默认虚拟时间预算。`.ps1` 里不写死 | **已实现** |
 | `check-size.ps1` | 体积门禁复核：读 `dist\manifest.json`，逐控件比源码头里的 `@size-budget`、逐入口包比 `budgetKB`，并对 **300 KB gzip 全量红线**点名报警（到 90% 提前预警） | **已实现** |
-| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 编辑器端到端 → 体积 → 类型声明，十环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入）。node 位置按 `pack.config.json` 的 `nodeCandidates` 找、tsc 按 `tscCandidates` 找，找不到就把对应那环标成"跳过"（明着打出来，不静默放过） | **已实现** |
+| `check-all.ps1` | 一键自检：风格 → 许可 → 现代性 → 扩展点 → 可读性 → 全球化 → 组包 → 文档数据 → 体积 → 类型声明，十环串起来跑，末尾汇总哪环没过。`-WithTouch` 追加触屏门禁（要起 Firefox），`-WithBench` 再追加性能；`-All` 保留只为旧命令不报错（前两环已默认纳入）。node 位置按 `pack.config.json` 的 `nodeCandidates` 找、tsc 按 `tscCandidates` 找，找不到就把对应那环标成"跳过"（明着打出来，不静默放过） | **已实现** |
 | `gen-api.ps1` | 从源码 JSDoc 生成 `api\index.json` / `api\mod\*.json` / `api\api.json.js`（可选 `.d.ts`）；`-Check` 是文档门禁 | **已实现** |
 | `check-dts.ps1` | 验 `api\yr-ui.d.ts` 能不能用：`tsc --noEmit --strict` 编声明自身，再编 `tools\dts-usage.ts`（照文档写法的真实用法）。找不到 tsc 返回 2（"没验"≠"验不过"） | **已实现** |
 | `check-ext.ps1` | 扩展点门禁：文档白名单 ↔ 注册 ↔ 取用三方对齐，禁 `console`/`fetch` 绕道；`-List` 打清单 | **已实现** |
@@ -39,7 +39,7 @@
 ## 用法
 
 ```powershell
-# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 可读性 + 全球化 + 组包 + 编辑器端到端 + 体积 + 类型声明，十环全过才算绿
+# 提交前跑这一条就够：风格 + 许可 + 现代性 + 扩展点 + 可读性 + 全球化 + 组包 + 文档数据 + 体积 + 类型声明，十环全过才算绿
 powershell -File tools\check-all.ps1
 
 # 只查最小包（调样式时最常用）
@@ -431,7 +431,7 @@ powershell -File tools\nw-pack.ps1                 # 正式打
 **漏登记的报错发生在用户打开编辑器那一刻**：白名单少一片，打包不报错、判据页不报错、十环也不报错，是
 `ED.layersDock is not a function` 整条初始化断掉。这一轮 `prefs.js` / `layers-dock.js` 就这么漏进包过。
 所以有了 `tools\pack-manifest.ps1`：拿 `canvas.html` 里点名的每个本地文件去对白名单，**凡事前咬住**——
-它既被 `nw-pack.ps1` 当前置条件（`-DryRun` 也咬），也是十环里「编辑器端到端」那一环的第一步。
+它既被 `nw-pack.ps1` 当前置条件（`-DryRun` 也咬），也是十环里「文档数据」那一环的第一步。
 
 ```powershell
 powershell -File tools\pack-manifest.ps1           # 登记 16 片、入口引用 11 处、整目录 3 个 —— 齐全
@@ -752,6 +752,6 @@ npm install --no-save terser esbuild   →  check-all.ps1（十环）
 - [x] `check-style.ps1` 的 JS09/JS10 从"只提示"升级成语义校验（插值过 `esc()` / 键前缀白名单自动放行，JS11–JS13 补齐 `insertAdjacentHTML`/`outerHTML`/`srcdoc` 三个同类落点），白名单落在 `check-style.config.json`
 - [x] 可读性门禁 `check-a11y.ps1` + `dev\skin-preview.html`（令牌肉眼版），清出一处真硬伤：暗色主按钮文字只有 2.82:1
 - [x] 可读性与全球化并进默认（六环 → 八环），并顺手把全球化门禁从 6.2 s 压到 2.0 s
-- [x] **编辑器端到端进默认（2026-12-16）**：`publish-e2e.js` 与 `sync-e2e.js` 串成第八环，八环 → 九环
+- [x] **编辑器端到端进默认（2026-12-16）**：`publish-e2e.js` 与 `sync-e2e.js` 串成第八环，八环 → 九环（2026-12-18 编辑器出仓，这两条脚本随之离开，此环只剩文档校验，改名「文档数据」）
 - [x] **类型声明进默认（2026-12-16）**：`check-dts.ps1` 作第十环，九环 → 十环。`tsc` 是外部工具，找不到时这一环记"跳过"（退出码 2），不算失败但会明着打出来
 - [x] **组包提速（2026-12-16 已做）**：原来 50 份产物各起一次 terser/esbuild，整轮组包 55 s；改成 `packer\minify.js` 单进程批处理后 **8 s**，八环整轮 80 s → 24 s。做法与坑见下文"组包提速：单进程批处理"

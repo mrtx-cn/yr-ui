@@ -17,7 +17,7 @@
 
 ![YRUI desktop: badges tick up to 99+ on the icons, and a window grows out of the icon you clicked](docs/img/desk-demo.gif)
 
-**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `net` / `xlsx` / `skin`), all **26 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, the RTL patch (1.2.0), and **ten scripted gates** (style, license, browser baseline, extension points, readability, globalization, pack, editor end-to-end, size, type declarations). The drag-and-drop editor is a separate commercial product and is not part of this repository. Remaining: container slots (M4 / E1).
+**Status: pre-alpha.** Specs are locked in `docs\`. Landed so far: the kernel (`core` / `util` / `net` / `xlsx` / `skin`), all **26 controls** (desktop shell, form, container, table), the page-schema interpreter `YR.UI.page()` (M4 / E0), the generated API site, a static fixture set with a two-path loader, the RTL patch (1.2.0), and **ten scripted gates** (style, license, browser baseline, extension points, readability, globalization, pack, docs data, size, type declarations). The drag-and-drop editor is a separate commercial product and is not part of this repository. Remaining: container slots (M4 / E1).
 
 ## Preview
 

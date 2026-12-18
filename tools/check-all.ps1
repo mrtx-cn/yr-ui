@@ -9,7 +9,7 @@
 #   5. 可读性门禁 tools\check-a11y.ps1（WCAG 对比度，纯静态）
 #   6. 全球化门禁 tools\check-global.ps1（零外部请求 / 相对路径 / 无状态 / UTC，纯静态）
 #   7. 组包      tools\pack.ps1（顺带写出 dist\manifest.json）
-#   8. 编辑器端到端 tools\publish-e2e.js + tools\sync-e2e.js（发布链 + 文件↔画布同步链，需要 node）
+#   8. 文档数据  tools\gen-docs.ps1 -Check（docs\*.md → docs\docs.data.js，md 改了没重跑就红）
 #   9. 体积门禁  tools\check-size.ps1
 #  10. 类型声明门禁 tools\check-dts.ps1（api\yr-ui.d.ts 拿 tsc --strict 编两道，需要外部 tsc）
 #      第十环的特殊约定：找不到 tsc 时 check-dts 返回 2，这里记成"跳过"而不是失败——
@@ -17,8 +17,8 @@
 #      不是静默放过：静默跳过等于假装跑过了。tsc 在哪找见 tools\pack.config.json 的 tscCandidates。
 # 5、6 两环 2026-12-16 起进默认：都是纯静态、不开浏览器，此前挂在 -All 下，
 # 默认不跑等于平时没人跑（"挪到可选就等于没有"）。这两环实测各 1.7–1.9 s，
-# 相对整轮可以忽略。九环总耗时实测约 30 s：组包 8 s（单进程批处理，改造前逐份起进程是 55 s）、
-# 编辑器端到端约 5 s（sync-e2e 里几处等轮询），其余七环里每环约 1.2 s 是 PowerShell 5.1 的启动开销。
+# 相对整轮可以忽略。整轮总耗时实测 30–36 s：组包 8 s（单进程批处理，改造前逐份起进程是 55 s）、
+# 文档数据约 6 s（22 篇 md 转一遍 HTML 再逐字比对），其余七环里每环约 1.2 s 是 PowerShell 5.1 的启动开销。
 # 第十环（类型声明）另加约 3 s：tsc 编两遍，各 1–1.5 s。
 # 想快就先单独跑自己刚改的那一环，提交前再整轮跑一遍。
 # 可选环（默认不跑，要起浏览器，CI 上没有意义）：
@@ -157,11 +157,12 @@ if ($WithTouch) {
 if ($WithBench) {
     Step '性能门禁' { & $psExe -NoProfile -File $benchScript }
 }
-# 编辑器端到端：打包清单 + 发布链 + "文件↔画布"同步链。
-# 清单自检是纯文本比对、不依赖 node，所以它放在这环最前面——漏登记的表现是"打开编辑器时
-# 某某不是函数"，打包与判据都不报错，只能靠这道门禁咬。三条 node 脚本真 fs、不开浏览器，
-# 所以能进默认环；组包在前——publish-e2e 要看 editor\build 里装了什么。
-Step '编辑器端到端' {
+# 文档数据：docs\*.md → docs\docs.data.js 是生成物，md 改了没重跑 gen-docs，
+# 只表现为"菜单里读到旧正文"，不报任何错，只能靠这道门禁咬。
+# 这一环原名"编辑器端到端"（打包清单 + 发布链 + 文件↔画布同步链）。2026-12-18 编辑器
+# 出仓后，那三条 node 脚本随它一起走了，只剩文档校验这一件事，名字一并改过来——
+# 门禁名和它干的事对不上，接手的人第一眼就会问"编辑器在哪"。
+Step '文档数据' {
     # 文档手册的正文是生成物（docs\*.md → docs\docs.data.js），md 改了没重跑 gen-docs
     # 只表现为"菜单里读到旧正文"，不报任何错，所以在这里咬一次
     & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\gen-docs.ps1') -Check
